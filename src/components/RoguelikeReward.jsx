@@ -197,11 +197,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
               const existing = [...deck.chars, ...deck.effs].find(c => c.name === data.card.name);
               if (existing) {
                   onApplyDraft(data.card, null, null, true, false);
-                  finishPhase2();
               } else {
-                  setPendingSelfCard(data.card);
-                  setStep(5);
+                  // Non-upgrade: auto-route to vault
+                  onApplyDraft(data.card, null, null, false, true);
               }
+              finishPhase2();
           }
       } else if (data.type === 'DRAFT_PHASE_2_DONE') {
           if (broadcast) setPhase2Readies(prev => prev + 1);
@@ -249,6 +249,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
     playSound('click');
     const existing = [...deck.chars, ...deck.effs].find(c => c.name === card.name);
     if (existing) {
+      // Upgrade: level up existing squad card
       const fromLevel = existing.level || 1;
       const toLevel = fromLevel + 1;
       setLevelUpCard({ card: getFullCardData(card), fromLevel, toLevel });
@@ -265,8 +266,10 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
         setLevelUpPhase(0);
       }, 2800);
     } else {
-      setPendingSelfCard(card);
-      setStep(2);
+      // Non-upgrade: auto-route to vault
+      playSound('win');
+      onApplyDraft(card, null, null, false, true);
+      finishPhase1(card);
     }
   };
 
@@ -301,11 +304,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             const existing = [...deck.chars, ...deck.effs].find(c => c.name === card.name);
             if (existing) {
                 onApplyDraft(card, null, null, true, false);
-                finishPhase2();
             } else {
-                setPendingSelfCard(card);
-                setStep(5);
+                // Non-upgrade: auto-route to vault
+                onApplyDraft(card, null, null, false, true);
             }
+            finishPhase2();
         }
     } else {
         conn.send({ type: 'CLAIM_CARD', card, claimer: conn.peer });
@@ -593,6 +596,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
               <div className="mono" style={{ fontSize: '1rem', color: 'rgba(0,229,255,0.5)', letterSpacing: '3px', marginBottom: '50px' }}>WÄHLE EINE KARTE. DER REST GEHT IN DEN SQUAD-POOL.</div>
             </>
           )}
+          {!isCoop && (
+            <div className="mono" style={{ fontSize: '0.85rem', color: 'rgba(0,229,255,0.4)', letterSpacing: '2px', marginBottom: '20px' }}>
+              UPGRADE → SQUAD | NEUE KARTE → VAULT
+            </div>
+          )}
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
             {draftCards.map((c, i) => {
@@ -604,9 +612,10 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                     <Card card={c} context="hand" />
                   </div>
                 </div>
-                {existing && (
-                  <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: '#bc13fe', color: '#000', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, boxShadow: '0 0 20px #bc13fe', border: '1px solid #fff' }}>UPGRADE MÖGLICH</div>
-                )}
+                {existing
+                  ? <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: '#bc13fe', color: '#000', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, boxShadow: '0 0 20px #bc13fe', border: '1px solid #fff' }}>⬆ UPGRADE → SQUAD</div>
+                  : <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: 'rgba(0,0,0,0.85)', color: '#bc13fe', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, border: '1px solid #bc13fe' }}>→ VAULT</div>
+                }
               </div>
             )})}
           </div>
@@ -635,7 +644,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 animation: 'shimmerBtn 2s ease-in-out infinite',
                 pointerEvents: 'none',
               }} />
-              ÜBERSPRINGEN ›
+              ABLEHNEN ›
             </button>
           </div>
         </div>

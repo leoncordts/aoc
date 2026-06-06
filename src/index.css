@@ -116,12 +116,6 @@ body, html {
   transition: opacity 0.5s ease-in;
 }
 
-.datapad-box { background: rgba(10,10,15,0.85); border: 1px solid #333; border-top: 3px solid; padding: 25px; border-radius: 8px; margin: auto 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); display: flex; flex-direction: column; gap: 15px; }
-.datapad-box h4 { margin: 0; font-family: 'Roboto Mono', monospace; font-size: 1rem; letter-spacing: 2px; border-bottom: 1px dashed rgba(255,255,255,0.2); padding-bottom: 10px; }
-.datapad-box p { margin: 0; font-size: 1rem; color: #ccc; font-style: italic; line-height: 1.5; }
-
-.flip-hint { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); font-size: 0.75rem; color: rgba(255,255,255,0.5); letter-spacing: 3px; font-weight: bold; animation: pulse 2s infinite; pointer-events: none; z-index: 100; }
-
 /* Micro Elements */
 .vertical-faction-tab { position: absolute; left: 0; top: 0; bottom: 0; width: 28px; background: rgba(0,0,0,0.5); border-right: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.65rem; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; opacity: 0.7; z-index: 15; }
 .gti-core { position: absolute; top: 15px; right: 15px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.1); padding: 5px 12px; text-align: right; clip-path: polygon(0 0, 100% 0, 100% 70%, 80% 100%, 0 100%); z-index: 20; }
@@ -162,7 +156,6 @@ body, html {
 .card-stat.selected-player { background: rgba(0,229,255,0.15); border: 1px solid var(--win); box-shadow: 0 0 15px rgba(0,229,255,0.4); transform: scale(1.02); }
 .card-stat.selected-ai { background: rgba(255,0,85,0.2); border: 1px solid var(--lose); box-shadow: 0 0 15px rgba(255,0,85,0.4); transform: scale(1.02); }
 
-.synergy-aura-host { position: relative; display: inline-block; }
 .mini-card-wrapper:has(.synergy-aura-active), .hand-card-wrapper:has(.synergy-aura-active), .card-grid-cell:has(.synergy-aura-active) { overflow: visible; z-index: 5; }
 .mini-card-wrapper:hover, .card-grid-cell:hover { z-index: 50 !important; }
 
@@ -498,28 +491,8 @@ body, html {
 .action-container { display: flex; flex-direction: column; gap: 15px; }
 .hand-hub { display: flex; justify-content: center; align-items: center; gap: 15px; margin-top: 30px; }
 
-.game-arena { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "left right" "center center"; gap: 8px; padding: 8px 10px; flex: 1; min-height: 0; }
-.arena-left   { grid-area: left; display: flex; flex-direction: column; gap: 8px; }
-.arena-center { grid-area: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.arena-right  { grid-area: right; display: flex; flex-direction: column; gap: 8px; }
-.arena-stat-pod { padding: 8px 10px; background: rgba(10,10,15,0.85); border: 1px solid rgba(255,255,255,0.05); border-left: 3px solid var(--bar-col,#444); display: flex; flex-direction: column; gap: 4px; }
-.arena-stat-header { display: flex; justify-content: space-between; align-items: center; }
-.arena-stat-name  { font-size: 0.55rem; letter-spacing: 1px; font-weight: 700; }
-.arena-stat-value { font-size: 0.9rem; font-weight: 900; }
-.arena-stat-bar-bg { height: 6px; background: rgba(0,0,0,0.6); border-radius: 3px; overflow: hidden; }
-.arena-stat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1); }
-.action-row { display: flex; gap: 8px; width: 100%; }
-.action-row .btn-act { flex: 1; min-height: 48px; display: flex; flex-direction: row; justify-content: space-between; align-items: center; padding: 0 12px; }
-.action-row .act-title { font-size: 1rem; letter-spacing: 2px; }
-.action-row .act-cost  { font-size: 0.9rem; }
-
 .hand-grid, .tactic-grid { display: flex; gap: 15px; }
 .tactic-separator { width: 2px; height: 100px; background: rgba(255,255,255,0.1); }
-.hand-card { width: 95px; height: 135px; background: rgba(12,12,16,0.9); border: 1px solid rgba(255,255,255,0.05); border-top: 3px solid var(--card-color, #444); border-radius: 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transition: all 0.3s; position: relative; overflow: hidden; box-shadow: 0 6px 15px rgba(0,0,0,0.6); }
-.hand-card.active { transform: translateY(-15px); border-color: var(--win); box-shadow: 0 0 20px rgba(0,229,255,0.3); }
-.hand-name { font-size: 0.75rem; font-weight: 700; color: #fff; padding: 0 6px; word-wrap: break-word; z-index: 1; }
-.hand-icon { font-size: 1.4rem; margin-bottom: 5px; z-index: 1; text-shadow: 0 0 10px currentColor; }
-.hand-syn { font-size: 0.6rem; color: var(--eff-col); margin-top: 10px; font-weight: 900; text-transform: uppercase; background: rgba(0,255,204,0.1); padding: 3px 6px; border-radius: 4px; z-index: 1;}
 
 .hp-row { display: flex; align-items: center; width: 100%; gap: 10px; padding: 0 6px; margin-bottom: 8px; flex-shrink: 0; }
 .hp-bar-pod { flex: 1; display: flex; flex-direction: column; gap: 4px; }
@@ -536,18 +509,7 @@ body, html {
 
 /* Overlays / System Resolution */
 .glass-overlay { position: fixed; inset: 0; background: rgba(5,5,10,0.98); z-index: 20000; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-y: auto; padding: 20px 0; }
-.clash-title { font-size: 2rem; font-weight: 700; letter-spacing: 6px; color: #fff; margin-bottom: 16px; text-shadow: 0 0 20px rgba(255,255,255,0.3); }
-.clash-hp-container { display: flex; gap: 30px; width: 100%; max-width: 640px; margin-bottom: 16px; }
-.clash-hp-container .bar-box { flex: 1; padding: 12px 16px; }
-.bar-box { background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; }
-.bar-box .label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem; font-weight: 700; color: #aaa; }
-.bar-box .label b { font-size: 1.2rem; color: #fff; }
-.bar-bg { width: 100%; height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
-.bar-fill { height: 100%; border-radius: 4px; transition: width 0.7s cubic-bezier(0.25, 1, 0.5, 1); }
-#clash-category { font-size: 1.4rem; font-weight: 700; color: #fff; letter-spacing: 5px; margin-bottom: 16px; text-transform: uppercase; }
-.clash-news { background: rgba(255,215,0,0.1); border: 1px solid var(--ep); color: var(--ep); padding: 10px 24px; border-radius: 6px; font-weight: 700; font-size: 1.1rem; margin-bottom: 12px; text-transform: uppercase; }
-.clash-cards-wrapper { display: flex; gap: 40px; align-items: center; margin-bottom: 20px; }
-.vs-badge { font-size: 3rem; color: #444; font-style: italic; font-weight: 700; margin: 0 20px; }
+
 .dmg-popup { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); font-size: 3.5rem; font-weight: 900; opacity: 0; pointer-events: none; z-index: 100; }
 .dmg-neg { color: var(--lose); text-shadow: 0 0 20px var(--lose); } .dmg-pos { color: var(--win); text-shadow: 0 0 20px var(--win); }
 .dmg-popup.show { animation: dmgAnim 1.5s forwards; animation-delay: 0.2s; }
@@ -703,61 +665,17 @@ body, html {
 @media (prefers-reduced-motion:reduce) { .cb-scanlines,.card-back-pattern,.card-back::before,.cb-dp-dot,.cb-dp-live { animation:none !important; } }
 
 /* ================================================================== */
-/* 9. NEURAL NETWORK & ROGUELIKE MAP                                  */
+/* 9. ROGUELIKE MAP & BINARY EFFECTS                                  */
 /* ================================================================== */
-.neural-hex-container { position: relative; width: 480px; height: 480px; flex-shrink: 0; }
-.neural-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; }
-.neural-stat-node { position: absolute; transform: translate(-50%, -50%); z-index: 5; width: 96px; transition: transform 0.18s ease, box-shadow 0.18s ease; }
-.neural-stat-node:hover { transform: translate(-50%, -50%) scale(1.06); }
-.neural-stat-flash { animation: neuralStatFlash 0.65s ease-out; }
-@keyframes neuralStatFlash { 0% { box-shadow: none; } 35% { box-shadow: 0 0 28px rgba(188,19,254,0.95), 0 0 60px rgba(188,19,254,0.4); border-color: #bc13fe !important; } 100% { box-shadow: none; } }
-.neural-svg-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-
 .rl-scanline-overlay { position: fixed !important; inset: 0 !important; z-index: 5 !important; pointer-events: none !important; background: repeating-linear-gradient( 0deg, rgba(0,0,0,0.1), rgba(0,0,0,0.1) 2px, transparent 2px, transparent 4px ) !important; opacity: 0.4 !important; }
-.node-active-scan { animation: nodeScanPulse 1.8s ease-in-out infinite; }
-@keyframes nodeScanPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-.node-done-check { color: #2a4a3a !important; background: rgba(0,40,20,0.3) !important; }
-.deck-item-rl { transition: transform 0.18s ease, padding-left 0.18s ease; cursor: default; }
-.deck-item-rl:hover { transform: translateX(7px); }
-
-.system-log-box { font-family: 'Roboto Mono', monospace; font-size: 0.5rem; letter-spacing: 1px; color: rgba(0,229,255,0.18); line-height: 1.8; overflow: hidden; max-height: 80px; }
-.system-log-line { animation: logFade 6s ease-in-out infinite; }
-.system-log-line:nth-child(2) { animation-delay: 1.2s; }
-.system-log-line:nth-child(3) { animation-delay: 2.4s; }
-.system-log-line:nth-child(4) { animation-delay: 3.6s; }
-@keyframes logFade { 0%{opacity:0.1;} 30%{opacity:0.5;} 70%{opacity:0.5;} 100%{opacity:0.1;} }
-
-.nn-container { position: relative; width: clamp(440px, 50vw, 660px); aspect-ratio: 1; flex-shrink: 0; }
-.nn-card-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10; filter: drop-shadow(0 0 22px rgba(188,19,254,0.45)); }
-.nn-stat { position: absolute; transform: translate(-50%, -50%); width: 100px; z-index: 20; transition: transform 0.18s ease, box-shadow 0.18s ease; }
-.nn-stat:hover { transform: translate(-50%, -50%) scale(1.07); }
-.nn-stat-flash { animation: nnFlash 0.65s ease-out; }
-@keyframes nnFlash { 0% { box-shadow: none; } 35% { box-shadow: 0 0 30px rgba(188,19,254,0.95), 0 0 70px rgba(188,19,254,0.35); } 100% { box-shadow: none; } }
-.nn-svg { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: visible; }
-
 .rl-bg-layer-1, .rl-bg-layer-2 { display: none !important; }
-.rl-side-panel { width: 220px; flex-shrink: 0; background: rgba(5, 2, 12, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(188,19,254,0.15); border-left: 3px solid #bc13fe; box-shadow: inset 0 0 30px rgba(188,19,254,0.04), 0 0 20px rgba(188,19,254,0.06); padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 2; }
-
-.panel-with-corners { position: relative; }
-.corner-tl, .corner-tr, .corner-bl, .corner-br { position: absolute; width: 10px; height: 10px; border-color: var(--win); border-style: solid; pointer-events: none; }
-.corner-tl { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
-.corner-tr { top: -1px; right: -1px; border-width: 1px 1px 0 0; }
-.corner-bl { bottom: -1px; left: -1px; border-width: 0 0 1px 1px; }
-.corner-br { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
 
 .node-outer-ring { position: absolute; inset: -9px; border-radius: 50%; border: 1px dashed currentColor; animation: ringRotate 3.5s linear infinite; pointer-events: none; opacity: 0.6; }
 .node-outer-ring-r { position: absolute; inset: -16px; border-radius: 50%; border: 1px dotted currentColor; animation: ringRotate 6s linear infinite reverse; pointer-events: none; opacity: 0.3; }
 @keyframes ringRotate { from{transform:rotate(0deg);} to{transform:rotate(360deg);} }
 
-.node-tooltip { position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: rgba(5,2,12,0.97); border: 1px solid rgba(0,229,255,0.3); border-top: 2px solid var(--win); padding: 8px 12px; min-width: 140px; z-index: 100; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,0.8); animation: tooltipIn 0.15s ease-out; }
-@keyframes tooltipIn { from{opacity:0;transform:translateX(-50%) translateY(4px);} to{opacity:1;transform:translateX(-50%) translateY(0);} }
-.node-tooltip::before { content: ''; position: absolute; top: -5px; left: 50%; transform: translateX(-50%); width: 8px; height: 4px; background: var(--win); clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
-
 .binary-rain-col { position: absolute; top: 0; font-family: 'Roboto Mono', monospace; font-size: 0.62rem; line-height: 1.5; color: var(--matrix-col, #bc13fe) !important; opacity: 0; white-space: pre; pointer-events: none; animation: binFall var(--dur,10s) var(--delay,0s) linear infinite; z-index: 0; }
 @keyframes binFall { 0% { transform: translateY(-120%); opacity: 0; } 10% { opacity: 0.3; } 80% { opacity: 0.3; } 100% { transform: translateY(110vh); opacity: 0; } }
-
-.ghost-submenu-enter { animation: slideDown 0.18s ease-out; }
-@keyframes slideDown { from{opacity:0;transform:translateY(-6px);} to{opacity:1;transform:translateY(0);} }
 
 /* ================================================================== */
 /* 10. MISCELLANEOUS (LEADERBOARD, POPUPS, CONFETTI)                  */
@@ -797,9 +715,6 @@ body, html {
 
 @keyframes backdropFade { from { opacity: 0; background: rgba(5,2,14,0); } to { opacity: 1; background: #05020e; } }
 @keyframes modalScaleIn { 0% { opacity: 0; transform: scale(0.8) translateY(30px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
-.map-node-hover { transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.25s; }
-.map-node-hover:hover { transform: translateY(-6px) scale(1.08); filter: brightness(1.3); }
-
 /* Force Art-Only in Handschuhen (Match Engine) */
 .arena-card-wrapper { width: clamp(200px, 25vw, 360px); aspect-ratio: 5 / 7; margin: 0 auto; }
 .hand-card-wrapper { width: clamp(75px, 10vw, 110px); aspect-ratio: 5 / 7; height: auto; position: relative; cursor: pointer; transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
@@ -810,12 +725,6 @@ body, html {
 
 .empty-tactic-slot { width: clamp(75px, 10vw, 110px); aspect-ratio: 5 / 7; height: auto; background: #050505; border: 1px dashed #333; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
 .empty-tactic-slot span { color: #333; font-size: 0.8rem; }
-
-.hand-card-inner .card-stats, .hand-card-inner .c-center-visual, .hand-card-inner .type-badge, .hand-card-inner .card-micro-data, .hand-card-inner .card-tags-container, .hand-card-inner .level-badge, .hand-card-inner .card-foil, .hand-card-inner .card-glare, .hand-card-inner .card-scanlines { opacity: 0 !important; display: none !important; }
-.hand-card-inner .gti-core, .hand-card-inner .effect-cost-badge { opacity: 1 !important; display: flex !important; }
-.hand-card-inner .card-ui > div:first-child { height: 100% !important; mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0.3) 100%) !important; -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0.3) 100%) !important; }
-.hand-card-inner .card-header { position: absolute !important; bottom: 30px !important; left: 45px !important; right: 20px !important; z-index: 20 !important; margin-bottom: 0 !important; }
-.hand-card-inner .card-name { font-size: 1.6rem !important; text-shadow: 0 2px 12px rgba(0,0,0,1), 0 0 30px rgba(0,0,0,0.9) !important; }
 
 /* COMBAT OVERHAUL DELETED - SIZING MANAGED BY MATCHENGINE */
 
@@ -904,19 +813,6 @@ body, html {
   /* --- CLASH OVERLAY --- */
   .glass-overlay.active { justify-content: flex-start !important; overflow-y: auto !important; padding: 10px !important; padding-top: 60px !important; }
   .glass-overlay .menu-btn { width: 100% !important; margin-top: 8px !important; padding: 12px !important; font-size: 0.9rem !important; }
-  .clash-badge { padding: 4px 10px !important; font-size: 0.8rem !important; letter-spacing: 1px !important; top: -15px !important; white-space: nowrap; border-width: 1px !important; }
-  .clash-title { font-size: 1.2rem !important; letter-spacing: 2px !important; margin-bottom: 10px !important; }
-  #clash-category { font-size: 0.85rem !important; letter-spacing: 1px !important; margin-bottom: 4px !important; }
-  .clash-news { font-size: 0.8rem !important; padding: 8px 15px !important; letter-spacing: 0 !important; margin-bottom: 15px !important; width: 90% !important; }
-  .clash-hp-container { gap: 5px !important; flex-direction: row !important; margin-bottom: 10px !important; max-width: 100% !important; }
-  .clash-hp-container .bar-box { flex: 1 !important; padding: 8px 10px !important; min-width: 0 !important; }
-  .bar-box .label { font-size: 0.6rem !important; letter-spacing: 1px !important; margin-bottom: 5px !important; white-space: nowrap; }
-  .bar-box .label b { font-size: 0.9rem !important; }
-  .bar-bg { height: 6px !important; }
-  .clash-cards-wrapper { flex-direction: row !important; gap: 10px !important; margin-top: 10px !important; align-items: flex-start !important; justify-content: center !important; width: 100% !important; overflow: hidden !important; }
-  .c-card-container { width: 50% !important; display: flex !important; justify-content: center !important; }
-  .c-card-container .card-3d-wrapper { transform: scale(0.42) !important; transform-origin: top center !important; margin-bottom: -290px !important; }
-  .vs-badge { display: none !important; }
   .hp-row { padding: 0 4px; gap: 6px; margin-bottom: 6px; }
   .hp-bar-bg { height: 8px; }
   .hp-label { font-size: 0.58rem; letter-spacing: 1px; }
@@ -1484,12 +1380,6 @@ body, html {
 /* RoguelikeMap, Inventory, RoguelikeSquad                            */
 /* Alle Regeln strikt in @media (max-width: 768px)                    */
 /* ================================================================== */
-
-/* ── SHARED: Bottom-Sheet Animation ── */
-@keyframes mobileSheetIn {
-  from { transform: translateY(100%); opacity: 0; }
-  to   { transform: translateY(0);    opacity: 1; }
-}
 
 @media (max-width: 768px) {
 
@@ -2139,3 +2029,355 @@ body, html {
 /* ================================================================== */
 /* MOBILE OPTIMIZATION END – PART 4                                    */
 /* ================================================================== */
+/* ================================================================== */
+/* 📱 2026 MOBILE OVERRIDE V10 (THE ULTIMATE SKETCH FIX)              */
+/* ================================================================== */
+@media (max-width: 768px) {
+  
+  /* --- 0. NUCLEAR BASE RESET --- */
+  body #root #game-ui.screen.active { 
+    background: #05020e !important; padding: 0 !important; margin: 0 !important; 
+    height: 100dvh !important; width: 100vw !important; overflow: hidden !important; 
+    display: flex !important; flex-direction: column !important;
+  }
+  
+  /* Müll radikal ausblenden */
+  body #root #game-ui .cockpit-draw-column, 
+  body #root #game-ui .game-title-small, 
+  body #root #game-ui .match-top-bar > div:first-child,
+  body #root #game-ui .match-top-bar-controls button:nth-child(1),
+  body #root #game-ui .match-top-bar-controls button:nth-child(2),
+  body #root #game-ui .hp-label span:not(.hp-val), /* Versteckt DU/GEGNER */
+  body #root #game-ui .tactic-separator, 
+  body #root #game-ui .tactic-deck-display, 
+  body #root #game-ui .squad-status-container,
+  body #root #game-ui .arena-side-bars .v-bar-label,
+  body #root #game-ui .hp-divider,
+  body #root #game-ui .cockpit-arena-column > .mono
+  { display: none !important; }
+
+  /* Bricht die React-Kapselung auf, damit wir wie Bauklötze stapeln können */
+  body #root #game-ui .cockpit-layout { display: contents !important; }
+  body #root #game-ui .cockpit-arena-column { display: contents !important; }
+  
+  /* 🔥 DIE MAGIE: AUTOMATISCHES STAPELN (Exakt nach Skizze) 🔥 */
+  body #root #game-ui .match-top-bar { order: 1 !important; }
+  body #root #game-ui .hp-row { order: 2 !important; }
+  body #root #game-ui .arena-row { order: 3 !important; }
+  body #root #game-ui .cockpit-action-column { order: 4 !important; }
+  body #root #game-ui .hand-hub { order: 5 !important; }
+
+  /* 🔵 ZONE 1: TOP BAR */
+  body #root #game-ui .match-top-bar {
+    position: relative !important; width: 100vw !important; height: 44px !important; padding: 0 10px !important; margin: 0 !important;
+    background: rgba(5,2,10,0.95) !important; border-bottom: 1px solid rgba(0,229,255,0.2) !important;
+    display: flex !important; align-items: center !important; justify-content: flex-end !important; flex-shrink: 0 !important;
+  }
+  body #root #game-ui #turn-ind {
+    position: absolute !important; top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+    padding: 4px 16px !important; font-size: 0.75rem !important; border-radius: 12px !important; margin: 0 !important; background: rgba(0,0,0,0.9) !important; border: 1px solid currentColor !important;
+  }
+  body #root #game-ui .btn-back { padding: 6px 12px !important; font-size: 0.65rem !important; margin: 0 !important; background: rgba(255,0,50,0.1) !important; color: var(--lose) !important; border: 1px solid var(--lose) !important; border-radius: 4px !important; clip-path: none !important; }
+
+  /* 🔵 ZONE 1.5: HP LEISTEN (Zahlen IM Balken erzwungen) */
+  body #root #game-ui .hp-row { 
+    position: relative !important; width: 100vw !important; padding: 10px 15px !important; margin: 0 !important;
+    display: flex !important; flex-direction: row !important; gap: 15px !important; flex-shrink: 0 !important;
+  }
+  body #root #game-ui .hp-bar-pod { 
+    flex: 1 !important; position: relative !important; height: 34px !important; 
+    background: rgba(0,0,0,0.8) !important; border: 2px solid rgba(255,255,255,0.15) !important; border-radius: 6px !important; overflow: hidden !important; display: block !important;
+  }
+  body #root #game-ui .hp-bar-bg { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; background: transparent !important; }
+  body #root #game-ui .hp-bar-fill { height: 100% !important; }
+  body #root #game-ui .hp-label { 
+    position: absolute !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; margin: 0 !important; z-index: 10 !important; 
+  }
+  body #root #game-ui .hp-val { font-size: 1.3rem !important; margin: 0 !important; color: #fff !important; text-shadow: 0 1px 3px #000, 0 0 10px currentColor !important; font-weight: 900 !important; }
+
+  /* 🟦 ZONE 2: ARENA MITTE */
+  body #root #game-ui .arena-row {
+    position: relative !important; width: 100vw !important; flex: 1 !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; display: flex !important; justify-content: center !important; align-items: center !important;
+  }
+  body #root #game-ui .arena-card-wrapper {
+    position: absolute !important; top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+    height: 90% !important; max-height: 400px !important; width: auto !important; aspect-ratio: 5 / 7 !important; margin: 0 !important;
+  }
+  body #root #game-ui .arena-side-bars {
+    position: absolute !important; top: 50% !important; transform: translateY(-50%) !important; height: 60% !important; max-height: 250px !important;
+    background: transparent !important; border: none !important; display: flex !important; flex-direction: column !important; align-items: center !important;
+  }
+  body #root #game-ui .left-bars { left: 8px !important; }
+  body #root #game-ui .right-bars { right: 8px !important; }
+  body #root #game-ui .bar-pod { width: 24px !important; height: 100% !important; border: none !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+  body #root #game-ui .vertical-bar-container { width: 10px !important; flex: 1 !important; margin: 0 auto 8px auto !important; border-radius: 5px !important; background: rgba(0,0,0,0.6) !important; border: 1px solid rgba(255,255,255,0.1) !important; }
+  body #root #game-ui .v-bar-val { font-size: 0.75rem !important; background: rgba(0,0,0,0.8) !important; padding: 2px 4px !important; border-radius: 4px !important; border: 1px solid rgba(255,255,255,0.1) !important; }
+
+  /* 🟨 ZONE 3: ACTION BUTTONS (GELBE BOXEN IN SKIZZE) */
+  body #root #game-ui .cockpit-action-column {
+    position: relative !important; width: 100vw !important; height: 50px !important; flex-shrink: 0 !important;
+    padding: 0 10px !important; margin: 0 0 10px 0 !important; background: transparent !important; border: none !important; transform: none !important; display: block !important; 
+  }
+  body #root #game-ui .action-container { display: flex !important; flex-direction: row !important; width: 100% !important; height: 100% !important; gap: 8px !important; justify-content: center !important; padding: 0 !important; margin: 0 !important; }
+  body #root #game-ui .action-container > div { flex: 1 !important; display: flex !important; margin: 0 !important; padding: 0 !important; height: 100% !important; }
+  
+  body #root #game-ui .action-container .btn-act {
+    flex: 1 !important; height: 100% !important; margin: 0 !important; padding: 0 !important;
+    display: flex !important; flex-direction: column !important; justify-content: center !important; align-items: center !important;
+    border-radius: 6px !important; clip-path: none !important; width: 100% !important; max-width: none !important; gap: 2px !important; min-width: 0 !important;
+  }
+  body #root #game-ui .action-container .btn-act .act-title { font-size: 0.7rem !important; margin: 0 !important; letter-spacing: 1px !important; }
+  body #root #game-ui .action-container .btn-act .act-cost { font-size: 0.6rem !important; margin: 0 !important; }
+  body #root #game-ui .action-container > div:nth-child(1) .btn-act { background: rgba(188,19,254,0.15) !important; border: 1px solid #bc13fe !important; color: #bc13fe !important; }
+  body #root #game-ui .action-container > div:nth-child(2) .btn-act { background: rgba(0,229,255,0.15) !important; border: 1px solid #00e5ff !important; color: #00e5ff !important; }
+  body #root #game-ui .action-container > div:nth-child(3) .btn-act { background: rgba(255,0,85,0.15) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important; }
+
+  /* 🟨 ZONE 4: HANDKARTEN (BLAUE BOXEN IN SKIZZE) */
+  body #root #game-ui .hand-hub {
+    position: relative !important; width: 100vw !important; height: auto !important; flex-shrink: 0 !important;
+    display: flex !important; flex-direction: row !important; justify-content: center !important; align-items: flex-end !important;
+    gap: 6px !important; margin: 0 !important; padding: 0 10px 15px 10px !important;
+  }
+  
+  /* 🔥 LÖST DIE REACT DIVS AUF, DAMIT KARTEN NEBENEINANDER PASSEN 🔥 */
+  body #root #game-ui .hand-grid, 
+  body #root #game-ui .tactic-grid {
+    display: contents !important; 
+  }
+  
+  body #root #game-ui .hand-card-wrapper, 
+  body #root #game-ui .empty-tactic-slot {
+    flex: 0 0 calc((100vw - 38px) / 4) !important; /* 100vw - padding(20) - 3 gaps(18) = 38px */
+    max-width: 85px !important; height: auto !important; aspect-ratio: 5/7 !important; display: block !important;
+    transform: none !important; margin: 0 !important; pointer-events: auto !important;
+    border-radius: 6px !important; border: 1px solid rgba(255,255,255,0.2) !important;
+    transition: transform 0.2s ease !important; position: relative !important; z-index: 10 !important;
+  }
+  
+  body #root #game-ui .hand-card-wrapper.active, 
+  body #root #game-ui .hand-card-wrapper:active { transform: translateY(-8px) scale(1.05) !important; z-index: 50 !important; border-color: var(--win) !important; box-shadow: 0 0 15px rgba(0,229,255,0.4) !important; }
+  body #root #game-ui .tactic-grid > .hand-card-wrapper, 
+  body #root #game-ui .tactic-grid > .empty-tactic-slot { border-color: var(--eff-col) !important; }
+
+  /* ================================================================== */
+  /* CLASH SCREEN OVERRIDES (UI CLEANUP)                                */
+  /* ================================================================== */
+/* CLASH SCREEN OVERRIDES */
+  body #root #game-ui .glass-overlay.active { justify-content: flex-start !important; overflow-y: auto !important; padding: 10px !important; padding-top: 50px !important; display: flex !important; }
+  body #root #game-ui .clash-cards-wrapper { flex-direction: column !important; align-items: center !important; gap: 10px !important; display: flex !important; }
+  body #root #game-ui .vs-badge { display: none !important; }
+  
+  /* 🛑 ANTI-FLICKER FIX FÜR MOBILE KARTEN 🛑 */
+  body #root #game-ui .card-3d-wrapper { transform: none !important; transition: none !important; will-change: auto !important; }
+  
+  /* Entkoppelt das Enemy-Deck-Modal von den zerstörerischen Flexbox-Regeln der MatchEngine */
+  body #root #game-ui #enemy-deck-modal { position: fixed !important; inset: 0 !important; z-index: 30000 !important; justify-content: center !important; padding: 20px !important; }
+
+  /* --- HP-Leisten Auswertung (Header im Clash Screen) --- */
+  body #root #game-ui .clash-resolution-screen > div:first-child {
+      padding: 15px 10px 10px 10px !important;
+  }
+  
+  /* Titel zentrieren & anpassen */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:first-child {
+      font-size: 0.65rem !important;
+      margin-bottom: 12px !important;
+      letter-spacing: 6px !important;
+  }
+  
+  /* Reduziert den seitlichen Abstand zwischen den beiden HP-Blöcken */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) {
+      gap: 12px !important;
+  }
+  
+  /* 🔥 DIE MAGIE: Zwingt Labels und Zahlen untereinander statt nebeneinander! */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:first-child {
+      flex-direction: column !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      margin-bottom: 8px !important;
+  }
+  
+  /* "TEAM HP" / "BOSS HP" Text */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:first-child > span:first-child {
+      font-size: 0.6rem !important;
+      letter-spacing: 2px !important;
+      text-align: center !important;
+      width: 100% !important;
+  }
+  
+  /* Container für Schadens-Zahl und HP-Zahl */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:first-child > div {
+      gap: 8px !important;
+      justify-content: center !important;
+      width: 100% !important;
+  }
+  
+  /* Pop-up Schadenszahl (z.B. -18) */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:first-child > div > span {
+      font-size: 1.1rem !important;
+      padding: 2px 6px !important;
+  }
+  
+  /* Große HP-Zahl (z.B. 1000) */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:first-child > div > b {
+      font-size: 1.6rem !important;
+  }
+  
+  /* HP-Balken etwas schlanker machen */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:nth-child(2) {
+      height: 14px !important;
+      border-radius: 4px !important;
+  }
+  
+  /* Die detaillierte Schadens-Auflistung ("YOU -18") unterm Balken auf Mobile ausblenden */
+  body #root #game-ui .clash-resolution-screen > div:first-child > div:nth-child(2) > div > div:nth-child(3) {
+      display: none !important;
+  }
+}
+/* ================================================================== */
+/* 📱 2026 MOBILE OVERRIDE V11: MAIN MENU DASHBOARD                   */
+/* ================================================================== */
+@media (max-width: 768px) {
+  
+  /* 1. Base Container aufräumen & Padding reduzieren */
+  body #root .command-center-layout {
+    padding: 15px 15px 40px 15px !important;
+    gap: 12px !important;
+    height: 100dvh !important;
+    overflow-y: auto !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    background: #030108 !important; /* Cleaner Hintergrund ohne störende Verläufe */
+  }
+
+  /* 2. Top HUD (Die schlanke Status-Pille) */
+  body #root .command-center-layout .hud-status-container {
+    position: relative !important;
+    width: 100% !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    background: rgba(20, 15, 30, 0.95) !important;
+    border: 1px solid rgba(255,255,255,0.1) !important;
+    border-radius: 12px !important;
+    padding: 8px 12px !important;
+    margin-bottom: 5px !important;
+    gap: 8px !important;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5) !important;
+  }
+  
+  /* Module in der Pille von ihren scharfen Ecken befreien */
+  body #root .hud-status-module {
+    padding: 4px 8px !important;
+    border: none !important;
+    clip-path: none !important;
+    background: transparent !important;
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    margin: 0 !important;
+  }
+  body #root .hud-status-module.funds { border-right: 1px solid rgba(255,255,255,0.1) !important; }
+  body #root .hud-status-module.agent { border-right: 1px solid rgba(255,255,255,0.1) !important; }
+  body #root .hud-status-module:last-child { border-right: none !important; align-items: center !important; flex: 0 0 auto !important; }
+  
+  body #root .hud-label { font-size: 0.5rem !important; margin-bottom: 2px !important; color: #888 !important; }
+  body #root .hud-value { font-size: 0.9rem !important; }
+
+  /* 3. Operations Column (Haupt-Buttons extrem komprimieren) */
+  body #root .ops-column {
+    width: 100% !important;
+    gap: 8px !important;
+  }
+  
+  /* Dekorative Linien und unnötige Header entfernen */
+  body #root .ops-column::before,
+  body #root .ops-header {
+    display: none !important; 
+  }
+  
+  /* Buttons zu kompakten App-Kacheln umbauen */
+  body #root .btn-main-op,
+  body #root .btn-quick-play {
+    padding: 14px 16px !important;
+    border-radius: 10px !important;
+    min-height: 0 !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    border: 1px solid rgba(255,255,255,0.1) !important;
+  }
+  body #root .btn-main-op::before,
+  body #root .btn-quick-play::before {
+    border-radius: 10px 0 0 10px !important; /* Leucht-Streifen anpassen */
+  }
+  
+  body #root .op-tag, body #root .op-tag-cyan {
+    font-size: 0.6rem !important;
+    padding: 2px 6px !important;
+    margin-bottom: 6px !important;
+    align-self: flex-start !important;
+  }
+  body #root .op-title {
+    font-size: 1.25rem !important;
+    margin: 0 0 2px 0 !important;
+    letter-spacing: 1px !important;
+  }
+  body #root .op-desc, body #root .op-status {
+    font-size: 0.65rem !important;
+    margin: 0 !important;
+  }
+
+  /* 4. Modules Grid (Die 6 Inventar/Shop-Kacheln) */
+  body #root .modules-side {
+    width: 100% !important;
+    max-width: 100% !important;
+    gap: 8px !important;
+    margin-top: 5px !important;
+  }
+  body #root .modules-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 10px !important;
+  }
+  body #root .module-item {
+    padding: 12px 8px !important;
+    border-radius: 10px !important;
+    gap: 6px !important;
+  }
+  body #root .mod-icon {
+    font-size: 1.8rem !important;
+    margin-bottom: 2px !important;
+  }
+  body #root .mod-text-wrap {
+    align-items: center !important;
+    text-align: center !important;
+  }
+  body #root .mod-label {
+    font-size: 0.75rem !important;
+    letter-spacing: 1px !important;
+  }
+  body #root .mod-sub {
+    font-size: 0.5rem !important;
+  }
+
+  /* 5. Clutter ausblenden (Terminal nimmt zu viel Platz weg) */
+  body #root .live-terminal {
+    display: none !important;
+  }
+  
+  /* Version Tag ganz dezent nach unten schieben */
+  body #root .version-tag {
+    position: relative !important;
+    bottom: auto !important; left: auto !important;
+    text-align: center !important;
+    margin-top: 10px !important;
+    width: 100% !important;
+  }
+  body #root .dev-mode-trigger {
+    display: none !important; /* Dev-Mode auf Mobile ausblenden, stört das Layout */
+  }
+}

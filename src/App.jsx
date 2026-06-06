@@ -529,6 +529,15 @@ export default function App() {
   /* MOBILE OPTIMIZATION START */
   // Erkennt Touch-Geräte und blendet den CyberCursor aus
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  
+  // NEU: Echter Layout-State für Inline-Style Anpassungen auf dem Handy
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   useEffect(() => {
     const checkTouch = () => {
       const isTouch = window.matchMedia('(pointer: coarse)').matches ||
@@ -841,9 +850,17 @@ export default function App() {
 
   // --- MULTIPLAYER STATE ---
   const [peer, setPeer] = useState(null);
+  const peerRef = useRef(null);
+  useEffect(() => { peerRef.current = peer; }, [peer]);
+
+  // Destroy peer on unmount to prevent WebRTC leaks
+  useEffect(() => {
+    return () => { if (peerRef.current) { peerRef.current.destroy(); peerRef.current = null; } };
+  }, []);
+
   const [myPeerId, setMyPeerId] = useState('');
   const [remotePeerId, setRemotePeerId] = useState('');
-  
+
   const [conn, setConn] = useState(null);
   const connRef = useRef(null); // NEU: Sicherer Ref für die Client-Verbindung
   useEffect(() => { connRef.current = conn; }, [conn]);
@@ -901,22 +918,6 @@ export default function App() {
   const [roguelikeEventData, setRoguelikeEventData] = useState(null);
   const [rewardData, setRewardData] = useState(null);
   const activeDeck = decks.find(d => d.isActive) || decks[0];
-
-  useEffect(() => {
-    if (currentView !== 'menu') return;
-    const logInterval = setInterval(() => {
-      const logs = [
-        `[LOG] Agent ${session?.user?.user_metadata?.username || 'GHOST'} synchronisiert Daten...`,
-        `[GHOST] Node-Sektor ${Math.floor(Math.random()*99)} Scan läuft...`,
-        `[SYSTEM] Cache-Bereinigung abgeschlossen.`,
-        `[NET] Latenz zu Ghost-Zentrum: ${Math.floor(Math.random()*20)+5}ms`,
-        `[LOG] Neue Verschlüsselungs-Keys generiert.`,
-        `[SYNC] Cloud-Abgleich Sektor ${Math.floor(Math.random()*5)+1} erfolgreich.`
-      ];
-      setSystemLogs(prev => [...prev.slice(-4), logs[Math.floor(Math.random() * logs.length)]]);
-    }, 4500);
-    return () => clearInterval(logInterval);
-  }, [session, currentView]);
 
   // --- GLOBAL SOUNDTRACK ENGINE ---
   useEffect(() => {
@@ -1360,7 +1361,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleGlobalKeys);
     return () => window.removeEventListener('keydown', handleGlobalKeys);
-  }, [currentView, showDifficultySelect, showGlobalRules, lexiconInspectCard, pendingOutgoingInvite, conn]);
+  }, [currentView, showDifficultySelect, showMultiplayerOptions, showGlobalRules, lexiconInspectCard, pendingOutgoingInvite, conn]);
 
   const updateAvatar = (newAvatar) => { setAvatarCard(newAvatar); };
 
@@ -2712,10 +2713,8 @@ export default function App() {
         roguelikeRun={roguelikeRun} 
         squadSize={squadSize}
         broadcast={broadcast}
-        onApplyDraft={(card, idx, inList, isUpgrade, isSendToPartner, isSendToBank, chosenAugment) => {
-            // FIX: Wir ignorieren isSendToPartner (5. Argument), da alles für uns selbst ist.
-            // Wir mappen die Argumente korrekt auf applyRoguelikeDraft (Überspringt das 5. Arg).
-            applyRoguelikeDraft(card, idx, inList, isUpgrade, isSendToBank, chosenAugment);
+        onApplyDraft={(card, idx, inList, isUpgrade, sendToBank, chosenAugment) => {
+            applyRoguelikeDraft(card, idx, inList, isUpgrade, sendToBank, chosenAugment);
         }}
         onSkip={() => { 
             setRoguelikeRun(prev => {
@@ -3477,15 +3476,21 @@ export default function App() {
           </div>
           
           {/* VIEWPORT FRAMING (Die Fadenkreuze in den Ecken) */}
-          <div className="hud-bracket tl"></div>
-          <div className="hud-bracket bl"></div>
-          <div className="hud-bracket br"></div>
+          {!isMobile && (
+            <>
+              <div className="hud-bracket tl"></div>
+              <div className="hud-bracket bl"></div>
+              <div className="hud-bracket br"></div>
+            </>
+          )}
           
           {/* UPLINK INDICATOR (Oben Links) */}
-          <div className="rec-indicator">
-            <div className="rec-dot"></div>
-            <span>REC // UPLINK SECURE</span>
-          </div>
+          {!isMobile && (
+            <div className="rec-indicator">
+              <div className="rec-dot"></div>
+              <span>REC // UPLINK SECURE</span>
+            </div>
+          )}
 
 
 
@@ -3538,7 +3543,7 @@ export default function App() {
           )}
 
           {/* HEADER: HUD STATUS BAR (Das neue cleane Top-Right) */}
-          <div className="hud-status-container">
+          <div className="hud-status-container" style={isMobile ? { position: 'relative', top: '0', right: '0', width: '100%', flexWrap: 'wrap', justifyContent: 'center', marginBottom: '20px', gap: '5px' } : {}}>
             <div className="hud-status-module funds" onClick={() => { playSound('click'); setCurrentView('market'); }} title="Shop öffnen">
               <span className="hud-label">CREDITS</span>
               <span className="hud-value">{credits}</span>
@@ -3884,7 +3889,7 @@ export default function App() {
                      <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--win)', animation: 'pulse 1.5s infinite', boxShadow: '0 0 10px var(--win)' }} />
                   </div>
                   
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '15px' }}>
                       <button className="p2p-blade pvp-blade" onClick={() => { playSound('click'); setLobbySelectedMode('pvp'); startHosting('pvp', null, 2); }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '4px', alignItems: 'center' }}>
                            <span className="mono" style={{ fontSize: '0.55rem', color: 'var(--win)', background: 'rgba(0,229,255,0.1)', padding: '2px 6px', borderRadius: '2px', border: '1px solid rgba(0,229,255,0.3)' }}>HOST // 2P</span>
@@ -4050,7 +4055,7 @@ export default function App() {
       {/* GLOBAL SETTINGS MODAL */}
       {showSettings && (
         <div className="settings-overlay active" style={{ zIndex: 1000000 }} onClick={() => setShowSettings(false)}>
-          <div className="settings-box" onClick={e => e.stopPropagation()}>
+          <div className="settings-box" onClick={e => e.stopPropagation()} style={{ width: isMobile ? '90%' : '400px', maxWidth: '400px', padding: isMobile ? '20px' : '30px' }}>
             <div className="settings-header">
               <span>SYSTEM KONFIGURATION</span>
               <button onClick={() => setShowSettings(false)}>✕</button>
@@ -4113,7 +4118,7 @@ export default function App() {
       {/* NATIVE SYSTEM WARNING DIALOG */}
       {confirmDialog && (
         <div className="settings-overlay active" style={{ zIndex: 2000001, background: 'rgba(5,0,10,0.85)' }} onClick={() => setConfirmDialog(null)}>
-          <div className="glass-panel animate-panel-in" style={{ width: '400px', padding: '30px', textAlign: 'center', borderColor: 'var(--lose)', boxShadow: '0 0 40px rgba(255,0,85,0.3)' }} onClick={e => e.stopPropagation()}>
+          <div className="glass-panel animate-panel-in" style={{ width: isMobile ? '90%' : '400px', maxWidth: '400px', padding: isMobile ? '20px' : '30px', textAlign: 'center', borderColor: 'var(--lose)', boxShadow: '0 0 40px rgba(255,0,85,0.3)' }} onClick={e => e.stopPropagation()}>
             <div className="mono" style={{ color: 'var(--lose)', fontSize: '0.7rem', letterSpacing: '4px', marginBottom: '15px' }}>⚠️ SYSTEM WARNING ⚠️</div>
             <div className="mono" style={{ color: '#fff', fontSize: '1.1rem', marginBottom: '30px', lineHeight: '1.4' }}>{confirmDialog.message}</div>
             
