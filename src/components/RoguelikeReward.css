@@ -1,0 +1,209 @@
+/* Belohnung nach einem Roguelike-Sieg – im Stil des Kampfbildschirms. */
+
+.reward-summary {
+  --rs-paper: #e9e5d9;
+  --rs-muted: rgb(233 229 217 / 62%);
+  --rs-line: rgb(233 229 217 / 16%);
+  --rs-red: #d9493f;
+  --rs-gold: #f2c94c;
+  box-sizing: border-box;
+  display: flex;
+  width: min(100%, 720px);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 48px 24px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 28px;
+  color: var(--rs-paper);
+  font-family: 'IBM Plex Mono', monospace;
+  animation: reward-summary-in 320ms cubic-bezier(.22,1,.36,1) both;
+}
+
+.reward-summary__kicker,
+.reward-summary__hp-row span,
+.reward-summary__stat span,
+.reward-summary__bonus-kicker {
+  color: var(--rs-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.reward-summary__kicker {
+  color: var(--rs-red);
+  font-weight: 600;
+}
+
+.reward-summary__head h1 {
+  margin: 10px 0 0;
+  font: 800 clamp(3rem, 7vw, 5rem)/0.88 'Barlow Condensed', sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.reward-summary__hp {
+  display: grid;
+  gap: 10px;
+  padding: 20px 0;
+  border-top: 1px solid var(--rs-line);
+  border-bottom: 1px solid var(--rs-line);
+}
+
+.reward-summary__hp-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.reward-summary__hp-row b {
+  font: 700 2rem/1 'Barlow Condensed', sans-serif;
+}
+
+.reward-summary__hp-row small {
+  color: var(--rs-muted);
+  font-size: 1.1rem;
+}
+
+.reward-summary__hp-bar {
+  display: flex;
+  height: 6px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.reward-summary__hp-fill {
+  background: var(--rs-paper);
+}
+
+.reward-summary__hp-heal {
+  background: var(--rs-gold);
+  animation: reward-heal-in 900ms 250ms ease both;
+}
+
+.reward-summary__heal-note {
+  color: var(--rs-gold);
+  font-size: 0.75rem;
+}
+
+.reward-summary__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.reward-summary__stat {
+  display: grid;
+  gap: 8px;
+  padding: 0 16px;
+  border-left: 1px solid var(--rs-line);
+}
+
+.reward-summary__stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.reward-summary__stat b {
+  font: 700 2rem/1 'Barlow Condensed', sans-serif;
+}
+
+.reward-summary__stat.is-accent b {
+  color: var(--rs-gold);
+}
+
+.reward-summary__bonus {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--rs-line);
+  border-left: 2px solid var(--rs-paper);
+  background: rgb(16 15 13);
+}
+
+.reward-summary__bonus.is-elite {
+  border-left-color: var(--rs-gold);
+}
+
+.reward-summary__bonus.is-elite .reward-summary__bonus-kicker,
+.reward-summary__bonus-level {
+  color: var(--rs-gold);
+}
+
+.reward-summary__bonus-card {
+  width: 108px;
+  height: 151px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.reward-summary__bonus strong {
+  display: block;
+  margin: 6px 0 4px;
+  font: 800 1.75rem/1 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+}
+
+.reward-summary__bonus-level {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.reward-summary__bonus p {
+  margin: 8px 0 0;
+  color: var(--rs-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.reward-summary__next {
+  display: flex;
+  height: 54px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  background: var(--rs-paper);
+  color: #070706;
+  font: 600 0.8rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+
+.reward-summary__next:hover {
+  background: #fffbf0;
+}
+
+.reward-summary__next:focus-visible {
+  outline: 2px solid var(--rs-paper);
+  outline-offset: 3px;
+}
+
+@keyframes reward-summary-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes reward-heal-in {
+  from { opacity: 0; }
+}
+
+@media (max-width: 600px) {
+  .reward-summary__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+
+  .reward-summary__stat:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reward-summary,
+  .reward-summary__hp-heal {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@ import { playSound } from '../logic/audio';
 import cardsData from '../data/cards.json'; // NEU: Für Artwork-Lookup
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { deriveSeed, seededShuffle } from '../logic/random';
+import './RoguelikeReward.css';
 
 // ── Components ──────────────────────────────────────────────────
 function Corners({ color='var(--win)', size=8 }) {
@@ -34,92 +35,86 @@ function CyberConfetti() {
 function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   const { node, sector } = roguelikeRun;
   const { hpUpdate, loot } = rewardData;
-  const hpPct = Math.max(0, (hpUpdate.next / hpUpdate.max) * 100);
-
-  useEffect(() => {
-    setTimeout(() => playSound('upgrade'), 300);
-    setTimeout(() => playSound('upgrade'), 600);
-    // Mit Elite-Bonus bleibt die Übersicht stehen, damit der Level-Aufstieg nicht untergeht.
-    if (rewardData?.loot?.eliteUpgrade) return undefined;
-    const t = setTimeout(onNext, 5000);
-    return () => clearTimeout(t);
-  }, []);
-
-  const pods = [
-    { label: hpUpdate.winHeal ? `AVATAR HP · SIEG-HEILUNG +${hpUpdate.winHeal}` : 'AVATAR HP', value: `${hpUpdate.next} / ${hpUpdate.max}`, icon: '❤️', color: hpPct > 25 ? 'var(--win)' : 'var(--lose)', delay: 0.1 },
-    { label: 'SKILL POINTS (SP)', value: `+${loot.sp}`, icon: '⏫', color: '#bc13fe', delay: 0.2 },
-    { label: 'CREDITS OBTAINED', value: `+${loot.credits} CR`, icon: 'CR', color: 'var(--ep)', delay: 0.3 },
-    { label: 'GHOST EXPERIENCE', value: `+${loot.xp || 0} XP`, icon: '◈', color: '#d58aff', delay: 0.4 },
-    { label: loot.flawless ? 'FLAWLESS SCORE' : 'NODE SCORE', value: `+${loot.score || 0}`, icon: loot.flawless ? '✦' : '⌁', color: loot.flawless ? '#00ff88' : '#ffffff', delay: 0.5 },
-  ];
+  const hpPct = Math.max(0, Math.min(100, (hpUpdate.next / Math.max(1, hpUpdate.max)) * 100));
+  const healPct = Math.max(0, Math.min(hpPct, ((hpUpdate.winHeal || 0) / Math.max(1, hpUpdate.max)) * 100));
   const eliteCard = loot.eliteUpgrade
     ? (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
     : null;
-  if (loot.pack) pods.push({
-    label: 'PACK REWARD', value: loot.pack.name || 'DATA CACHE', icon: '📦', color: 'var(--apex-pink)', delay: 0.4
-  });
+
+  useEffect(() => {
+    setTimeout(() => playSound('win'), 200);
+    // Mit Elite-Bonus bleibt die Übersicht stehen, damit der Level-Aufstieg nicht untergeht.
+    if (rewardData?.loot?.eliteUpgrade) return undefined;
+    const t = setTimeout(onNext, 6000);
+    return () => clearTimeout(t);
+  }, []);
+
+  const stats = [
+    { label: 'Skill Points', value: `+${loot.sp || 0}` },
+    { label: 'Credits', value: `+${loot.credits || 0}` },
+    { label: 'Ghost XP', value: `+${loot.xp || 0}` },
+    { label: loot.flawless ? 'Score · Flawless' : 'Score', value: `+${loot.score || 0}`, accent: loot.flawless },
+  ];
 
   return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', gap: '24px', padding: '20px' }}>
-      <CyberConfetti />
+    <div className="reward-summary">
+      <header className="reward-summary__head">
+        <span className="reward-summary__kicker">Sektor {sector} · Node {node}</span>
+        <h1>Node geklärt</h1>
+      </header>
 
-      {/* Title panel */}
-      <div className="glass-panel animate-panel-in" style={{ borderColor: 'var(--win)', padding: '30px 40px', textAlign: 'center', width: '100%', maxWidth: '760px', position: 'relative' }}>
-        <Corners color="var(--win)" size={10}/>
-        <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(0,229,255,0.4)', letterSpacing: '5px', marginBottom: '8px' }}>▸ CONFLICT RESOLVED</div>
-        <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 900, color: '#fff', letterSpacing: '8px', margin: '0 0 8px', textShadow: '0 0 30px rgba(0,229,255,0.5)', textTransform: 'uppercase' }}>
-          SEKTOR {sector} - NODE {node} CLEARED
-        </h1>
-        <div className="mono" style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>GHOST PROTOCOL STATUS: ONLINE</div>
-      </div>
+      <section className="reward-summary__hp" aria-label="Integrität">
+        <div className="reward-summary__hp-row">
+          <span>Integrität</span>
+          <b>{hpUpdate.next} <small>/ {hpUpdate.max}</small></b>
+        </div>
+        <div className="reward-summary__hp-bar" aria-hidden="true">
+          <span className="reward-summary__hp-fill" style={{ width: `${hpPct - healPct}%` }} />
+          <span className="reward-summary__hp-heal" style={{ width: `${healPct}%` }} />
+        </div>
+        {hpUpdate.winHeal > 0 && <span className="reward-summary__heal-note">+{hpUpdate.winHeal} Sieg-Heilung</span>}
+      </section>
 
-      {/* Reward pods */}
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${pods.length}, minmax(130px, 180px))`, gap: '14px', width: '100%', maxWidth: '800px', justifyContent: 'center' }}>
-        {pods.map((pod, i) => (
-          <div key={i} className="glass-panel animate-panel-in" style={{ borderColor: `${pod.color}55`, padding: '18px 14px', textAlign: 'center', animationDelay: `${pod.delay}s`, position: 'relative' }}>
-            <Corners color={`${pod.color}66`} size={6}/>
-            <div className="mono" style={{ fontSize: '0.75rem', color: `${pod.color}aa`, letterSpacing: '2px', marginBottom: '8px' }}>{pod.label}</div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '1.4rem' }}>{pod.icon}</span>
-              <span className="mono" style={{ fontWeight: 900, fontSize: '1.1rem', color: pod.color, letterSpacing: '1px' }}>{pod.value}</span>
-            </div>
+      <section className="reward-summary__stats">
+        {stats.map(stat => (
+          <div key={stat.label} className={`reward-summary__stat${stat.accent ? ' is-accent' : ''}`}>
+            <span>{stat.label}</span>
+            <b>{stat.value}</b>
           </div>
         ))}
-      </div>
+      </section>
 
-      {/* Elite-Bonus: eigener, hervorgehobener Block mit der Karte */}
       {loot.eliteUpgrade && (
-        <div className="glass-panel animate-panel-in" style={{ borderColor: '#f2c94c', borderLeft: '4px solid #f2c94c', padding: '16px 24px', maxWidth: '560px', width: '100%', display: 'flex', alignItems: 'center', gap: '20px', animationDelay: '0.45s' }}>
+        <section className="reward-summary__bonus is-elite">
           {eliteCard && (
-            <div style={{ width: '108px', height: '151px', flexShrink: 0, overflow: 'hidden', borderRadius: '6px' }}>
+            <div className="reward-summary__bonus-card" aria-hidden="true">
               <div style={{ transform: 'scale(0.3)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
                 <Card card={eliteCard} context="hand" />
               </div>
             </div>
           )}
           <div>
-            <div className="mono" style={{ fontSize: '0.75rem', color: '#f2c94c', letterSpacing: '3px', marginBottom: '6px' }}>ELITE-BONUS</div>
-            <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: '1.6rem', color: '#fff', lineHeight: 1 }}>{loot.eliteUpgrade.name}</div>
-            <div className="mono" style={{ fontSize: '1rem', color: '#f2c94c', marginTop: '6px' }}>LVL {loot.eliteUpgrade.level - 1} → LVL {loot.eliteUpgrade.level}</div>
-            <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', marginTop: '6px' }}>Deine stärkste Karte steigt ein Level: alle Werte +2.</div>
+            <span className="reward-summary__bonus-kicker">Elite-Bonus</span>
+            <strong>{loot.eliteUpgrade.name}</strong>
+            <span className="reward-summary__bonus-level">Level {loot.eliteUpgrade.level - 1} → {loot.eliteUpgrade.level}</span>
+            <p>Deine stärkste Karte steigt ein Level: alle Werte +2.</p>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Pack reward highlighted box if present */}
       {loot.pack && (
-        <div className="glass-panel animate-panel-in" style={{ borderColor: 'var(--apex-pink)', borderLeft: '4px solid var(--apex-pink)', padding: '14px 24px', maxWidth: '500px', width: '100%', display: 'flex', alignItems: 'center', gap: '16px', animationDelay: '0.5s', background: 'rgba(255,0,127,0.06)' }}>
-          <span style={{ fontSize: '2rem' }}>📦</span>
+        <section className="reward-summary__bonus">
           <div>
-            <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--apex-pink)', letterSpacing: '3px', marginBottom: '3px' }}>PACK REWARD ERHALTEN</div>
-            <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: '1.1rem', color: '#fff' }}>{loot.pack.name || 'DATA CACHE'}</div>
-            <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>Wird automatisch zu deinen Gratis-Packs hinzugefügt</div>
+            <span className="reward-summary__bonus-kicker">Pack erhalten</span>
+            <strong>{loot.pack.name || 'Data Cache'}</strong>
+            <p>Liegt bei deinen Gratis-Packs.</p>
           </div>
-        </div>
+        </section>
       )}
 
-      <button className="menu-btn animate-panel-in" style={{ borderColor: 'var(--win)', color: 'var(--win)', maxWidth: '420px', animationDelay: '0.6s' }} onClick={onNext}>
-        NEXT: DEPLOY NEW ASSET ▸
+      <button type="button" className="reward-summary__next" onClick={onNext}>
+        Weiter zur Kartenwahl
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M1 6h13M9 1l5 5-5 5" /></svg>
       </button>
     </div>
   );
@@ -903,7 +898,7 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
   };
 
   return (
-    <div style={{position:'fixed', inset:0, background:'#05020e', zIndex:10000, overflowY:'auto'}}>
+    <div style={{position:'fixed', inset:0, background:'#070706', zIndex:10000, overflowY:'auto'}}>
        {stage === 'summary' && rewardData.hpUpdate && (
           <LootSummaryStage 
              rewardData={rewardData} 
