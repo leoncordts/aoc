@@ -1141,3 +1141,13 @@
   color: var(--match-paper);
   font: 500 0.8rem/1.4 'IBM Plex Mono', monospace;
 }
+
+/* Rechenweg im Clash-Ergebnis */
+.match-center-stage .clash-explain {
+  max-width: 260px;
+  color: var(--match-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-align: center;
+  letter-spacing: 0.02em;
+}

@@ -39,8 +39,7 @@ test('combat reference exposes the live V3 matrix', () => {
   const reference = getCombatReference();
   assert.equal(reference.version, 3);
   assert.deepEqual(reference.actionCosts, ACTION_COSTS);
-  assert.deepEqual(reference.damage.standardBlock, { base: 12, margin: 1, cap: 35 });
-  assert.deepEqual(reference.damage.allinCounterLoss, { base: 24, margin: 2, cap: 70 });
+  assert.deepEqual(reference.damage, { base: 20, cap: 40, allinFactor: 2, blockReduction: 10, maxHit: 80 });
 });
 
 test('all planned help categories have content', () => {

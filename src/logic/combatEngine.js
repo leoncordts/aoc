@@ -271,6 +271,29 @@ export function advanceCrisisState({
   };
 }
 
+// Schadenssystem "A · Verlierer zahlt die Differenz":
+//   Der höhere Wert gewinnt den Clash, der Verlierer bekommt 20 + Differenz (max. 40).
+//   Gleichstand: nichts passiert.
+//   All-In verdoppelt den Schaden in beide Richtungen.
+//   Blocken: gewinnt der Verteidiger, passiert nichts; verliert er, fängt der Block 10 ab.
+//   Kontern: gewinnt der Verteidiger, bekommt der Angreifer den Schaden; verliert er, vollen Schaden.
+//   Krise x1,5. Kein Treffer macht mehr als 80 (120 HP sind nie mit einem Schlag weg).
+// Werte per Simulation (scripts/simulate-combat.mjs) auf ~8 Clashes pro Kampf abgestimmt.
+export const DAMAGE_RULES = Object.freeze({
+  base: 20,
+  cap: 40,
+  allinFactor: 2,
+  blockReduction: 10,
+  maxHit: 80,
+});
+
+/** Grundschaden eines Clashs: 20 + Differenz, max. 40, bei Gleichstand 0. */
+export function getClashBaseDamage(attackerValue, defenderValue) {
+  const difference = Math.abs(Math.round((Number(attackerValue) || 0) - (Number(defenderValue) || 0)));
+  if (difference === 0) return 0;
+  return Math.min(DAMAGE_RULES.cap, DAMAGE_RULES.base + difference);
+}
+
 export function resolveClashDamage({
   attackerValue,
   defenderValue,
@@ -283,31 +306,42 @@ export function resolveClashDamage({
   }
 
   const margin = Math.round((Number(attackerValue) || 0) - (Number(defenderValue) || 0));
+  const multiplier = Math.max(0, Number(damageMultiplier) || 1);
+  const allin = attackerAction === 'allin' ? DAMAGE_RULES.allinFactor : 1;
+  const hit = Math.min(DAMAGE_RULES.maxHit, Math.round(getClashBaseDamage(attackerValue, defenderValue) * allin * multiplier));
+
   let damageToDefender = 0;
   let damageToAttacker = 0;
 
-  if (defenderAction === 'konter') {
-    if (margin > 0) {
-      damageToDefender = attackerAction === 'allin'
-        ? clamp(36 + (2 * margin), 0, 70)
-        : clamp(18 + margin, 0, 40);
-    } else {
-      damageToAttacker = attackerAction === 'allin'
-        ? clamp(24 - (2 * margin), 0, 70)
-        : clamp(12 - margin, 0, 40);
-    }
-  } else {
-    damageToDefender = attackerAction === 'allin'
-      ? clamp(24 + (2 * margin), 0, 60)
-      : clamp(12 + margin, 0, 35);
+  if (margin > 0) {
+    // Angreifer gewinnt: Block fängt 10 ab, Konter nicht.
+    damageToDefender = defenderAction === 'konter' ? hit : Math.max(0, hit - DAMAGE_RULES.blockReduction);
+  } else if (margin < 0 && defenderAction === 'konter') {
+    // Verteidiger gewinnt mit Konter: der Angreifer wird getroffen.
+    damageToAttacker = hit;
   }
 
-  const multiplier = Math.max(0, Number(damageMultiplier) || 1);
-  return {
-    damageToDefender: Math.round(damageToDefender * multiplier),
-    damageToAttacker: Math.round(damageToAttacker * multiplier),
-    energyRefund: 0,
-  };
+  return { damageToDefender, damageToAttacker, energyRefund: 0 };
+}
+
+/** Rechenweg für die Anzeige, z. B. "88 gegen 84 → 20 + 4 = 24 → Block −10 → 14 Schaden". */
+export function explainClashDamage({ attackerValue, defenderValue, attackerAction, defenderAction, damageMultiplier = 1 }) {
+  if (attackerAction === 'erholen') return 'Erholen: kein Clash, kein Schaden.';
+  const a = Math.round(Number(attackerValue) || 0);
+  const d = Math.round(Number(defenderValue) || 0);
+  const difference = Math.abs(a - d);
+  if (difference === 0) return `${a} gegen ${d}: Gleichstand, kein Schaden.`;
+  const base = getClashBaseDamage(a, d);
+  const raw = DAMAGE_RULES.base + difference;
+  const parts = [`${a} gegen ${d}`, raw > DAMAGE_RULES.cap ? `${DAMAGE_RULES.base} + ${difference} → max. ${DAMAGE_RULES.cap}` : `${DAMAGE_RULES.base} + ${difference} = ${base}`];
+  if (a < d && defenderAction !== 'konter') return `${parts.join(' → ')} → Block gewonnen, kein Schaden.`;
+  if (attackerAction === 'allin') parts.push(`All-In ×2`);
+  if (a > d && defenderAction !== 'konter') parts.push(`Block −${DAMAGE_RULES.blockReduction}`);
+  if (a < d) parts.push('Konter trifft den Angreifer');
+  if (Number(damageMultiplier) > 1) parts.push(`Krise ×${String(damageMultiplier).replace('.', ',')}`);
+  const result = resolveClashDamage({ attackerValue: a, defenderValue: d, attackerAction, defenderAction, damageMultiplier });
+  parts.push(`${result.damageToDefender || result.damageToAttacker} Schaden`);
+  return parts.join(' → ');
 }
 
 export function getCombatReference() {
@@ -326,14 +360,7 @@ export function getCombatReference() {
     auraCap: 5,
     valueCap: 130,
     crisisMultiplier: 1.5,
-    damage: {
-      standardBlock: { base: 12, margin: 1, cap: 35 },
-      allinBlock: { base: 24, margin: 2, cap: 60 },
-      standardCounterWin: { base: 18, margin: 1, cap: 40 },
-      standardCounterLoss: { base: 12, margin: 1, cap: 40 },
-      allinCounterWin: { base: 36, margin: 2, cap: 70 },
-      allinCounterLoss: { base: 24, margin: 2, cap: 70 },
-    },
+    damage: { ...DAMAGE_RULES },
   };
 }
 

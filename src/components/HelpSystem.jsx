@@ -172,11 +172,12 @@ export function HelpCenter() {
               <span>V{rules.version}</span><b>{rules.energy.start} EP START</b><b>{rules.energy.max} EP MAX</b><b>+{rules.energy.phaseRegen} EP / PHASE</b><b>ERHOLEN +{rules.energy.recoverTotal}</b>
             </div>
             <div className="damage-reference" aria-label="Schadensmatrix">
-              <span>m = ANGRIFF − VERTEIDIGUNG</span>
-              <b>STANDARD / BLOCK <i>{rules.damage.standardBlock.base} + m · CAP {rules.damage.standardBlock.cap}</i></b>
-              <b>ALL-IN / BLOCK <i>{rules.damage.allinBlock.base} + {rules.damage.allinBlock.margin}m · CAP {rules.damage.allinBlock.cap}</i></b>
-              <b>STANDARD / KONTER <i>SIEG {rules.damage.standardCounterWin.base} + m · RECOIL {rules.damage.standardCounterLoss.base} − m</i></b>
-              <b>ALL-IN / KONTER <i>SIEG {rules.damage.allinCounterWin.base} + {rules.damage.allinCounterWin.margin}m · RECOIL {rules.damage.allinCounterLoss.base} − {rules.damage.allinCounterLoss.margin}m</i></b>
+              <span>HÖHERER WERT GEWINNT · VERLIERER ZAHLT</span>
+              <b>SCHADEN <i>{rules.damage.base} + DIFFERENZ · MAX {rules.damage.cap}</i></b>
+              <b>GLEICHSTAND <i>KEIN SCHADEN</i></b>
+              <b>BLOCK <i>GEWONNEN: 0 · VERLOREN: −{rules.damage.blockReduction}</i></b>
+              <b>KONTER <i>GEWONNEN: ANGREIFER ZAHLT · VERLOREN: VOLL</i></b>
+              <b>ALL-IN <i>×{rules.damage.allinFactor} IN BEIDE RICHTUNGEN · MAX {rules.damage.maxHit}</i></b>
             </div>
           </div>
         )}

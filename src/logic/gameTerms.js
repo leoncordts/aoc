@@ -16,14 +16,15 @@ export const STAT_META = Object.freeze({
 });
 
 const baseTerms = {
-  'combat.standard': { label: 'Standard', category: 'Kampf', summary: 'Kontrollierter Angriff mit verlässlichem Grundschaden.', mechanic: `Kostet ${ACTION_COSTS.std} EP. Gegen Block maximal 35, gegen Konter maximal 40 Schaden.` },
-  'combat.allin': { label: 'All-in', category: 'Kampf', summary: 'Starker Angriff mit doppeltem Stat-Unterschied und hohem Konterrisiko.', mechanic: `Kostet ${ACTION_COSTS.allin} EP. Maximal 60 gegen Block und 70 gegen Konter.` },
-  'combat.block': { label: 'Blocken', category: 'Kampf', summary: 'Kostenlose, sichere Verteidigung; etwas Chip-Schaden kommt meist durch.', mechanic: `Kostet ${ACTION_COSTS.block} EP. Der Angriff trifft immer dich, ist aber stärker begrenzt.` },
-  'combat.counter': { label: 'Konter', category: 'Kampf', summary: 'Riskante Verteidigung, die den Schaden auf den Angreifer zurückwerfen kann.', mechanic: `Kostet ${ACTION_COSTS.konter} EP. Bei Gleichstand oder höherem Verteidigungswert trifft es den Angreifer.` },
+  'combat.damage': { label: 'Schaden', category: 'Kampf', summary: 'Der höhere Wert gewinnt den Clash. Der Verlierer bekommt 20 + Differenz Schaden, höchstens 40.', mechanic: 'Gleichstand: kein Schaden. Block fängt 10 ab, Konter schlägt zurück, All-In verdoppelt. Kein Treffer macht mehr als 80.' },
+  'combat.standard': { label: 'Standard', category: 'Kampf', summary: 'Normaler Angriff: Der Verlierer bekommt 20 + Differenz Schaden.', mechanic: `Kostet ${ACTION_COSTS.std} EP. Höchstens 40 Schaden.` },
+  'combat.allin': { label: 'All-in', category: 'Kampf', summary: 'Doppelter Schaden, in beide Richtungen: Verlierst du gegen einen Konter, bekommst du auch doppelt.', mechanic: `Kostet ${ACTION_COSTS.allin} EP. Höchstens 80 Schaden.` },
+  'combat.block': { label: 'Blocken', category: 'Kampf', summary: 'Sichere Verteidigung: Gewinnst du den Clash, passiert nichts. Verlierst du, fängt der Block 10 Schaden ab.', mechanic: `Kostet ${ACTION_COSTS.block} EP.` },
+  'combat.counter': { label: 'Konter', category: 'Kampf', summary: 'Riskante Verteidigung: Gewinnst du den Clash, bekommt der Angreifer den Schaden. Verlierst du, bekommst du den vollen Schaden.', mechanic: `Kostet ${ACTION_COSTS.konter} EP. Gleichstand: kein Schaden.` },
   'combat.recover': { label: 'Erholen', category: 'Kampf', summary: 'Rotiert deine aktive Karte und überspringt den Clash.', mechanic: `Du verursachst und erhältst keinen Schaden und bekommst insgesamt ${RECOVER_TOTAL_ENERGY} EP.` },
   'combat.lock': { label: 'Stat-Sperre', category: 'Kampf', summary: 'Die zuletzt für deinen Angriff genutzte Achse ist einmal gesperrt.', mechanic: 'Wähle beim nächsten eigenen Angriff eine andere Machtachse.' },
   'combat.clash': { label: 'Clash', category: 'Kampf', summary: 'Eine vollständig aufgelöste Angriffs- und Verteidigungsphase.', mechanic: 'Danach wechseln die Rollen und beide Seiten regenerieren 1 EP.' },
-  'combat.crisis': { label: 'Krise', category: 'Kampf', summary: 'Eine seltene Störung macht eine Machtachse für zwei Clashes volatil.', mechanic: 'Schaden dieser Achse wird nach dem normalen Cap mit 1,5 multipliziert.' },
+  'combat.crisis': { label: 'Krise', category: 'Kampf', summary: 'Eine seltene Störung macht eine Machtachse für zwei Clashes volatil.', mechanic: 'Schaden dieser Achse wird mit 1,5 multipliziert, höchstens 80 pro Treffer.' },
   'resource.hp': { label: 'Integrität / HP', category: 'Ressourcen', summary: 'Deine Lebenspunkte. Bei 0 ist das Match verloren.', mechanic: 'Im Roguelite bleiben verlorene HP über mehrere Nodes hinweg bestehen.' },
   'resource.energy': { label: 'Energie / EP', category: 'Ressourcen', summary: 'Wird für Angriffe, Konter und Taktiken ausgegeben.', mechanic: 'Startet bei 6, steigt nach jeder Phase um 1 und ist bei 10 gedeckelt.' },
   'resource.sp': { label: 'Skill Points / SP', category: 'Ressourcen', summary: 'Dauerhafte Upgrade-Punkte für deinen Ghost Agent.', mechanic: 'Ein Upgrade erhöht den gewählten Stat um 2; hohe Stats kosten mehr SP.' },

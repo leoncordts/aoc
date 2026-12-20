@@ -15,6 +15,8 @@ import {
   getTacticBonus,
   isStatAvailable,
   resolveClashDamage,
+  getClashBaseDamage,
+  explainClashDamage,
   resolveCombatClash,
 } from '../src/logic/combatEngine.js';
 import { createSeededRandom } from '../src/logic/random.js';
@@ -71,15 +73,19 @@ test('action costs, regeneration, recovery and stat lock are canonical', () => {
 });
 
 const damageCases = [
-  ['standard/block', 80, 60, 'std', 'block', 32, 0],
-  ['all-in/block cap', 80, 60, 'allin', 'block', 60, 0],
-  ['standard/counter win', 80, 60, 'std', 'konter', 38, 0],
-  ['standard/counter loss', 60, 80, 'std', 'konter', 0, 32],
-  ['all-in/counter win cap', 80, 60, 'allin', 'konter', 70, 0],
-  ['all-in/counter loss', 60, 80, 'allin', 'konter', 0, 64],
-  ['standard tie favors counter', 70, 70, 'std', 'konter', 0, 12],
-  ['all-in tie favors counter', 70, 70, 'allin', 'konter', 0, 24],
-  ['standard/block lower cap', 0, 130, 'std', 'block', 0, 0],
+  // name, Angriff, Abwehr, Angriffsaktion, Abwehraktion, Schaden Verteidiger, Schaden Angreifer
+  ['standard/block: attacker wins, block catches 10', 88, 84, 'std', 'block', 14, 0],
+  ['standard/block: defender wins, nobody is hit', 84, 88, 'std', 'block', 0, 0],
+  ['standard/block: capped at 40, minus 10', 80, 60, 'std', 'block', 30, 0],
+  ['all-in/block: doubled, then minus 10', 80, 60, 'allin', 'block', 70, 0],
+  ['standard/counter: attacker wins, full damage', 88, 84, 'std', 'konter', 24, 0],
+  ['standard/counter: defender wins, attacker is hit', 84, 88, 'std', 'konter', 0, 24],
+  ['all-in/counter: attacker wins double', 80, 60, 'allin', 'konter', 80, 0],
+  ['all-in/counter: defender wins, attacker takes double', 60, 80, 'allin', 'konter', 0, 80],
+  ['standard tie: nothing happens', 70, 70, 'std', 'konter', 0, 0],
+  ['all-in tie: nothing happens', 70, 70, 'allin', 'block', 0, 0],
+  ['difference cap: never more than 40 per normal hit', 130, 0, 'std', 'konter', 40, 0],
+  ['defender far ahead with block', 0, 130, 'std', 'block', 0, 0],
 ];
 
 for (const [name, attackerValue, defenderValue, attackerAction, defenderAction, toDef, toAtk] of damageCases) {
@@ -90,10 +96,32 @@ for (const [name, attackerValue, defenderValue, attackerAction, defenderAction, 
   });
 }
 
-test('crisis multiplier applies after the normal damage cap and never one-shots 120 HP', () => {
+test('base damage is 20 + difference, capped at 40, zero on a tie', () => {
+  assert.equal(getClashBaseDamage(88, 84), 24);
+  assert.equal(getClashBaseDamage(84, 88), 24);
+  assert.equal(getClashBaseDamage(50, 50), 0);
+  assert.equal(getClashBaseDamage(100, 20), 40);
+});
+
+test('crisis multiplier never one-shots 120 HP', () => {
   const result = resolveClashDamage({ attackerValue: 130, defenderValue: 0, attackerAction: 'allin', defenderAction: 'konter', damageMultiplier: 1.5 });
-  assert.deepEqual(result, { damageToDefender: 105, damageToAttacker: 0, energyRefund: 0 });
+  assert.deepEqual(result, { damageToDefender: 80, damageToAttacker: 0, energyRefund: 0 });
   assert.ok(result.damageToDefender < 120);
+});
+
+test('the clash explanation shows the arithmetic', () => {
+  assert.equal(
+    explainClashDamage({ attackerValue: 88, defenderValue: 84, attackerAction: 'std', defenderAction: 'block' }),
+    '88 gegen 84 → 20 + 4 = 24 → Block −10 → 14 Schaden',
+  );
+  assert.equal(
+    explainClashDamage({ attackerValue: 84, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }),
+    '84 gegen 88 → 20 + 4 = 24 → Block gewonnen, kein Schaden.',
+  );
+  assert.equal(
+    explainClashDamage({ attackerValue: 60, defenderValue: 90, attackerAction: 'allin', defenderAction: 'konter' }),
+    '60 gegen 90 → 20 + 30 → max. 40 → All-In ×2 → Konter trifft den Angreifer → 80 Schaden',
+  );
 });
 
 test('recovery deals no damage and needs no defender action', () => {
@@ -106,15 +134,15 @@ test('recovery deals no damage and needs no defender action', () => {
 
 test('damage preview and side mapping use the same matrix', () => {
   const preview = getDamagePreview({ attackerValue: 80, defenderValue: 60, attackerAction: 'std', category: 'tech' });
-  assert.equal(preview.block.damageToDefender, 32);
-  assert.equal(preview.konter.damageToDefender, 38);
+  assert.equal(preview.block.damageToDefender, 30);
+  assert.equal(preview.konter.damageToDefender, 40);
   const result = resolveCombatClash({
     player: { card: { name: 'Player', stats: { tech: 60 } }, action: 'block' },
     enemy: { card: { name: 'Enemy', stats: { tech: 80 } }, action: 'std' },
     category: 'tech',
     isPlayerAttacker: false,
   });
-  assert.equal(result.damageToPlayer, 32);
+  assert.equal(result.damageToPlayer, 30);
   assert.equal(result.damageToEnemy, 0);
 });
 

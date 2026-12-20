@@ -25,6 +25,7 @@ import {
   resolveClashDamage,
 } from '../logic/gameLogic';
 import { createSeededRandom } from '../logic/random';
+import { explainClashDamage } from '../logic/combatEngine';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
@@ -1066,6 +1067,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         defenderAction: defAct,
         damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
       });
+      const damageExplain = explainClashDamage({
+        attackerValue: atkVal,
+        defenderValue: defVal,
+        attackerAction: atkAct,
+        defenderAction: defAct,
+        damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
+      });
 
       // Rollen-Zuweisung: Wer ist P (Player) und wer ist A (AI/Partner)? 
       const dmgP = isAttacker ? damage.damageToAttacker : damage.damageToDefender;
@@ -1226,7 +1234,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
               newPEP: newPlayerEnergy,
               newAEP: newEnemyEnergy,
-              dmgP: totalMyDmg, dmgA: totalAiDmg
+              dmgP: totalMyDmg, dmgA: totalAiDmg,
+              explain: damageExplain
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
           return;
@@ -1252,7 +1261,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
               newPEP: newPlayerEnergy,
               newAEP: newEnemyEnergy,
-              dmgP: totalMyDmg, dmgA: totalAiDmg
+              dmgP: totalMyDmg, dmgA: totalAiDmg,
+              explain: damageExplain
           });
           return { p: 0, a: 0 };
       });
@@ -2757,7 +2767,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-attack"
-                    note="Verlässlicher Angriff mit moderatem Schaden und geringerem Risiko."
+                    note="Verlässlicher Angriff. Wer den Clash verliert, bekommt 20 + Differenz Schaden (max. 40)."
                   />
                 </div>
                 <div className="combat-action-option combat-action-option--allin">
@@ -2767,7 +2777,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-allin"
-                    note="Starker Angriff. Ein erfolgreicher Konter trifft dich besonders hart."
+                    note="Doppelter Schaden, in beide Richtungen: Verlierst du gegen einen Konter, bekommst du auch doppelt."
                   />
                 </div>
               </>
@@ -2780,7 +2790,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-block"
-                    note="Sichere Abwehr. Du nimmst den Angriff auf, ohne einen Konter zu riskieren."
+                    note="Sichere Abwehr. Gewinnst du den Clash, passiert nichts. Verlierst du, fängt der Block 10 Schaden ab."
                   />
                 </div>
                 <div className="combat-action-option combat-action-option--counter">
@@ -2790,7 +2800,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-counter"
-                    note="Riskante Abwehr. Ist dein Wert mindestens gleich hoch, wird der Gegner getroffen."
+                    note="Riskante Abwehr. Gewinnst du, trifft der Schaden den Angreifer. Verlierst du, voller Schaden."
                   />
                 </div>
               </>
@@ -3380,6 +3390,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                          boxShadow: '0 0 25px rgba(0,0,0,0.9), inset 0 0 10px rgba(255,255,255,0.05)'
                       }}>
                         <div className="mono">{maxDmg > 0 ? `SCHADEN ${maxDmg}` : 'KEIN SCHADEN'}</div>
+                        {clashData.explain && <div className="mono clash-explain">{clashData.explain}</div>}
                       </div>
                     </div>
                   );
