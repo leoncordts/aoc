@@ -515,6 +515,12 @@ const Card = memo(function Card({
                   </svg>
                 )}
 
+                {isApex && flipState === 0 && (
+                  <div className="apex-fullart-wordmark" aria-label="APEX">
+                    <span>APEX</span>
+                  </div>
+                )}
+
                 
 
                 {/* Dunkler Hintergrund-Verlauf für die linke Kante (für perfekte Lesbarkeit) */}
