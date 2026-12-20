@@ -12,6 +12,26 @@
 
 .market-pack--premium { --pack-ink: var(--ui-warning); }
 .market-pack--apex { --pack-ink: var(--ui-accent); }
+.market-reward-pack {
+  clip-path: none !important;
+  padding: var(--space-4) !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-left: 2px solid var(--ui-accent) !important;
+  background: var(--ui-surface) !important;
+  box-shadow: none !important;
+}
+.market-reward-pack .pack-art { height: 6.5rem; margin-bottom: var(--space-3); }
+.market-reward-pack .pack-art__case { width: 7rem; height: 4.5rem; }
+.market-reward-pack h3 { font: 700 var(--type-action)/1.15 var(--font-display) !important; color: var(--ui-paper) !important; }
+.market-reward-pack .btn-act {
+  min-height: var(--control-sm);
+  justify-content: space-between;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-left: 2px solid var(--ui-accent) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper) !important;
+}
+.market-reward-pack .btn-act:hover { background: var(--ui-control-hover) !important; }
 .market-pack:hover, .market-pack:focus-within { border-color: var(--pack-ink) !important; }
 .market-pack > div:first-child:not(.pack-art) { background: var(--pack-ink) !important; }
 .market-pack h3 { font-family: var(--font-display) !important; color: var(--ui-paper) !important; }
@@ -68,6 +88,21 @@
 .pack-sequence h2 { margin: 0; font: 800 var(--type-section)/1 var(--font-display); text-transform: uppercase; }
 .pack-sequence__progress { width: 12rem; height: 2px; background: var(--ui-line); overflow: hidden; }
 .pack-sequence__progress i { display: block; height: 100%; background: var(--ui-accent); animation: pack-progress 2.6s ease-in-out both; }
+.pack-sequence__skip {
+  min-height: var(--control-sm);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-control-surface);
+  color: var(--ui-text-secondary);
+  font: 600 var(--type-meta)/1 var(--font-ui);
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.pack-sequence__skip:hover, .pack-sequence__skip:focus-visible {
+  border-color: var(--ui-focus);
+  color: var(--ui-paper);
+}
 .pack-reveal-flash { position: fixed; inset: 0; z-index: 2001; pointer-events: none; background: var(--ui-paper); animation: pack-flash 350ms ease-out both; }
 .aoc-editorial .pack-sequence__seal { animation: pack-seal 2.6s var(--ease-ui) both !important; }
 .aoc-editorial .pack-sequence__progress i { animation: pack-progress 2.6s ease-in-out both !important; }

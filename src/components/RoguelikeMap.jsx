@@ -4,6 +4,7 @@ import { playSound } from '../logic/audio';
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
 import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
+import './RoguelikeMapEditorial.css';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
 
@@ -639,6 +640,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const hpColor = hpPct > 60 ? 'var(--win)' : hpPct > 25 ? 'var(--ep)' : 'var(--lose)';
   const chars   = runDeck.chars || [];
   const effs    = runDeck.effs || [];
+  const vaultSize = 2 + (roguelikeRun.augments || []).filter(a => a.type === 'vault_expander').length;
 
   const handleSwapClick = React.useCallback((loc, type, idx, cardObj) => {
       if (!swapSource) {
@@ -781,6 +783,43 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       </div>
     );
   }, [swapSource, handleSwapClick, glitchingSlots]);
+
+  const renderDockCard = React.useCallback((card, loc, type, idx, locked = false) => {
+    const slotType = type || (card?.type === 'effect' || card?.buff !== undefined ? 'effs' : 'chars');
+    const isSelected = swapSource?.loc === loc && swapSource?.idx === idx && swapSource?.type === slotType;
+    const isGlitching = glitchingSlots.has(`${loc}-${slotType}-${idx}`);
+    const label = card?.name
+      ? `${card.name} · ${loc === 'bank' ? 'Vault-Karte' : slotType === 'effs' ? 'Taktik' : 'Run-Karte'}`
+      : `Leerer ${loc === 'bank' ? 'Vault-' : 'Run-'}Slot`;
+
+    const activate = () => {
+      if (!locked) handleSwapClick(loc, slotType, idx, card);
+    };
+
+    return (
+      <div
+        key={`${loc}-${slotType}-${idx}`}
+        className={`rl-map-card-tile${locked ? ' is-locked' : ''}${isSelected ? ' is-selected' : ''}${isGlitching ? ' is-glitching' : ''}${!card ? ' is-empty' : ''}`}
+        role={locked ? 'img' : 'button'}
+        tabIndex={0}
+        aria-label={locked ? `${label}, geschützt` : `${label}, zum Tauschen auswählen`}
+        aria-pressed={locked ? undefined : isSelected}
+        title={locked ? `${card?.name || 'Run-Karte'} · geschützt` : `${label} · zum Tauschen auswählen`}
+        onClick={(e) => { e.stopPropagation(); activate(); }}
+        onKeyDown={(e) => {
+          if (!locked && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            activate();
+          }
+        }}
+      >
+        {card ? <Card card={card} context="deck" disableLongPress /> : (
+          <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
+        )}
+        {isSelected && <span className="rl-map-card-selection">AUSWAHL</span>}
+      </div>
+    );
+  }, [swapSource, glitchingSlots, handleSwapClick]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];
@@ -1012,7 +1051,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     .map(([usr, nId]) => ({ username: usr, nodeId: nId }));
 
   return (
-    <div className="roguelike-map-screen" style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
+    <div className={`roguelike-map-screen roguelike-map-editorial${isMobile ? ' is-mobile' : ''}`} style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
       <div className="top-bar roguelike-map-header" style={{position:'relative',zIndex:2,padding:'15px 25px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${sectorFaction.color}44`,background:'rgba(5,0,12,0.8)',backdropFilter:'blur(10px)',flexShrink:0,marginBottom:0}}>
         <div>
           <div className="roguelike-map-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:'1.4rem',letterSpacing:'4px',color:sectorFaction.color,textShadow:`0 0 12px ${sectorFaction.color}66`}}>{sectorFaction.name} · SEKTOR {sector}</div>
@@ -1037,7 +1076,40 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         </div>
       </div>
 
-      <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,display:'flex',overflow:'hidden'}}>
+      {!isMobile && (
+        <div className="rl-map-runbar" aria-label="Aktueller Runstatus">
+          <div className="rl-map-runbar-agent">
+            <small>RUN AGENT</small>
+            <strong>{avatarCard?.name || username || 'GHOST AGENT'}</strong>
+            <span>GTI {avatarCard?.gti ?? '—'} <i>·</i> SP {avatarCard?.sp ?? 0}</span>
+          </div>
+          <div className="rl-map-runbar-hp">
+            <div><small>INTEGRITÄT</small><strong>{currentHP} <i>/ {maxHP}</i></strong></div>
+            <div className="rl-map-runbar-meter"><span style={{ width: `${hpPct}%`, background: hpColor }} /></div>
+          </div>
+          <div className="rl-map-runbar-boosts">
+            <small>BOOSTS &amp; UPLINKS</small>
+            <div>
+              {(roguelikeRun.augments || []).length > 0 ? roguelikeRun.augments.map((mod, index) => {
+                const isSyn = mod.type === 'synergy';
+                const color = isSyn ? 'var(--ui-accent)' : 'var(--semantic-tech)';
+                const icon = mod.icon || (isSyn ? (getFactionIcon(mod.faction) || '🔗') : '📦');
+                return <span key={mod.id || `${mod.name}-${index}`} title={`${mod.name}: ${mod.desc}`} style={{ '--boost-color': color }}>{icon}</span>;
+              }) : <em>KEINE AKTIV</em>}
+            </div>
+          </div>
+          <div className="rl-map-runbar-route">
+            <small>MISSION ROUTE</small>
+            <strong>{node}<i> / 7</i></strong>
+            <div className="rl-map-runbar-route-meta">
+              <span>SCORE <b>{roguelikeRun.stats?.score || 0}</b></span>
+              <span>FLAWLESS <b>×{roguelikeRun.stats?.flawlessStreak || 0}</b></span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}}>
         <div style={{ position:'absolute', top:8, left:'50%', transform:'translateX(-50%)', zIndex:600, width:'min(520px,70vw)' }}>
           <FirstHint id="run-map" title="RUN-ZUSTAND BLEIBT BESTEHEN">
             Wähle einen verfügbaren Knoten. Deine verbleibenden HP gelten für den ganzen Run.
@@ -1073,7 +1145,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         <div className="rl-map-sidebar" style={{
           width:'260px',flexShrink:0,borderRight:'1px solid rgba(188,19,254,0.12)',
           background:'rgba(5,0,12,0.85)',backdropFilter:'blur(15px)',
-          display:'flex',flexDirection:'column',padding:'20px',overflow:'hidden',
+          display:isMobile ? 'flex' : 'none',flexDirection:'column',padding:'20px',overflow:'hidden',
           position: isMobile ? 'fixed' : 'relative',
           /* MOBILE OPTIMIZATION START */
           left: isMobile ? 0 : undefined,
@@ -1172,7 +1244,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 })()}
              </div>
 
-             {hoveredChipCard && (
+              {isMobile && hoveredChipCard && (
                <div style={{
                  position: 'fixed', left: '270px', top: '50%', transform: 'translateY(-50%)',
                  zIndex: 5000, width: '300px', height: '420px',
@@ -1337,7 +1409,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             background:'rgba(5,0,12,0.8)', backdropFilter:'blur(8px)',
             border:'1px solid rgba(255,255,255,0.05)',
             borderLeft:`4px solid ${isCoop ? 'var(--ep)' : 'var(--apex-pink)'}`,
-            display:'flex', alignItems:'center', justifyContent:'space-between', gap:'20px',
+            display:isMobile ? 'flex' : 'none', alignItems:'center', justifyContent:'space-between', gap:'20px',
           }}>
             <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.22)',letterSpacing:'2px',whiteSpace:'nowrap',flexShrink:0}}>
               ▸ {isCoop ? 'CO-OP ABSTIMMUNG' : 'PFAD WÄHLEN'}
@@ -1394,6 +1466,60 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               </div>
             )}
           </div>
+
+          {!isMobile && (
+            <div className="rl-map-card-dock" aria-label="Run-Karten und Vault-Karten">
+              <section className="rl-map-card-group rl-map-run-cards">
+                <header>
+                  <span><b>RUN-KARTEN</b><small>{chars.filter(Boolean).length} AGENTEN · {effs.filter(Boolean).length} TAKTIKEN</small></span>
+                  <em>HOVERN FÜR VORSCHAU</em>
+                </header>
+                <div className="rl-map-card-row">
+                  {renderDockCard(chars[0], 'deck', 'chars', 0, true)}
+                  {Array.from({ length: Math.max(5, chars.length - 1) }).map((_, i) => (
+                    renderDockCard(chars[i + 1], 'deck', 'chars', i + 1)
+                  ))}
+                  {Array.from({ length: Math.max(2, effs.length) }).map((_, i) => (
+                    renderDockCard(effs[i], 'deck', 'effs', i)
+                  ))}
+                </div>
+              </section>
+
+              <section className="rl-map-card-group rl-map-vault-cards">
+                <header>
+                  <span><b>VAULT</b><small>{bank.filter(Boolean).length} VON {vaultSize} GESICHERT</small></span>
+                  <em>ARCHIV</em>
+                </header>
+                <div className="rl-map-card-row">
+                  {Array.from({ length: vaultSize }).map((_, i) => {
+                    const bCard = bank[i];
+                    const bType = bCard ? (bCard.type === 'effect' || bCard.buff !== undefined ? 'effs' : 'chars') : 'chars';
+                    return renderDockCard(bCard, 'bank', bType, i);
+                  })}
+                </div>
+              </section>
+
+              <aside className="rl-map-route-card" aria-live={isCoop ? 'polite' : undefined}>
+                <small>{isCoop ? 'CO-OP ABSTIMMUNG' : 'NÄCHSTER KNOTEN'}</small>
+                <strong>{isCoop ? (myVote ? 'STIMME GESENDET' : 'PFAD WÄHLEN') : (roguelikeRun.pendingEncounter ? 'RUN FORTSETZEN' : `SEKTOR ${sector} · NODE ${node}/7`)}</strong>
+                {!isCoop ? (
+                  <span>{roguelikeRun.pendingEncounter ? 'Wähle den markierten Knoten zum Neustart.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}</span>
+                ) : (
+                  <div className="rl-map-vote-status">
+                    <span className={myVote ? 'is-ready' : ''}>{myVote ? 'DU · BEREIT' : 'DU · WARTEST'}</span>
+                    {Array.from({ length: Math.max(0, squadSize - 1) }).map((_, i) => {
+                      const pVote = derivedPartnerVotes[i];
+                      return <span key={`dock-vote-${i}`} className={pVote ? 'is-ready' : ''}>
+                        {pVote ? pVote.username.toUpperCase() : `P${i + 2} · WARTEST`}
+                      </span>;
+                    })}
+                    {myVote && derivedPartnerVotes.length === squadSize - 1 && <em>AUFLÖSUNG LÄUFT</em>}
+                  </div>
+                )}
+                {!isCoop && <div className="rl-map-route-progress"><i style={{ width: `${Math.min(100, (node / 7) * 100)}%` }} /></div>}
+              </aside>
+            </div>
+          )}
         </div>
       </div>
 
