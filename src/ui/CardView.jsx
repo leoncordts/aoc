@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { STAT_META } from '../logic/gameTerms';
 import { getPortraitName } from '../logic/imageNames';
+import { formatApexYears } from '../logic/apexDisplay';
 import { Stat } from './index';
 
 const EXTENSIONS = ['.png', '.jpg', '.jpeg'];
@@ -34,7 +35,7 @@ export default function CardView({ card, size = 'full', className = '' }) {
       <div className="ui-card-view__veil" aria-hidden="true" />
       <header className="ui-card-view__top">
         <span className="ui-card-view__faction">{faction || card?.title || 'Ghost Network'}</span>
-        <h3>{card?.name || 'Unbekannt'}</h3>
+        <h3>{card?.type === 'apex' ? formatApexYears(card.name) : card?.name || 'Unbekannt'}</h3>
       </header>
       <footer className="ui-card-view__bottom">
         <div className="ui-card-view__stats">

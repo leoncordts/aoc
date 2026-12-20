@@ -13,6 +13,7 @@ import {
 import { getSafeImageName, getPortraitName } from '../logic/imageNames';
 import { playSound } from '../logic/audio';
 import { STAT_META } from '../logic/gameTerms';
+import { formatApexYears } from '../logic/apexDisplay';
 import { GameTerm } from './HelpSystem';
 import './CardOverhaul.css';
 
@@ -369,7 +370,7 @@ const Card = memo(function Card({
           <span className="cb-status-enc  mono">ENC: 100%</span>
         </div>
         <div className="cb-classified mono">{typeLabel}</div>
-        <div className="cb-name">{card.name}</div>
+        <div className="cb-name">{isApex ? formatApexYears(card.name) : card.name}</div>
         <div className="cb-faction" style={{ color: themeColor, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
           {card.faction && <span style={{ fontSize: '1.2rem', textShadow: `0 0 10px ${themeColor}` }}>{getFactionIcon(card.faction)}</span>}
           {Array.isArray(card.faction) ? card.faction.join(' & ') : (card.faction || '—')}
@@ -389,7 +390,7 @@ const Card = memo(function Card({
             ) : (
               <>
                 {(isApex || isAnomaly) && card.passiveBuff && (
-                  <><span className="cb-hl-gold">{card.moment ? `${card.moment}:` : (isAnomaly ? 'ANOMALY-AURA:' : 'APEX-AURA:')}</span>{' '}
+                  <><span className="cb-hl-gold">{card.moment ? `${isApex ? formatApexYears(card.moment) : card.moment}:` : (isAnomaly ? 'ANOMALY-AURA:' : 'APEX-AURA:')}</span>{' '}
                   +{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat]?.name} für deine Hand<br/><br/></>
                 )}
                 {card.bio && <span className="cb-bio">„{card.bio}“</span>}
@@ -403,7 +404,7 @@ const Card = memo(function Card({
           </div>
         </div>
         <div className="cb-footer mono">
-          <span><GameTerm term="resource.gti">GTI</GameTerm> <b style={{ color: gtiColor }}>{dynamicGti}</b></span>
+          <span><b style={{ color: gtiColor }}>{dynamicGti}</b></span>
           <span className="cb-footer-mid">// ARCHITECTS OF CHAOS //</span>
           <span style={{ color: themeColor }}>{rarityLabel}</span>
         </div>
@@ -506,6 +507,13 @@ const Card = memo(function Card({
                 <div className="card-foil"/>
                 <div className="card-glare"/>
                 <div className="card-scanlines"/>
+                {isApex && (
+                  <svg className="apex-prism-frame" viewBox="0 0 360 504" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M2 91L75 2H104L2 119M358 24L291 88L358 57" fill="none" stroke="#55f2ed" strokeWidth="2" />
+                    <path d="M3 319L27 292M332 504L358 475M358 82L316 123" fill="none" stroke="#ed6ddc" strokeWidth="3" />
+                    <path d="M8 135V284L17 296M351 131V305L343 315M18 484L35 497H319L344 476" fill="none" stroke="#80eeed" strokeOpacity=".7" />
+                  </svg>
+                )}
 
                 
 
@@ -582,9 +590,9 @@ const Card = memo(function Card({
                   <div className="card-header parallax-layer">
                     {isFailed && <div className="card-avatar frame-break-avatar" />}
                     <div className="card-info" style={{ textAlign:'left' }}>
-                      <div className="card-name"  style={!isFailed ? { textShadow:'0 2px 10px rgba(0,0,0,1), 0 0 15px rgba(0,0,0,0.8)' } : {}}>{card.name}</div>
-                      <div className="card-title" style={!isFailed ? { textShadow:'0 2px 8px rgba(0,0,0,1)' } : {}}>{displayTitle}</div>
-                      {(isApex || isAnomaly) && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
+                      <div className="card-name"  style={!isFailed ? { textShadow:'0 2px 10px rgba(0,0,0,1), 0 0 15px rgba(0,0,0,0.8)' } : {}}>{isApex ? formatApexYears(card.name) : card.name}</div>
+                      <div className="card-title" style={!isFailed ? { textShadow:'0 2px 8px rgba(0,0,0,1)' } : {}}>{isApex ? formatApexYears(displayTitle) : displayTitle}</div>
+                      {isAnomaly && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
                         <div className={`card-aura-chip ${isAnomaly ? 'is-anomaly' : ''}`} title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
                           <span className="card-aura-chip__kind">{card.moment || (isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura')}</span>
                           <span className="card-aura-chip__value">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</span>
@@ -592,6 +600,13 @@ const Card = memo(function Card({
                       )}
                     </div>
                   </div>
+
+                  {isApex && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
+                    <div className="apex-moment-panel" title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
+                      <div className="apex-moment-panel__name">{card.moment ? formatApexYears(card.moment) : 'Apex-Aura'}</div>
+                      <div className="apex-moment-panel__bonus">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</div>
+                    </div>
+                  )}
 
                   <div className="c-center-visual parallax-layer">
                     {isFailed && <div className="radar-wrapper"><NeuralCore color={themeColor}/></div>}
