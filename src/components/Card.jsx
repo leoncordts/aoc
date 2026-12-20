@@ -642,7 +642,7 @@ const Card = memo(function Card({
                         const isSelected    = curCategory === k;
                         const isLocked      = lockedStat  === k;
                         const selectedClass = isSelected ? (isPlayerTurn ? 'selected-player' : 'selected-ai') : '';
-                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #8fe3a8)' : '#fff') };
+                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff') };
 
                         const fillPct  = Math.min(100, Math.max(0, val));
                         const barColor = isCrisisAffected ? 'var(--lose)' : themeColor;
@@ -724,9 +724,6 @@ const Card = memo(function Card({
                                 </span>
                               </GameTerm>
                               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'flex-end', gap:'3px', flexShrink:0, minWidth:'44px' }}>
-                                {isBoosted && context === 'game' && (
-                                  <span className="stat-boost-delta mono" aria-hidden="true">+{breakdown.bonus}</span>
-                                )}
                                 <b className={`mono ${val >= 100 ? 'stat-val-max' : ''} ${isBoosted ? 'is-boosted' : ''}`}
                                    style={{ ...statStyle, minWidth:'1.8ch', textAlign:'right', display:'inline-block', cursor: breakdownTooltip ? 'help' : undefined }}
                                    aria-label={breakdownTooltip ? `${val}: ${['Basis ' + breakdown.base, ...boostSources].join(', ')}` : undefined}

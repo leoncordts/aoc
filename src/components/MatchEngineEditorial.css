@@ -1228,7 +1228,7 @@
 }
 
 .match-center-stage .clash-damage.is-loss .clash-damage__headline { color: var(--match-red); }
-.match-center-stage .clash-damage.is-hit .clash-damage__headline { color: var(--stat-boost, #8fe3a8); }
+.match-center-stage .clash-damage.is-hit .clash-damage__headline { color: #8fe3a8; }
 .match-center-stage .clash-damage.is-even .clash-damage__headline { color: var(--match-muted); }
 
 .match-center-stage .clash-damage__steps {

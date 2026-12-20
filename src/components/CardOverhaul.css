@@ -330,21 +330,14 @@
 
 /* ── Verstärkte Werte und ihre Aufschlüsselung ─────────────────────────── */
 :root {
-  --stat-boost: #8fe3a8;
+  --stat-boost: #f2c94c;
 }
 
 .card-stat b.is-boosted {
   color: var(--stat-boost);
-  text-shadow: 0 0 10px rgb(143 227 168 / 35%);
+  text-shadow: 0 0 10px rgb(242 201 76 / 40%);
 }
 
-.card-stat .stat-boost-delta {
-  align-self: center;
-  color: var(--stat-boost);
-  font-size: 0.75rem;
-  font-weight: 600;
-  opacity: 0.85;
-}
 
 .stat-breakdown-tooltip {
   min-width: 190px;
@@ -390,4 +383,20 @@
   padding-top: 6px;
   border-top: 1px solid rgb(233 229 217 / 16%);
   font-size: 0.85rem;
+}
+
+/* Verstärkter Wert: gelb – auch gegen die festen Kartenfarben */
+.character-card-overhaul .card-stat b.is-boosted,
+.card-stat b.is-boosted {
+  color: var(--stat-boost) !important;
+}
+
+/* Ausgewählter Stat: gelbe Zahl auf dunklem Schild, lesbar auf jeder Fraktionsfarbe */
+.character-card-overhaul .card-stat.selected-player b.is-boosted,
+.character-card-overhaul .card-stat.selected-ai b.is-boosted {
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #050607;
+  color: var(--stat-boost) !important;
+  text-shadow: none;
 }
