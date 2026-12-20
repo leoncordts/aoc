@@ -1142,6 +1142,95 @@
   font: 500 0.8rem/1.4 'IBM Plex Mono', monospace;
 }
 
+/* Clash-Ergebnis: Werte mit Herkunft und klare Schadenszeile */
+.match-center-stage .clash-versus--clean {
+  display: flex;
+  max-width: 300px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 5;
+  text-align: center;
+  user-select: none;
+}
+
+.match-center-stage .clash-value {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  opacity: 0.45;
+  transition: opacity 240ms ease;
+}
+
+.match-center-stage .clash-value.is-winner {
+  opacity: 1;
+}
+
+.match-center-stage .clash-value__label {
+  color: var(--match-muted);
+  font: 600 0.75rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.16em;
+}
+
+.match-center-stage .clash-value__number {
+  color: var(--match-paper);
+  font-size: 3.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.match-center-stage .clash-value--enemy .clash-value__number {
+  color: var(--match-red);
+}
+
+.match-center-stage .clash-value__source {
+  max-width: 280px;
+  color: var(--match-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.match-center-stage .clash-value__vs {
+  color: rgb(233 229 217 / 35%);
+  font: 700 0.9rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.2em;
+}
+
+.match-center-stage .clash-damage {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 16px;
+  border: 1px solid var(--match-line);
+  background: rgb(8 8 7);
+}
+
+.match-center-stage .clash-damage__headline {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.match-center-stage .clash-damage.is-loss .clash-damage__headline { color: var(--match-red); }
+.match-center-stage .clash-damage.is-hit .clash-damage__headline { color: var(--stat-boost, #8fe3a8); }
+.match-center-stage .clash-damage.is-even .clash-damage__headline { color: var(--match-muted); }
+
+.match-center-stage .clash-damage__steps {
+  color: var(--match-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+  .match-center-stage .clash-versus--clean { max-width: 140px; gap: 4px; }
+  .match-center-stage .clash-value__number { font-size: 2rem; }
+  .match-center-stage .clash-value__source { display: none; }
+  .match-center-stage .clash-damage { padding: 8px; }
+  .match-center-stage .clash-damage__headline { font-size: 0.8rem; }
+}
+
 /* Rechenweg im Clash-Ergebnis */
 .match-center-stage .clash-explain {
   max-width: 260px;

@@ -17,6 +17,8 @@ import {
   resolveClashDamage,
   getClashBaseDamage,
   explainClashDamage,
+  getClashDamageSteps,
+  getCombatValueBreakdown,
   resolveCombatClash,
 } from '../src/logic/combatEngine.js';
 import { createSeededRandom } from '../src/logic/random.js';
@@ -184,4 +186,25 @@ test('property sweep never creates negative damage, energy or seeded divergence'
     }
     assert.ok(getEnergyAfterPhase({ energy: index % 11, spent: index % 6 }) >= 0);
   }
+});
+
+test('value breakdown explains every point and matches the combat value', () => {
+  const card = { name: 'Prince Andrew', faction: ['Hegemony'], level: 2, stats: { tech: 49, capital: 88, influence: 37, intrigue: 36, sabotage: 45, force: 45 } };
+  const effect = { name: 'Schmiergeld', targetStat: 'capital', bonus: 10, energyCost: 2, level: 1 };
+  const options = { card, category: 'capital', effect, activeFactions: ['HEGEMONY'], passiveBuffs: { capital: { val: 5, sources: [{ name: 'Sektor-Regel', val: 5 }] } } };
+  const breakdown = getCombatValueBreakdown(options);
+  assert.equal(breakdown.base, 88);
+  assert.deepEqual(breakdown.parts.map(part => [part.kind, part.value]), [['level', 2], ['aura', 5], ['tactic', 10]]);
+  assert.equal(breakdown.parts.find(part => part.kind === 'aura').label, 'Sektor-Regel');
+  assert.equal(breakdown.bonus, 15);
+  assert.equal(breakdown.total, 105);
+  assert.equal(calculateCombatValue(options), breakdown.total);
+  // Hegemony gibt Einfluss, nicht Kapital
+  assert.equal(getCombatValueBreakdown({ ...options, category: 'influence', effect: null, passiveBuffs: {} }).parts.find(part => part.kind === 'faction').value, 8);
+});
+
+test('damage steps read cleanly', () => {
+  assert.deepEqual(getClashDamageSteps({ attackerValue: 98, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 10 Differenz = 30', 'Block −10']);
+  assert.deepEqual(getClashDamageSteps({ attackerValue: 84, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 4 Differenz = 24', 'Block hält']);
+  assert.deepEqual(getClashDamageSteps({ attackerValue: 70, defenderValue: 70, attackerAction: 'allin', defenderAction: 'konter' }), ['Gleichstand']);
 });

@@ -26,7 +26,7 @@ import {
   resolveClashDamage,
 } from '../logic/gameLogic';
 import { createSeededRandom } from '../logic/random';
-import { explainClashDamage } from '../logic/combatEngine';
+import { explainClashDamage, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
@@ -1068,6 +1068,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         defenderAction: defAct,
         damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
       });
+      const damageSteps = getClashDamageSteps({
+        attackerValue: atkVal,
+        defenderValue: defVal,
+        attackerAction: atkAct,
+        defenderAction: defAct,
+        damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
+      });
       const damageExplain = explainClashDamage({
         attackerValue: atkVal,
         defenderValue: defVal,
@@ -1236,7 +1243,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newPEP: newPlayerEnergy,
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
-              explain: damageExplain
+              explain: damageExplain,
+              steps: damageSteps
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
           return;
@@ -1263,7 +1271,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newPEP: newPlayerEnergy,
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
-              explain: damageExplain
+              explain: damageExplain,
+              steps: damageSteps
           });
           return { p: 0, a: 0 };
       });
@@ -2668,7 +2677,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     aria-label={`${c.name}${isActive ? ', ausgewählt' : ', auswählen'}`}
                   >
                     <div style={{ width: '100%', height: '100%' }}>
-                      <Card card={c} context="hand" activeFactions={pActiveFactions} />
+                      <Card card={c} context="hand" activeFactions={pActiveFactions} apexBuffs={pApexBuffs} activeEffect={activeEffObj} />
                     </div>
                     {isActive && <div className="hand-card-glow-char" />}
                   </div>
@@ -3363,43 +3372,40 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                 {(() => {
                   const diff = Math.abs(clashData.pV - clashData.aV);
-                  const maxDmg = Math.max(clashData.dmgP, clashData.dmgA);
-                  
+                  const describe = (breakdown, value) => {
+                    if (!breakdown?.parts?.length) return `Basis ${value}`;
+                    return [`${breakdown.base} Basis`, ...breakdown.parts.map(part => `${part.value > 0 ? '+' : ''}${part.value} ${part.label}`)].join(' · ');
+                  };
+                  const pBreak = getCombatValueBreakdown({ card: clashData.pc, category: clashData.categoryKey, effect: clashData.pEffObj, activeFactions: clashData.pActiveFactions || [], passiveBuffs: clashData.pApexBuffs || {} });
+                  const aBreak = getCombatValueBreakdown({ card: clashData.ac, category: clashData.categoryKey, effect: clashData.aEffObj, activeFactions: clashData.aActiveFactions || [], passiveBuffs: clashData.aApexBuffs || {} });
+                  const headline = clashData.dmgP > 0 && clashData.dmgA > 0
+                    ? `DU −${clashData.dmgP} · GEGNER −${clashData.dmgA}`
+                    : clashData.dmgP > 0 ? `DU VERLIERST ${clashData.dmgP} HP`
+                    : clashData.dmgA > 0 ? `GEGNER VERLIERT ${clashData.dmgA} HP`
+                    : 'KEIN SCHADEN';
+                  const headlineTone = clashData.dmgP > 0 ? 'is-loss' : clashData.dmgA > 0 ? 'is-hit' : 'is-even';
+
                   return (
-                    <div className="clash-versus" style={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: isMobile ? '5px' : '10px',
-                      flexShrink: 0, zIndex: 5, userSelect: 'none'
-                    }}>
-                      <div className="mono" style={{
-                         fontSize: isMobile ? '2rem' : '3.5rem', fontWeight: 900, color: 'var(--win)',
-                         textShadow: '0 0 20px rgba(0,229,255,0.4)', 
-                         opacity: (localWins || diff === 0) ? 1 : 0.4, lineHeight: 1
-                      }}>
-                        {clashData.pV}
+                    <div className="clash-versus clash-versus--clean">
+                      <div className={`clash-value clash-value--player ${(localWins || diff === 0) ? 'is-winner' : ''}`}>
+                        <span className="clash-value__label">DU</span>
+                        <span className="clash-value__number mono">{clashData.pV}</span>
+                        <span className="clash-value__source mono">{describe(pBreak, clashData.pV)}</span>
                       </div>
 
-                      <div className="clash-result-summary" style={{
-                        fontSize: isMobile ? '0.8rem' : '1.2rem', fontStyle: 'italic', fontWeight: 900,
-                        color: 'rgba(120,120,160,0.4)', textShadow: '0 0 20px rgba(120,120,160,0.2)',
-                        margin: isMobile ? '2px 0' : '5px 0'
-                      }}>VS</div>
+                      <div className="clash-result-summary clash-value__vs">VS</div>
 
-                      <div className="mono" style={{
-                         fontSize: isMobile ? '2rem' : '3.5rem', fontWeight: 900, color: 'var(--lose)',
-                         textShadow: '0 0 20px rgba(255,0,50,0.4)', 
-                         opacity: (remoteWins || diff === 0) ? 1 : 0.4, lineHeight: 1
-                      }}>
-                        {clashData.aV}
+                      <div className={`clash-value clash-value--enemy ${(remoteWins || diff === 0) ? 'is-winner' : ''}`}>
+                        <span className="clash-value__label">GEGNER</span>
+                        <span className="clash-value__number mono">{clashData.aV}</span>
+                        <span className="clash-value__source mono">{describe(aBreak, clashData.aV)}</span>
                       </div>
-                      
-                      <div style={{
-                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
-                         marginTop: isMobile ? '8px' : '15px', background: 'rgba(0,0,0,0.85)', padding: isMobile ? '8px' : '12px 18px',
-                         borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)',
-                         boxShadow: '0 0 25px rgba(0,0,0,0.9), inset 0 0 10px rgba(255,255,255,0.05)'
-                      }}>
-                        <div className="mono">{maxDmg > 0 ? `SCHADEN ${maxDmg}` : 'KEIN SCHADEN'}</div>
-                        {clashData.explain && <div className="mono clash-explain">{clashData.explain}</div>}
+
+                      <div className={`clash-damage ${headlineTone}`}>
+                        <div className="clash-damage__headline mono">{headline}</div>
+                        {clashData.steps?.length > 0 && (
+                          <div className="clash-damage__steps mono">{clashData.steps.join(' · ')}</div>
+                        )}
                       </div>
                     </div>
                   );
@@ -3431,12 +3437,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     card={clashData.ac}
                     context="game"
                     activeEffect={clashData.aEffObj}
-                    apexBuffs={aApexBuffs}
+                    apexBuffs={clashData.aApexBuffs || aApexBuffs}
                     activeCrisis={activeCrisis}
                     curCategory={clashData.categoryKey}
                     isPlayerTurn={!pTurn}
                     lockedStat={null}
-                    activeFactions={aActiveFactions}
+                    activeFactions={clashData.aActiveFactions || aActiveFactions}
                   />
                   {clashAnim && clashData.dmgA > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: isMobile ? '3rem' : '6rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
                 </div>

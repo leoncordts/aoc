@@ -327,3 +327,67 @@
     transition: none !important;
   }
 }
+
+/* ── Verstärkte Werte und ihre Aufschlüsselung ─────────────────────────── */
+:root {
+  --stat-boost: #8fe3a8;
+}
+
+.card-stat b.is-boosted {
+  color: var(--stat-boost);
+  text-shadow: 0 0 10px rgb(143 227 168 / 35%);
+}
+
+.card-stat .stat-boost-delta {
+  align-self: center;
+  color: var(--stat-boost);
+  font-size: 0.75rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.stat-breakdown-tooltip {
+  min-width: 190px;
+  padding: 10px 12px;
+  border: 1px solid rgb(233 229 217 / 22%);
+  background: rgb(10 10 9 / 97%);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 70%);
+  color: #e9e5d9;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.stat-breakdown-tooltip__title {
+  margin-bottom: 6px;
+  color: rgb(233 229 217 / 62%);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.stat-breakdown-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stat-breakdown-tooltip__row b {
+  font-weight: 600;
+}
+
+.stat-breakdown-tooltip__row.is-aura b,
+.stat-breakdown-tooltip__row.is-faction b,
+.stat-breakdown-tooltip__row.is-tactic b {
+  color: var(--stat-boost);
+}
+
+.stat-breakdown-tooltip__row.is-cap b {
+  color: #e0645a;
+}
+
+.stat-breakdown-tooltip__row.is-total {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgb(233 229 217 / 16%);
+  font-size: 0.85rem;
+}

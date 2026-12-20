@@ -155,37 +155,66 @@ export function collectPassiveBuffs(cards, extraBuffs = []) {
   );
 }
 
-export function calculateCombatValue({
+/**
+ * Kampfwert mit Aufschlüsselung – die einzige Stelle, an der ein Wert berechnet wird.
+ * parts: { kind: 'level' | 'aura' | 'faction' | 'tactic' | 'cap', label, value }
+ * bonus: alles, was im Kampf dazukommt (Aura/Sektor, Fraktion, Taktik) – ohne Kartenlevel.
+ */
+export function getCombatValueBreakdown({
   card,
   category,
   effect = null,
   activeFactions = [],
   passiveBuffs = {},
 }) {
-  if (!card) return 0;
-
   const stat = normalizeStat(category);
-  if (!STAT_KEYS.includes(stat)) return 0;
-  const level = Math.max(1, Number(card.level) || 1);
-  let value = Number(card.stats?.[stat] ?? card[stat] ?? 0) + ((level - 1) * 2);
+  if (!card || !STAT_KEYS.includes(stat)) return { stat, base: 0, total: 0, bonus: 0, parts: [] };
 
-  value += getPassiveValue(passiveBuffs, stat);
+  const base = Number(card.stats?.[stat] ?? card[stat] ?? 0);
+  const parts = [];
+
+  const level = Math.max(1, Number(card.level) || 1);
+  if (level > 1) parts.push({ kind: 'level', label: `Level ${level}`, value: (level - 1) * 2 });
+
+  const passive = getPassiveValue(passiveBuffs, stat);
+  if (passive) {
+    const key = Object.keys(passiveBuffs || {}).find(passiveKey => normalizeStat(passiveKey) === stat);
+    const sources = passiveBuffs?.[key]?.sources;
+    const label = sources?.length ? sources.map(source => source.name).join(', ') : 'Aura';
+    parts.push({ kind: 'aura', label, value: passive });
+  }
 
   const enabledFactions = new Set(
     normalizeList(activeFactions).map(faction => String(faction).trim().toUpperCase()),
   );
   let factionBonus = 0;
+  const factionNames = [];
   for (const faction of normalizeList(card.faction)) {
     if (!enabledFactions.has(String(faction).trim().toUpperCase())) continue;
-    factionBonus += Number(getFactionBuffs(faction)[stat]) || 0;
+    const value = Number(getFactionBuffs(faction)[stat]) || 0;
+    if (!value) continue;
+    factionBonus += value;
+    factionNames.push(String(faction).trim());
   }
-  value += Math.min(12, factionBonus);
+  if (factionBonus) parts.push({ kind: 'faction', label: `Fraktion ${factionNames.join(' + ')}`, value: Math.min(12, factionBonus) });
 
   if (effect && getTacticStat(effect) === stat) {
-    value += getTacticBonus(effect, card);
+    const value = getTacticBonus(effect, card);
+    if (value) parts.push({ kind: 'tactic', label: `Taktik ${effect.name || ''}${hasEffectSynergy(effect, card) ? ' (Signatur)' : ''}`.trim(), value });
   }
 
-  return clamp(Math.round(value), 0, 130);
+  const raw = base + parts.reduce((sum, part) => sum + part.value, 0);
+  const total = clamp(Math.round(raw), 0, 130);
+  if (total !== raw) parts.push({ kind: 'cap', label: total === 130 ? 'Obergrenze 130' : 'Untergrenze 0', value: total - raw });
+
+  const bonus = parts
+    .filter(part => part.kind === 'aura' || part.kind === 'faction' || part.kind === 'tactic')
+    .reduce((sum, part) => sum + part.value, 0);
+  return { stat, base, total, bonus, parts };
+}
+
+export function calculateCombatValue(options) {
+  return getCombatValueBreakdown(options).total;
 }
 
 export function getActionCost({ action, category, effect = null, sectorFaction = null }) {
@@ -322,6 +351,25 @@ export function resolveClashDamage({
   }
 
   return { damageToDefender, damageToAttacker, energyRefund: 0 };
+}
+
+/** Rechenschritte als kurze Liste, z. B. ["20 + 10 Differenz = 30", "Block −10"]. */
+export function getClashDamageSteps({ attackerValue, defenderValue, attackerAction, defenderAction, damageMultiplier = 1 }) {
+  if (attackerAction === 'erholen') return ['Erholen: kein Clash'];
+  const a = Math.round(Number(attackerValue) || 0);
+  const d = Math.round(Number(defenderValue) || 0);
+  const difference = Math.abs(a - d);
+  if (difference === 0) return ['Gleichstand'];
+  const raw = DAMAGE_RULES.base + difference;
+  const steps = [raw > DAMAGE_RULES.cap
+    ? `${DAMAGE_RULES.base} + ${difference} Differenz → max. ${DAMAGE_RULES.cap}`
+    : `${DAMAGE_RULES.base} + ${difference} Differenz = ${raw}`];
+  if (a < d && defenderAction !== 'konter') return [...steps, 'Block hält'];
+  if (attackerAction === 'allin') steps.push('All-In ×2');
+  if (Number(damageMultiplier) > 1) steps.push(`Krise ×${String(damageMultiplier).replace('.', ',')}`);
+  if (a > d) steps.push(`${defenderAction === 'konter' ? 'Konter' : 'Block'} −${DAMAGE_RULES.blockReduction}`);
+  else steps.push('Konter trifft den Angreifer');
+  return steps;
 }
 
 /** Rechenweg für die Anzeige, z. B. "88 gegen 84 → 20 + 4 = 24 → Block −10 → 14 Schaden". */

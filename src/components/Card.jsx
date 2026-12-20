@@ -7,6 +7,7 @@ import {
   getTacticStat,
   isCrisisVolatile,
   STAT_KEYS,
+  getCombatValueBreakdown,
 } from '../logic/combatEngine';
 import { getSafeImageName, getSmartImageName } from '../logic/imageNames';
 import { playSound } from '../logic/audio';
@@ -632,32 +633,16 @@ const Card = memo(function Card({
                   {!isEffect && (
                     <div className="card-stats parallax-layer" style={{ zIndex: 40 }}>
                       {STAT_KEYS.map(k => {
-                        let val = Math.floor(card.stats?.[k] ?? card[k] ?? 0);
-
-                        val += (currentLevel - 1) * 2;
-
-                        const apexEntry = apexBuffs[k];
-                        const apexVal   = apexEntry?.val ?? apexEntry ?? 0;
-                        val += apexVal;
-                        val += fBuffs[k] || 0;
-
-                        let effBonus = 0;
-                        let effLabel = 0;
-                        let hasSyn = false;
-                        
-                        if (activeEffect && getTacticStat(activeEffect) === k) {
-                          effBonus = getTacticBonus(activeEffect, card);
-                          effLabel = effBonus;
-                          hasSyn = effBonus > ((Number(activeEffect.bonus) || 0) + ((Number(activeEffect.level) || 1) - 1) * 2);
-                        }
-                        val += effBonus;
-                        val = Math.min(130, val);
+                        // Eine Rechnung für alles: dieselbe wie im Kampf (combatEngine).
+                        const breakdown = getCombatValueBreakdown({ card, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs });
+                        const val = breakdown.total;
+                        const isBoosted = breakdown.bonus > 0;
                         const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
                         const isSelected    = curCategory === k;
                         const isLocked      = lockedStat  === k;
                         const selectedClass = isSelected ? (isPlayerTurn ? 'selected-player' : 'selected-ai') : '';
-                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : '#fff' };
+                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #8fe3a8)' : '#fff') };
 
                         const fillPct  = Math.min(100, Math.max(0, val));
                         const barColor = isCrisisAffected ? 'var(--lose)' : themeColor;
@@ -666,27 +651,19 @@ const Card = memo(function Card({
                         const isSynergyActive = highlightSynergyStat === k;
                         
                         // Alle Kampfboni sind flach und dadurch exakt vorhersagbar.
-                        const boostSources = [];
-                        
-                        if (apexVal > 0) {
-                          const srcs = apexEntry?.sources;
-                          if (srcs?.length) {
-                            srcs.forEach(s => boostSources.push(`+${s.val} ${s.name}`));
-                          } else {
-                            // Fallback, wenn keine spezifischen Sources übergeben wurden (z.B. durch normale Apex-Passives)
-                            boostSources.push(`+${apexVal} Apex Einheit`);
-                          }
-                        }
-                        if (effBonus > 0 && activeEffect) {
-                           boostSources.push(`+${effLabel} ${activeEffect.name || 'Taktik'}${hasSyn ? ' (Signatur)' : ''}`);
-                        }
-                        
-                        // FIX: Exakte Fraktions-Zuweisung für Anomalien im Tooltip
-                        if (fBuffs[k] > 0 && fBuffSources[k]) {
-                          fBuffSources[k].forEach(src => {
-                            boostSources.push(`+${src.val} ${src.name} (Fraktion)`);
-                          });
-                        }
+                        const boostSources = breakdown.parts.map(part => `${part.value > 0 ? '+' : ''}${part.value} ${part.label}`);
+                        const breakdownTooltip = breakdown.parts.length ? (
+                          <div className="stat-breakdown-tooltip">
+                            <div className="stat-breakdown-tooltip__title">{CAT_CONFIG[k].name}</div>
+                            <div className="stat-breakdown-tooltip__row"><span>Basis</span><b>{breakdown.base}</b></div>
+                            {breakdown.parts.map(part => (
+                              <div key={part.kind + part.label} className={`stat-breakdown-tooltip__row is-${part.kind}`}>
+                                <span>{part.label}</span><b>{part.value > 0 ? '+' : ''}{part.value}</b>
+                              </div>
+                            ))}
+                            <div className="stat-breakdown-tooltip__row is-total"><span>Gesamt</span><b>{val}</b></div>
+                          </div>
+                        ) : null;
 
                         return (
                           <div
@@ -747,8 +724,15 @@ const Card = memo(function Card({
                                 </span>
                               </GameTerm>
                               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'flex-end', gap:'3px', flexShrink:0, minWidth:'44px' }}>
-                                <b className={`mono ${val >= 100 ? 'stat-val-max' : ''}`}
-                                   style={{ ...statStyle, minWidth:'1.8ch', textAlign:'right', display:'inline-block' }}>
+                                {isBoosted && context === 'game' && (
+                                  <span className="stat-boost-delta mono" aria-hidden="true">+{breakdown.bonus}</span>
+                                )}
+                                <b className={`mono ${val >= 100 ? 'stat-val-max' : ''} ${isBoosted ? 'is-boosted' : ''}`}
+                                   style={{ ...statStyle, minWidth:'1.8ch', textAlign:'right', display:'inline-block', cursor: breakdownTooltip ? 'help' : undefined }}
+                                   aria-label={breakdownTooltip ? `${val}: ${['Basis ' + breakdown.base, ...boostSources].join(', ')}` : undefined}
+                                   onMouseEnter={breakdownTooltip ? (e) => showTooltip(e, breakdownTooltip) : undefined}
+                                   onMouseMove={breakdownTooltip ? (e) => showTooltip(e, breakdownTooltip) : undefined}
+                                   onMouseLeave={breakdownTooltip ? () => setPortalTooltip(null) : undefined}>
                                   {val}
                                 </b>
                               </div>
