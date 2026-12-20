@@ -2,19 +2,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Card, { CAT_CONFIG, getRarityClass, getFactionIcon } from './Card';
 import cardsData from '../data/cards.json'; // NEU: Import für den Random-Pool
-import { getAIBestMove, getSarcasticNews, getAIDefenseAction, getAIAttackAction, getFactionBuffs } from '../logic/gameLogic';
+import { getAIBestMove, getSarcasticNews, getAIDefenseAction, getAIAttackAction, decideAIAction, aiTacticChance } from '../logic/gameLogic';
+import {
+  createRng, shuffle as shuffleWith, pick, CRISIS_EVENTS, advanceCrisis,
+  getActiveFactions, getApexBuffs as computeApexBuffs, computeStatValue,
+  resolveClashDamage, totalActionCost, actionBaseCost, tacticCost, epLimit, aiEpAfterClash,
+  affordableAttack, affordableDefense, tacticAppliesTo, EP, playAndRefill, consumeTactic,
+} from '../logic/engine';
 import { playSound } from '../logic/audio';
 import { Settings } from 'lucide-react';
-
-
-function shuffle(array) {
-  const a = [...array];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 // Maps a card to its thematic rarity color
 function getRarityColor(card) {
@@ -26,20 +22,6 @@ function getRarityColor(card) {
   if (cls === 'rarity-rare')      return 'var(--r-rar)';
   return '#2a2a3a';
 }
-
-const normalizeStat = (s) => {
-  const raw = (s || '').toLowerCase().trim();
-  const map = { 'tech-hebel': 'tech', 'finanzmacht': 'finance', 'schattenmacht': 'kingmaking', 'schatten': 'kingmaking', 'systemrisiko': 'system', 'legitimität': 'legitimacy' };
-  return map[raw] || raw;
-};
-
-const CRISIS_EVENTS = [
-  { id: 'HYPERINFLATION', name: 'HYPERINFLATION', desc: 'Finanzmacht fällt auf 0.' },
-  { id: 'BLACKOUT', name: 'GLOBALER BLACKOUT', desc: 'Tech-Hebel fällt auf 0.' },
-  { id: 'NUCLEAR_WAR', name: 'NUKLEARER SCHLAGABTAUSCH', desc: 'Arsenal verursacht 1.5x Schaden.' },
-  { id: 'ANARCHY', name: 'GLOBALE ANARCHIE', desc: 'Erosion verursacht 1.5x Schaden.' },
-  { id: 'NWO', name: 'NEUE WELTORDNUNG', desc: 'Schattenmacht verursacht 1.5x Schaden.' }
-];
 
 const formatActionName = (act) => {
   if (!act) return '';
@@ -134,15 +116,20 @@ function TT({ lines, mousePos, isMobile, onClose }) {
 }
 /* MOBILE OPTIMIZATION END */
 
-export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 100, initialAHP = 100, isRoguelike = false, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT' }) {
+export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 100, initialAHP = 100, isRoguelike = false, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', seed = null }) {
   const netSend = (data) => {
       if (typeof broadcast === 'function') broadcast(data);
       else if (conn) conn.send(data);
   };
 
+  // Zufall dieses Matches. Mit seed reproduzierbar (Tests/Replays), sonst wie bisher Math.random.
+  const [rng] = useState(() => (seed != null ? createRng(seed) : Math.random));
+  const shuffle = (list) => shuffleWith(list, rng);
+
   // Shuffle ONCE, then split — avoids duplicates across hand/deck (Bug #011)
-  const _sc = React.useRef(shuffle([...(Array.isArray(playerChars) ? playerChars : [])])).current;
-  const _se = React.useRef(shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])])).current;
+  // (useState mit Init-Funktion: mischt wirklich nur einmal, nicht bei jedem Render)
+  const [_sc] = useState(() => shuffle(Array.isArray(playerChars) ? playerChars : []));
+  const [_se] = useState(() => shuffle(Array.isArray(playerEffs) ? playerEffs : []));
 
   const [lastAttackStat, setLastAttackStat] = useState(null);
   const [lastAIAttackStat, setLastAIAttackStat] = useState(null);
@@ -308,20 +295,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const [incomingCannonData, setIncomingCannonData] = useState(null); // Empfänger: Karte fliegt rein
   const [inspectedPartnerCard, setInspectedPartnerCard] = useState(null); // War Room Inspektor
 
-  // NEU: Fraktions-Synergien prüfen (Muss VOR den useEffects deklariert werden!)
-  const getActiveFactions = (deck) => {
-    const counts = {};
-    (deck || []).forEach(c => {
-       if (c && c.faction && c.type !== 'effect') {
-           const facs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : [c.faction]);
-           facs.forEach(f => {
-               const fac = f.trim().toUpperCase();
-               counts[fac] = (counts[fac] || 0) + 1;
-           });
-       }
-    });
-    return Object.keys(counts).filter(f => counts[f] >= 3);
-  };
+  // Fraktions-Synergien (ab 3 Karten einer Fraktion im Deck)
   const pActiveFactions = getActiveFactions(playerChars);
   
   // NEU: Augment Synergy Overrides hinzufügen
@@ -636,7 +610,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   const rarity = getRarityClass(c.gti);
                   return rarity !== 'rarity-legendary'; 
               });
-              bonusCard = { ...pool[Math.floor(Math.random() * pool.length)], level: 1 };
+              bonusCard = { ...pick(pool, rng), level: 1 };
               
               // FIX: Erst 2.2s warten, damit die Level-Up Animation fast weg ist (keine Überlagerung)
               setTimeout(() => {
@@ -707,8 +681,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           const delay = allReady ? 100 : 10000; // 10 Sekunden Gnadenfrist für Lagger
 
           const timer = setTimeout(() => {
-              const riskHit = Math.random() * 100;
-              const crisisEv = Math.floor(Math.random() * CRISIS_EVENTS.length);
+              const riskHit = rng() * 100;
+              const crisisEv = Math.floor(rng() * CRISIS_EVENTS.length);
               
               // SOUVERÄNER STATE: Host diktiert die nächste Runde und Epoch!
               const nextEpoch = epochRef.current + 1;
@@ -745,8 +719,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       
       // PHASE 2: AI TACTICS BUYBACK LOGIC
       // BUYBACK: Wenn alles leer ist, kauft die KI den Pool für 10⚡ zurück
-      if (aEffHand.length === 0 && aEffDeck.length === 0 && aEP >= 10) {
-          setAEP(prev => prev - 10);
+      if (aEffHand.length === 0 && aEffDeck.length === 0 && aEP >= EP.AI_TACTIC_BUYBACK) {
+          setAEP(prev => prev - EP.AI_TACTIC_BUYBACK);
           const freshEffs = shuffle([...(Array.isArray(aiEffs) ? aiEffs : [])]);
           setAEffHand(freshEffs.slice(0, 1));
           setAEffDeck(freshEffs.slice(1));
@@ -755,7 +729,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       // KI bewertet ihre 3 Handkarten und wählt die beste Aktion
       const maxAHP = isCoop ? initialAHP * 2 : initialAHP;
-      const move = getAIBestMove(aHand, aEffHand, activeCrisis, difficulty, aiMemory, aEP, lastAIAttackStat, aActiveFactions, pHP, aHP, maxAHP);
+      const move = getAIBestMove(aHand, aEffHand, activeCrisis, difficulty, aiMemory, aEP, lastAIAttackStat, aActiveFactions, pHP, aHP, maxAHP, rng);
       
       setAActiveIdx(move.cardIndex);
       setCurK(move.category);
@@ -795,12 +769,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (!myLockedAction) return;
       playSound('click');
       
-      // EP-Kosten berechnen und lokal erstatten
-      const dynCost = (myLockedAction.effObj && normalizeStat(myLockedAction.effObj.stat) === normalizeStat(myLockedAction.category)) ? myLockedAction.effObj.cost : 0;
-      const baseCost = myLockedAction.action === 'std' ? 2 : myLockedAction.action === 'allin' ? 8 : myLockedAction.action === 'konter' ? 6 : 0;
-      const totalCost = baseCost + dynCost;
-      
-      setPEP(prev => Math.min((isOnline && isCoop) ? 25 : 18, prev + totalCost));
+      // Genau das erstatten, was executeAction abgezogen hat (inkl. Sektor-Regeln)
+      const totalCost = totalActionCost(myLockedAction.action, myLockedAction.effObj, myLockedAction.category, { sectorFaction });
+
+      setPEP(prev => Math.min(epLimit({ isOnline, isCoop }), prev + totalCost));
       
       // Rückerstattung & Storno ans Netzwerk funken
       if (isOnline && conn) {
@@ -872,45 +844,11 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     });
   };
 
-  const getApexBuffs = (hand, isPlayer) => {
-    const buffs = {};
-    (hand || []).forEach(c => {
-      if ((c?.type === 'apex' || c?.type === 'anomaly') && c.passiveBuff) {
-        const scaledVal = parseInt(c.passiveBuff.val || 0) + (parseInt(c.level || 1) - 1) * 2;
-        const stat = c.passiveBuff.stat;
-        if (!buffs[stat]) buffs[stat] = { val: 0, sources: [] };
-        if (!buffs[stat].sources) buffs[stat].sources = [];
-        
-        buffs[stat].val += scaledVal;
-        // Unterscheidung zwischen Anomaly und Apex für den Tooltip!
-        buffs[stat].sources.push({ val: scaledVal, name: c.type === 'anomaly' ? 'System Anomaly' : 'Apex Einheit' });
-      }
-    });
-    // System-Augments nur auf Spieler-Seite anwenden
-    if (isPlayer) {
-      augments.filter(a => a.type === 'stat').forEach(a => {
-        if (!buffs[a.stat]) buffs[a.stat] = { val: 0, sources: [] };
-        if (!buffs[a.stat].sources) buffs[a.stat].sources = [];
-        
-        buffs[a.stat].val += a.val;
-        buffs[a.stat].sources.push({ val: a.val, name: 'System-Augment' });
-      });
-    }
-    // Sektor Mutation (Hegemony verleiht +10 Legitimität global an ALLE)
-    if (sectorFaction?.id === 'HEGEMONY') {
-      if (!buffs['legitimacy']) buffs['legitimacy'] = { val: 0, sources: [] };
-      if (!buffs['legitimacy'].sources) buffs['legitimacy'].sources = [];
-      
-      buffs['legitimacy'].val += 10;
-      buffs['legitimacy'].sources.push({ val: 10, name: 'Sektor-Regel' });
-    }
-    return buffs;
-  };
-
-  const pApexBuffs = getApexBuffs(pHand, true);
+  // Passive Boni der Hand (Apex/Anomaly), Augments nur für den Spieler, Sektor-Regel für alle
+  const pApexBuffs = computeApexBuffs(pHand, { isPlayer: true, augments, sectorFaction });
   // FIX: Im 1v1 PvP ist der lokale Gegner der echte Spieler (partnerHand via Sync).
   // Im Co-Op ist der direkte lokale Gegner die KI (aHand).
-  const aApexBuffs = getApexBuffs((isOnline && !isCoop) ? partnerHand : aHand, false);
+  const aApexBuffs = computeApexBuffs((isOnline && !isCoop) ? partnerHand : aHand, { isPlayer: false, sectorFaction });
 
   const resolveClash = () => {
       setWaiting(false);
@@ -938,118 +876,40 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (isAttacker) setLastAttackStat(k);
       else setLastAIAttackStat(k);
 
-      const calcVal = (card, effObj, isRemote) => {
-           if (!card) return 0;
-           const statKey = k; 
+      // Werte beider Seiten (Regeln: logic/engine/stats.js).
+      // Im 1v1 PvP übernimmt der Host die vom Client mitgeschickten Buffs/Fraktionen.
+      const isPvP = isOnline && !isCoop;
+      const pV = computeStatValue({
+          card: pCard, stat: k, effect: myLockedAction.effObj,
+          apexBuffs: pApexBuffs, activeFactions: pActiveFactions, crisis: activeCrisis,
+      });
+      const aV = computeStatValue({
+          card: aCard, stat: k, effect: enemyAction.effObj,
+          apexBuffs: isPvP ? (enemyAction.apexBuffs || {}) : aApexBuffs,
+          activeFactions: isPvP ? (enemyAction.activeFactions || []) : aActiveFactions,
+          crisis: activeCrisis,
+      });
 
-           // REPLACE
-           // 1. Basiswert (Direktes Objekt nutzen + Level-Bonus anwenden)
-           let v = parseInt(card[statKey] ?? card.stats?.[statKey] ?? 0) + ((parseInt(card.level || 1) - 1) * 2);
+      // Schaden (Regeln: logic/engine/clash.js)
+      const { dmgOnDef, dmgOnAtk, defenderEpRefund } = resolveClashDamage({
+          atkVal: isAttacker ? pV : aV,
+          defVal: isAttacker ? aV : pV,
+          atkAction: isAttacker ? myLockedAction.action : enemyAction.action,
+          defAction: isAttacker ? enemyAction.action : myLockedAction.action,
+      });
+      const totalAiDmg = isAttacker ? dmgOnDef : dmgOnAtk;
+      const totalMyDmg = isAttacker ? dmgOnAtk : dmgOnDef;
 
-           // 3. Apex / Anomaly Passiv-Buffs (Jetzt für beide Seiten!)
-           // FIX: Im 1v1 PvP liest der Host die vom Client mitgeschickten Buffs aus!
-           const sideApex = isRemote ? ((isOnline && !isCoop) ? (enemyAction.apexBuffs || {}) : aApexBuffs) : pApexBuffs;
-           const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-           if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-           
-           // 4. Faction Synergie (Übersetzungs-sicher & Anomaly-kompatibel)
-           // FIX: Fraktions-Buffs werden ebenfalls 1:1 vom Client übernommen.
-           const activeFacs = isRemote ? ((isOnline && !isCoop) ? (enemyAction.activeFactions || []) : aActiveFactions) : pActiveFactions;
-           const cardFacs = Array.isArray(card.faction) ? card.faction : (typeof card.faction === 'string' ? card.faction.split(',').map(s => s.trim()) : (card.faction ? [card.faction] : []));
-           
-           cardFacs.forEach(fac => {
-               const myFac = fac.trim().toUpperCase();
-               // WICHTIG: Karte bekommt den Buff nur, wenn sie selbst auch Teil der aktiven Fraktion ist!
-               if (activeFacs.includes(myFac)) {
-                   const allFacs = [...new Set(cardsData.characters.flatMap(c => Array.isArray(c.faction) ? c.faction : [c.faction]))];
-                   const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                   
-                   const fBuffs = getFactionBuffs(originalFac) || {};
-                   const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                   if (fKey) v += parseInt(fBuffs[fKey] || 0);
-               }
-           });
+      // Energie-Rückerstattung für den Verteidiger fließt direkt in die neuen EP-Werte des Clashs ein
+      // (vorher wurde sie beim Schließen des Clash-Fensters wieder überschrieben).
+      const pRefund = isAttacker ? 0 : defenderEpRefund;
+      const aRefund = isAttacker ? defenderEpRefund : 0;
+      // PvP: aEP spiegelt nur die Energie des Gegners, die dort selbst verrechnet wird
+      if (isPvP && aRefund > 0) setAEP(prev => Math.min(EP.MAX, prev + aRefund));
+      const myEpLimit = epLimit({ isOnline, isCoop });
+      const newPEP = Math.min(myEpLimit, pEP + EP.REGEN + pRefund);
+      const newAEP = Math.min(EP.MAX, aiEpAfterClash(aEP, enemyAction.action, enemyAction.effObj) + aRefund);
 
-           // 5. Taktik-Karten Buff (Prozentual skalierend!)
-           // Taktik-Berechnung Fix: Level-Bonus VOR Synergie-Verdopplung
-           if (effObj && normalizeStat(effObj.stat) === normalizeStat(statKey)) {
-               const effLvl = parseInt(effObj.level || 1);
-               // Basis-Prozent aus Sheet + Level-Bonus (z.B. 22% + 2% pro Level über 1)
-               let basePct = (Number(effObj.buffPercent) || 0) + (effLvl - 1) * 2;
-               
-               // Fix: Absolut robuster Namens-Check für Synergie
-               const safeCardName = (card.name || '').toLowerCase().trim();
-               const synList = Array.isArray(effObj.syn) ? effObj.syn : (effObj.syn ? [effObj.syn] : []);
-               const hasSyn = synList.some(name => {
-                   const cleanName = name.toString().toLowerCase().trim();
-                   return safeCardName.includes(cleanName) || cleanName.includes(safeCardName);
-               });
-               
-               // Synergy: Der Prozentwert aus dem Sheet wird verdoppelt (z.B. 15% -> 30%)
-               const finalPct = hasSyn ? (basePct * 2) : basePct;
-               
-               v += Math.floor(v * (finalPct / 100));
-           }
-
-           let mult = 1;
-           if (activeCrisis) {
-               if ((activeCrisis.id === 'HYPERINFLATION' && k === 'finance') || (activeCrisis.id === 'BLACKOUT' && k === 'tech')) v = 0;
-               else {
-                   if (activeCrisis.id === 'NUCLEAR_WAR' && k === 'arsenal') mult = 1.5;
-                   if (activeCrisis.id === 'ANARCHY' && k === 'erosion') mult = 1.5;
-                   if (activeCrisis.id === 'NWO' && k === 'kingmaking') mult = 1.5;
-               }
-           }
-           return Math.floor(v * mult);
-      };
-
-      const pV = calcVal(pCard, myLockedAction.effObj, false);
-      const aV = calcVal(aCard, enemyAction.effObj, true);
-
-      const atkVal = isAttacker ? pV : aV;
-      const defVal = isAttacker ? aV : pV;
-
-      let dmgP = 0, dmgA = 0, recoilP = 0, recoilA = 0;
-
-     // --- UNIFORM DAMAGE RESOLUTION ---
-      const atkAct = isAttacker ? myLockedAction.action : enemyAction.action;
-      const defAct = isAttacker ? enemyAction.action : myLockedAction.action;
-      let dmgOnDef = 0, dmgOnAtk = 0, aEPRefund = 0;
-      const diff = Math.max(0, atkVal - defVal);
-      const recoilDiff = Math.max(0, defVal - atkVal);
-
-      if (defAct === 'erholen') {
-        if (atkAct === 'konter') aEPRefund = 6;
-        else dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 2.0));
-      } else if (atkAct === 'erholen') {
-        dmgOnAtk = Math.floor(recoilDiff * 1.5);
-        if (defAct === 'konter') aEPRefund = 6;
-      } else if (defAct === 'konter') {
-        if (atkVal >= defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 4.0 : 1.5));
-        else dmgOnAtk = Math.floor(recoilDiff * (atkAct === 'allin' ? 5.0 : 2.0));
-      } else if (defAct === 'block') {
-        if (atkVal > defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 1.5));
-      }
-
-      // Rollen-Zuweisung: Wer ist P (Player) und wer ist A (AI/Partner)? 
-      if (isAttacker) {
-        dmgA = dmgOnDef; dmgP = dmgOnAtk;
-      } else {
-        dmgP = dmgOnDef; dmgA = dmgOnAtk;
-      }
-
-      // EP Refund Logik
-      if (aEPRefund > 0) {
-        if (isAttacker) {
-          if (isOnline && isCoop) netSend({ type: 'EP_GAIN', amount: aEPRefund });
-          else setAEP(prev => Math.min(18, prev + aEPRefund));
-        } else {
-          setPEP(prev => Math.min((isOnline && isCoop) ? 25 : 18, prev + aEPRefund));
-        }
-      }
-
-      const totalMyDmg = dmgP + recoilP;
-      const totalAiDmg = dmgA + recoilA;
 
       // Update Combat Stats
       setMatchStats(prev => ({
@@ -1077,146 +937,43 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           });
       }
 
-     
 
-              // Helper, um Partner-Synergien mit dessen mitgelieferten Buffs zu berechnen
-              const calcMateVal = (c, eff, isAI, statKey) => {
-                  if (!c) return 0;
-                  let v = parseInt(c[statKey] ?? c.stats?.[statKey] ?? 0) + ((parseInt(c.level || 1) - 1) * 2);
-                  
-                  const sideApex = isAI ? (mateAction.localAI?.apexBuffs || {}) : (mateAction.apexBuffs || {});
-                  const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-                  if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-                  
-                  const activeFacs = isAI ? (mateAction.localAI?.activeFactions || []) : (mateAction.activeFactions || []);
-                  const cardFacs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : (c.faction ? [c.faction] : []));
-                  
-                  cardFacs.forEach(fac => {
-                      const myFac = fac.trim().toUpperCase();
-                      if (activeFacs.includes(myFac)) {
-                          const allFacs = [...new Set(cardsData.characters.flatMap(fc => Array.isArray(fc.faction) ? fc.faction : [fc.faction]))];
-                          const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                          const fBuffs = getFactionBuffs(originalFac) || {};
-                          const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                          if (fKey) v += parseInt(fBuffs[fKey] || 0);
-                      }
-                  });
-
-                  if (eff && normalizeStat(eff.stat) === normalizeStat(statKey)) {
-                      const effLvl = parseInt(eff.level || 1);
-                      let pct = parseInt(eff.buffPercent || 0) + (effLvl - 1) * 2;
-                      
-                      const safeCName = (c.name || '').toLowerCase();
-                      const hasSyn = Array.isArray(eff.syn) 
-                        ? eff.syn.some(n => safeCName.includes((n || '').toLowerCase())) 
-                        : safeCName.includes((eff.syn || '').toLowerCase());
-                        
-                      if (hasSyn) pct *= 2;
-                      v += Math.floor(v * (pct / 100));
-                  }
-                  
-                  let mult = 1;
-                  if (activeCrisis) {
-                      if ((activeCrisis.id === 'HYPERINFLATION' && statKey === 'finance') || (activeCrisis.id === 'BLACKOUT' && statKey === 'tech')) v = 0;
-                      else {
-                          if (activeCrisis.id === 'NUCLEAR_WAR' && statKey === 'arsenal') mult = 1.5;
-                          if (activeCrisis.id === 'ANARCHY' && statKey === 'erosion') mult = 1.5;
-                          if (activeCrisis.id === 'NWO' && statKey === 'kingmaking') mult = 1.5;
-                      }
-                  }
-                  return Math.floor(v * mult);
-              };
-
-             if (isOnline && isCoop) {
+      if (isOnline && isCoop) {
           if (!isHost) return; // CLIENT wartet ausschließlich auf den Master-Snapshot
 
-          const oldP = pHP; 
-          const oldA = aHP; 
-          
+          const oldP = pHP;
+          const oldA = aHP;
+
           let totalMateDmgP = 0;
           let totalMateDmgA = 0;
 
           // Durchlaufe das Array aller Partner-Aktionen und berechne die Clashes
+          // (gleiche Regeln wie oben – vorher hatten Partner eine eigene, abweichende Formel)
           const partnerResults = partnerActions.map(mateAction => {
-              let mV = 0, mAIV = 0, mDmgP = 0, mDmgA = 0;
+              let mDmgP = 0, mDmgA = 0;
               const mk = mateAction.category || k;
               const mCard = mateAction.card;
               const mAICard = mateAction.localAI?.card;
 
-              const calcMateVal = (c, eff, isAI, statKey) => {
-                  if (!c) return 0;
-                  let v = parseInt(c[statKey] ?? c.stats?.[statKey] ?? 0) + ((parseInt(c.level || 1) - 1) * 2);
-                  
-                  const sideApex = isAI ? (mateAction.localAI?.apexBuffs || {}) : (mateAction.apexBuffs || {});
-                  const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-                  if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-                  
-                  const activeFacs = isAI ? (mateAction.localAI?.activeFactions || []) : (mateAction.activeFactions || []);
-                  const cardFacs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : (c.faction ? [c.faction] : []));
-                  
-                  cardFacs.forEach(fac => {
-                      const myFac = fac.trim().toUpperCase();
-                      if (activeFacs.includes(myFac)) {
-                          const allFacs = [...new Set(cardsData.characters.flatMap(fc => Array.isArray(fc.faction) ? fc.faction : [fc.faction]))];
-                          const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                          const fBuffs = getFactionBuffs(originalFac) || {};
-                          const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                          if (fKey) v += parseInt(fBuffs[fKey] || 0);
-                      }
-                  });
+              const mV = computeStatValue({
+                  card: mCard, stat: mk, effect: mateAction.effObj,
+                  apexBuffs: mateAction.apexBuffs || {}, activeFactions: mateAction.activeFactions || [], crisis: activeCrisis,
+              });
+              const mAIV = computeStatValue({
+                  card: mAICard, stat: mk, effect: mateAction.localAI?.effObj,
+                  apexBuffs: mateAction.localAI?.apexBuffs || {}, activeFactions: mateAction.localAI?.activeFactions || [], crisis: activeCrisis,
+              });
 
-                  if (eff && normalizeStat(eff.stat) === normalizeStat(statKey)) {
-                      const effLvl = parseInt(eff.level || 1);
-                      let pct = parseInt(eff.buffPercent || 0) + (effLvl - 1) * 2;
-                      const safeCName = (c.name || '').toLowerCase().trim();
-                      const synList = Array.isArray(eff.syn) ? eff.syn : (eff.syn ? [eff.syn] : []);
-                      const hasSyn = synList.some(name => {
-                          const cleanName = name.toString().toLowerCase().trim();
-                          return safeCName.includes(cleanName) || cleanName.includes(safeCName);
-                      });
-                      
-                      const finalPct = hasSyn ? (pct * 2) : pct;
-                      v += Math.floor(v * (finalPct / 100));
-                  }
-                  
-                  let mult = 1;
-                  if (activeCrisis) {
-                      if ((activeCrisis.id === 'HYPERINFLATION' && statKey === 'finance') || (activeCrisis.id === 'BLACKOUT' && statKey === 'tech')) v = 0;
-                      else {
-                          if (activeCrisis.id === 'NUCLEAR_WAR' && statKey === 'arsenal') mult = 1.5;
-                          if (activeCrisis.id === 'ANARCHY' && statKey === 'erosion') mult = 1.5;
-                          if (activeCrisis.id === 'NWO' && statKey === 'kingmaking') mult = 1.5;
-                      }
-                  }
-                  return Math.floor(v * mult);
-              };
+              const { dmgOnDef, dmgOnAtk } = resolveClashDamage({
+                  atkVal: pTurn ? mV : mAIV,
+                  defVal: pTurn ? mAIV : mV,
+                  atkAction: pTurn ? mateAction.action : mateAction.localAI?.action,
+                  defAction: pTurn ? mateAction.localAI?.action : mateAction.action,
+              });
 
-              mV = calcMateVal(mCard, mateAction.effObj, false, mk);
-              mAIV = calcMateVal(mAICard, mateAction.localAI?.effObj, true, mk);
-
-              const atkVal = pTurn ? mV : mAIV;
-              const defVal = pTurn ? mAIV : mV;
-              const atkAct = pTurn ? mateAction.action : mateAction.localAI?.action;
-              const defAct = pTurn ? mateAction.localAI?.action : mateAction.action;
-
-              let dmgOnDef = 0, dmgOnAtk = 0;
-              if (defAct === 'erholen') {
-                  if (atkAct !== 'konter') dmgOnDef = Math.floor(Math.max(0, atkVal - defVal) * 1.5);
-              } else if (atkAct === 'erholen') {
-                  if (defAct !== 'konter') dmgOnAtk = Math.floor(Math.max(0, defVal - atkVal) * 1.5);
-              } else {
-                  const diff = Math.max(0, atkVal - defVal);
-                  const recoilDiff = Math.max(0, defVal - atkVal);
-                  if (defAct === 'konter') {
-                      if (atkVal >= defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 4.0 : 1.5));
-                      else dmgOnAtk = Math.floor(recoilDiff * (atkAct === 'allin' ? 5.0 : 2.0));
-                  } else {
-                      if (atkVal > defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 1.5));
-                  }
-              }
-
-              if (pTurn) { mDmgA = dmgOnDef; mDmgP = dmgOnAtk; } 
+              if (pTurn) { mDmgA = dmgOnDef; mDmgP = dmgOnAtk; }
               else       { mDmgP = dmgOnDef; mDmgA = dmgOnAtk; }
+
               
               totalMateDmgP += mDmgP;
               totalMateDmgA += mDmgA;
@@ -1243,8 +1000,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: oldP, oldAHP: oldA,
               newPHP: Math.max(0, oldP - totalMyDmg - totalMateDmgP),
               newAHP: Math.max(0, oldA - totalAiDmg - totalMateDmgA),
-              newPEP: Math.min((isOnline && isCoop) ? 25 : 18, pEP + 2), 
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP,
+              newAEP,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               partnerDmgP: totalMateDmgP, partnerDmgA: totalMateDmgA,
           };
@@ -1274,8 +1031,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: hpRefs.current.p, oldAHP: hpRefs.current.a,
               newPHP: Math.max(0, hpRefs.current.p - totalMyDmg),
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
-              newPEP: Math.min(isOnline ? 25 : 18, pEP + 2),
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP,
+              newAEP,
               dmgP: totalMyDmg, dmgA: totalAiDmg
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
@@ -1300,8 +1057,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: hpRefs.current.p, oldAHP: hpRefs.current.a,
               newPHP: Math.max(0, hpRefs.current.p - totalMyDmg),
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
-              newPEP: Math.min((isOnline && isCoop) ? 25 : 18, pEP + 2), 
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP,
+              newAEP,
               dmgP: totalMyDmg, dmgA: totalAiDmg
           });
           return { p: 0, a: 0 };
@@ -1319,14 +1076,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     // FIX: Tooltip sofort beim Klick killen, damit er nicht im Clash-Screen hängen bleibt!
     setHoveredEl(null);
 
-    // Sektor Mutation: Tech Cartel (Taktiken billiger), Hegemony (All-In teurer)
-    let dynCost = (activeEffObj && (activeEffObj.stat || '').toLowerCase() === (k || '').toLowerCase()) ? activeEffObj.cost : 0;
-    if (sectorFaction?.id === 'TECH' && dynCost > 0) dynCost = Math.max(0, dynCost - 1);
-    
-    let baseCost = actionType === 'std' ? 2 : actionType === 'allin' ? 8 : actionType === 'konter' ? 6 : 0;
-    if (sectorFaction?.id === 'HEGEMONY' && actionType === 'allin') baseCost = 10;
-    
-    const totalCost = baseCost + dynCost;
+    // Kosten inkl. Sektor-Regeln: Tech Cartel (Taktiken billiger), Hegemony (All-In teurer)
+    const totalCost = totalActionCost(actionType, activeEffObj, k, { sectorFaction });
 
     // ONLINE LOGIK (Nur für PvP oder echtes Co-Op)
     if (isOnline && (!isRoguelike || isCoop)) {
@@ -1344,22 +1095,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         setWaiting(true);
 
         if (isCoop) {
+          // Coop-KI (wird in Schritt 3 "Host-autoritatives Coop" mit der Solo-KI vereinheitlicht)
           let aiActiveEffObj = null;
-          if (aEffHand[0] && normalizeStat(aEffHand[0].stat) === normalizeStat(k) && aEP >= (aEffHand[0].cost + 2)) {
-              const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
-              if (Math.random() <= chance) aiActiveEffObj = aEffHand[0];
+          if (aEffHand[0] && tacticAppliesTo(aEffHand[0], k) && aEP >= (aEffHand[0].cost + 2)) {
+              if (rng() <= aiTacticChance(difficulty)) aiActiveEffObj = aEffHand[0];
           }
-          let aiAction = pTurn 
-              ? getAIDefenseAction({ aVal: (aiCard?.[k] ?? aiCard?.stats?.[k] ?? 0), pVal: (activeCard?.[k] ?? activeCard?.stats?.[k] ?? 0), aEP, difficulty, pHP, aHP, aiMemory })
-              : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP * squadSize });
-          
-          if (!pTurn) {
-              if (aiAction === 'allin' && aEP < 8) aiAction = 'std';
-              if (aiAction === 'std' && aEP < 2) aiAction = 'erholen';
-          } else {
-              if (aiAction === 'konter' && aEP < 6) aiAction = 'block';
-          }
-          
+          let aiAction = pTurn
+              ? getAIDefenseAction({ aVal: (aiCard?.[k] ?? aiCard?.stats?.[k] ?? 0), pVal: (activeCard?.[k] ?? activeCard?.stats?.[k] ?? 0), aEP, difficulty, pHP, aHP, aiMemory, rng })
+              : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP * squadSize, rng });
+          aiAction = pTurn ? affordableDefense(aiAction, aEP) : affordableAttack(aiAction, aEP);
+
           const aiDataToSync = { 
               action: aiAction, category: k, effObj: aiActiveEffObj, card: aiCard,
               activeFactions: aActiveFactions || [], apexBuffs: aApexBuffs || {}
@@ -1375,63 +1120,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     // Auch offline sofort abziehen für ein noch direkteres UI-Feedback
     setPEP(prev => Math.max(0, prev - totalCost));
 
-    // NEU: Echte KI Entscheidungen basierend auf gameLogic anstatt hardcoded "std"/"block"!
-    let aiAction = 'std';
-    if (pTurn) {
-        // Player greift an, KI verteidigt (inkl. Synergien gestackt)
-        const getBuff = (facs, card, key) => {
-            let totalBuff = 0;
-            const cardFacs = Array.isArray(card.faction) ? card.faction : (card.faction ? [card.faction] : []);
-            cardFacs.forEach(fac => {
-                const myFac = fac.trim().toUpperCase();
-                if (facs.includes(myFac)) {
-                    const allFacs = [...new Set(cardsData.characters.flatMap(c => Array.isArray(c.faction) ? c.faction : [c.faction]))];
-                    const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                    const b = getFactionBuffs(originalFac) || {};
-                    const map = { 'tech-hebel': 'tech', 'finanzmacht': 'finance', 'schattenmacht': 'kingmaking', 'schatten': 'kingmaking', 'systemrisiko': 'system', 'legitimität': 'legitimacy' };
-                    const norm = s => map[(s || '').toLowerCase().trim()] || (s || '').toLowerCase().trim();
-                    const bk = Object.keys(b).find(x => norm(x) === norm(key));
-                    if (bk) totalBuff += parseInt(b[bk] || 0);
-                }
-            });
-            return totalBuff;
-        };
-        
-        const aiDefenseVal = parseInt(aiCard[k] ?? aiCard.stats?.[k] ?? 0) + ((parseInt(aiCard.level || 1) - 1) * 2) + getBuff(aActiveFactions, aiCard, k);
-        const pAtkVal = parseInt(activeCard[k] ?? activeCard.stats?.[k] ?? 0) + ((parseInt(activeCard.level || 1) - 1) * 2) + getBuff(pActiveFactions, activeCard, k);
-        aiAction = getAIDefenseAction({ aVal: aiDefenseVal, pVal: pAtkVal, aEP: aEP, difficulty, pHP, aHP, aiMemory });
-    } else {
-        // KI greift an — The Architect Bait!
-        if (difficulty === 4 && activeCrisis && aEP < 6 && ((activeCrisis.id === 'HYPERINFLATION' && k === 'finance') || (activeCrisis.id === 'BLACKOUT' && k === 'tech'))) {
-            aiAction = 'erholen';
-        } else {
-            aiAction = getAIAttackAction({ aEP: aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP });
-        }
-    }
+    // KI-Antwort (Regeln: logic/gameLogic.js → decideAIAction)
+    const { action: aiAction, tactic: aiActiveEffObj } = decideAIAction({
+        aiDefends: pTurn, stat: k, aiCard, playerCard: activeCard, aiTactic: aEffHand[0] || null,
+        aEP, pEP, pHP, aHP, maxAHP: initialAHP, difficulty, aiMemory,
+        activeCrisis, aActiveFactions, pActiveFactions, rng,
+    });
 
-    // ── KI ANTI-CHEAT SYSTEM (SOLO) ──
-    if (!pTurn) {
-        if (aiAction === 'allin' && aEP < 8) aiAction = 'std';
-        if (aiAction === 'std' && aEP < 2) aiAction = 'erholen';
-    } else {
-        if (aiAction === 'konter' && aEP < 6) aiAction = 'block';
-    }
-
-    // FIX: Taktik-Karten Nutzung dynamisch an die Kosten der gewählten Aktion binden!
-    let aiActiveEffObj = null;
-    const aiBaseCost = aiAction === 'allin' ? 8 : (aiAction === 'konter' ? 6 : (aiAction === 'std' ? 2 : 0));
-    
-    if (aEffHand[0] && normalizeStat(aEffHand[0].stat) === normalizeStat(k) && aiAction !== 'erholen') {
-        if (aEP >= (aEffHand[0].cost + aiBaseCost)) {
-            // Level-basierte Taktik-Chance
-            const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
-            if (Math.random() <= chance) {
-                aiActiveEffObj = aEffHand[0];
-            }
-        }
-    }
-    
     setMyLockedAction({ action: actionType, category: k, effObj: activeEffObj, card: activeCard });
+
     setRemoteActionData({ 
         action: aiAction, 
         category: k, 
@@ -1441,65 +1138,32 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   };
 
   const applyClashAck = (data, remoteCardName) => {
-      // FIX: Taktik-Karte nach Nutzung WIRKLICH verbrauchen
+      // Taktik-Karte nach Nutzung verbrauchen (Regeln: logic/engine/deck.js)
       if (clashData?.pEffObj) {
-          let nextEffHand = [...pEffHand];
-          let nextEffDeck = [...pEffDeck];
-          const usedIdx = nextEffHand.findIndex(e => e && e.name === clashData.pEffObj.name);
-
-          if (usedIdx !== -1) {
-              nextEffHand.splice(usedIdx, 1); // Aus der Hand entfernen
-              
-              // Sofort die nächste Karte vom Anfang des Stapels ziehen (falls noch welche da sind)
-              if (nextEffHand.length === 0 && nextEffDeck.length > 0) {
-                  nextEffHand.push(nextEffDeck[0]);
-                  nextEffDeck = nextEffDeck.slice(1);
-              }
-
-              setPEffHand(nextEffHand);
-              setPEffDeck(nextEffDeck);
+          const used = consumeTactic(pEffHand, pEffDeck, clashData.pEffObj.name);
+          if (used.consumed) {
+              setPEffHand(used.effHand);
+              setPEffDeck(used.effDeck);
           }
       }
 
-      const nextHand = [...pHand]; nextHand.splice(activeIdx, 1);
-      let currentDeck = [...pDeck];
-      if (currentDeck.length === 0) {
-          currentDeck = playerChars.filter(c => !nextHand.some(h => h && h.name === c.name));
-          if (!isOnline) currentDeck = shuffle(currentDeck);
-      }
+      // Gespielte Karte ablegen, auf 3 nachziehen; leerer Stapel wird aus dem Deck recycelt.
+      // Online wird nicht gemischt, damit alle Clients denselben Stapel haben.
+      const player = playAndRefill({
+          hand: pHand, deck: pDeck, handIndex: activeIdx, pool: playerChars,
+          shuffleRecycled: !isOnline, rng,
+      });
+      const drawnAt = player.drawnAt;
+      setPHand(player.hand);
+      setPDeck(player.deck);
 
-      // OVERDRAW-LOOP: Zieht Karten nach bis exakt 3 — nie mehr.
-      // Sender (2 Karten): spielt 1 → hat 1 → zieht 2 → zurück auf 3.
-      // Empfänger (4 Karten): spielt 1 → hat 3 → zieht 0 → bleibt auf 3.
-      // Overflow (5+ Karten): spielt 1 → hat 4 → zieht 0 → nächste Runde normalisiert.
-      let drawnAt = null;
-      while (currentDeck.length > 0 && nextHand.length < 3) {
-          nextHand.push(currentDeck[0]);
-          currentDeck = currentDeck.slice(1);
-          if (drawnAt === null) drawnAt = nextHand.length - 1; // Index der ersten gezogenen Karte
-      }
+      const ai = playAndRefill({
+          hand: aHand, deck: aDeck, handIndex: aHand.findIndex(c => c && c.name === remoteCardName), pool: aiChars,
+          shuffleRecycled: !isOnline, rng,
+      });
+      const nextAHand = ai.hand;
+      const currentAiDeck = ai.deck;
 
-      // FIX: Nur ein einziger setPHand/setPDeck-Call
-      setPHand(nextHand);
-      setPDeck(currentDeck);
-
-      let nextAHand = [...aHand];
-      const aIdx = nextAHand.findIndex(c => c && c.name === remoteCardName);
-      if (aIdx !== -1) nextAHand.splice(aIdx, 1);
-      
-      let currentAiDeck = [...aDeck];
-      
-      // KI zieht Karte nach (3 Handkarten System)
-      if (currentAiDeck.length === 0) {
-          // Friedhof recyceln, falls Deck leer
-          const availableAiChars = aiChars.filter(c => !nextAHand.some(h => h && h.name === c.name));
-          currentAiDeck = isOnline ? [...availableAiChars] : shuffle(availableAiChars);
-      }
-      
-      while (currentAiDeck.length > 0 && nextAHand.length < 3) {
-          nextAHand.push(currentAiDeck[0]);
-          currentAiDeck = currentAiDeck.slice(1);
-      }
 
       setAHand(nextAHand);
       setADeck(currentAiDeck);
@@ -1540,37 +1204,23 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       
       setTradeCooldown(prev => Math.max(0, prev - 1)); // NEU: Cooldown reduzieren
 
-      let nextActiveCrisis = activeCrisis ? { ...activeCrisis } : null;      if (nextActiveCrisis) {
-          nextActiveCrisis.turnsLeft -= 1;
-          if (nextActiveCrisis.turnsLeft <= 0) nextActiveCrisis = null;
-          setActiveCrisis(nextActiveCrisis);
-          const increment = crisisLevel === 0 ? 5 : (crisisLevel === 1 ? 10 : 20);
-          setCrisisRisk(Math.min(100, crisisRisk + increment));
-      } else {
-          // FIX: KRISE DARF NUR BEIM HOST BERECHNET WERDEN
-          // Wir erzwingen in Online-Matches den Wert vom Host (data.riskHit).
-          const roll = (isOnline && data && data.riskHit !== undefined) ? data.riskHit : Math.random() * 100;
-          
-          if (roll < crisisRisk) {
-              const evIdx = (isOnline && data && data.crisisEv !== undefined) ? data.crisisEv : Math.floor(Math.random() * CRISIS_EVENTS.length);
-              const randomEvent = CRISIS_EVENTS[evIdx];
-              
-              // GHOST MODULE: CRISIS ANCHOR - Verkürzt Krisen um 1 Runde
-              const hasAnchor = (augments || []).some(a => a.type === 'crisis_anchor');
-              const maxT = hasAnchor ? 5 : 6;
-              const newCrisis = { ...randomEvent, turnsLeft: maxT, maxTurns: maxT };
-              setActiveCrisis(newCrisis); 
-              setCrisisRisk(0); 
-              setCrisisLevel(crisisLevel + 1);
-
-              setShowCrisisIntro(newCrisis); 
-              playSound('crisis');
-              setTimeout(() => setShowCrisisIntro(null), 2500);
-          } else {
-              const increment = crisisLevel === 0 ? 5 : (crisisLevel === 1 ? 10 : 20);
-              setCrisisRisk(Math.min(100, crisisRisk + increment));
-          }
+      // Krise weiterschalten (Regeln: logic/engine/crisis.js).
+      // KRISE DARF ONLINE NUR BEIM HOST GEWÜRFELT WERDEN: dann kommen Wurf und Ereignis aus data.
+      const next = advanceCrisis({ activeCrisis, crisisRisk, crisisLevel }, {
+          roll: isOnline ? data?.riskHit : undefined,
+          eventIndex: isOnline ? data?.crisisEv : undefined,
+          hasAnchor: (augments || []).some(a => a.type === 'crisis_anchor'), // Ghost-Modul: Krise 1 Runde kürzer
+          rng,
+      });
+      if (activeCrisis || next.started) setActiveCrisis(next.activeCrisis);
+      setCrisisRisk(next.crisisRisk);
+      setCrisisLevel(next.crisisLevel);
+      if (next.started) {
+          setShowCrisisIntro(next.started);
+          playSound('crisis');
+          setTimeout(() => setShowCrisisIntro(null), 2500);
       }
+
   };
   // FIX (Bug #3): Ref nach Definition aktualisieren (Latest-Ref-Pattern).
   applyClashAckRef.current = applyClashAck;
@@ -1583,13 +1233,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     let finalPHP = clashData.newPHP;
     let finalAHP = clashData.newAHP;
 
-    const epLimit = (isOnline && isCoop) ? 25 : 18;
-    setPHP(finalPHP); 
+    const maxEP = epLimit({ isOnline, isCoop });
+    setPHP(finalPHP);
     setAHP(finalAHP); 
     
     // Symmetrische Regeneration für KI/Boss (Im PvP wird aEP bereits über das Netzwerk gepflegt)
     if (!isOnline || isCoop) {
-        setAEP(prev => Math.min(epLimit, clashData.newAEP));
+        setAEP(prev => Math.min(maxEP, clashData.newAEP));
     }
     
     // --- BOMBENFESTES SYNCING FÜR EP ---
@@ -1598,7 +1248,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     if (isOnline) {
         setPEP(clashData.newPEP);
     } else {
-        setPEP(prev => Math.min(epLimit, clashData.newPEP));
+        setPEP(prev => Math.min(maxEP, clashData.newPEP));
     }
 
     if (finalPHP <= 0 || finalAHP <= 0) {
@@ -1660,15 +1310,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     }
   };
 
-  let dynEffCost = (activeEffObj && normalizeStat(activeEffObj.stat) === normalizeStat(curK)) ? activeEffObj.cost : 0;
-  if (sectorFaction?.id === 'TECH' && dynEffCost > 0) dynEffCost = Math.max(0, dynEffCost - 1);
-  
-  const allInBase = sectorFaction?.id === 'HEGEMONY' ? 10 : 8;
+  // Kostenanzeige = genau das, was executeAction abzieht (logic/engine/clash.js)
+  const dynEffCost = tacticCost(activeEffObj, curK, { sectorFaction });
+  const allInBase = actionBaseCost('allin', { sectorFaction });
 
-  const canStd = curK && pEP >= (2 + dynEffCost);
+  const canStd = curK && pEP >= (actionBaseCost('std') + dynEffCost);
   const canAllIn = curK && pEP >= (allInBase + dynEffCost);
   const canBlock = curK && pEP >= dynEffCost;
-  const canKonter = curK && pEP >= (6 + dynEffCost);
+  const canKonter = curK && pEP >= (actionBaseCost('konter') + dynEffCost);
   
   // FIX: Im Co-Op Modus (gegen KI) darf man SOFORT blocken, man muss nicht auf Remote-Daten warten!
   const canDefend = (!isOnline || isCoop) ? true : (remoteActionData !== null);
@@ -1701,10 +1350,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   }, [activeEffOnCard, activeCard]);
 
  const handleReloadTactics = () => {
-    if (pEP < 8 || waiting) return; // SPERRE: Keine 8 Energie mehr abziehen im Wartezustand!
+    if (pEP < EP.TACTIC_RELOAD || waiting) return; // SPERRE: Keine Energie abziehen im Wartezustand!
     playSound('upgrade');
-    setPEP(prev => prev - 8);
-    if (isOnline && conn) netSend({ type: 'EP_SPENT', amount: 8 });
+    setPEP(prev => prev - EP.TACTIC_RELOAD);
+    if (isOnline && conn) netSend({ type: 'EP_SPENT', amount: EP.TACTIC_RELOAD });
     const freshEffs = shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])]);
     setPEffHand(freshEffs.slice(0, 1));
     setPEffDeck(freshEffs.slice(1));

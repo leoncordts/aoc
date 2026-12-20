@@ -615,9 +615,9 @@ export default function AvatarLab({ avatarCard, updateAvatar, onBack, onGoToMiss
             <div style={{display:'flex', gap:'8px', overflowX:'auto', paddingBottom:'2px'}}>
               {AVATAR_ARTS.map(art => {
                 const active = selectedArt === art.src;
-                const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) ? import.meta.env.BASE_URL : '/';
-                const cleanBase = base.endsWith('/') ? base.slice(0, -1) : base;
-                const imgSrc = `${cleanBase}${art.src}`;
+                // art.src ist relativ ("./photos/…"); BASE_URL endet auf "/" ("/aoc/" im Web, "./" in Electron)
+                const base = import.meta.env?.BASE_URL || '/';
+                const imgSrc = `${base.endsWith('/') ? base : base + '/'}${art.src.replace(/^\.?\//, '')}`;
 
                 return (
                   <div key={art.id} onClick={() => setSelectedArt(art.src)} style={{ flexShrink:0, width:'50px', height:'70px', border:`2px solid ${active ? selectedColor : '#222'}`, borderRadius:'4px', cursor:'pointer', overflow:'hidden', opacity: active ? 1 : 0.4, transition:'0.3s', boxShadow: active ? `0 0 8px ${selectedColor}44` : 'none', display:'flex', alignItems:'center', justifyContent:'center', background:'#111' }}>

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { getCardImageName } from '../logic/cardImages';
+import { getFactionBuffs } from '../logic/engine/factions';
 
 export const AVATAR_ARTS = [
   { id: 1, src: './photos/avatars/avatar1.jpeg', label: 'PHANTOM' },
@@ -65,23 +66,8 @@ export function getFactionIcon(faction) {
   return '⬢'; // Cyberpunk Fallback Hexagon
 }
 
-// REPLACE
-// Fraktions-Boost (Synchron mit gameLogic)
-export function getFactionBuffs(faction) {
-  if (!faction) return {};
-  const facName = faction.trim().toLowerCase();
-  if (facName === 'hegemony') return { legitimacy: 20, arsenal: 15 };
-  if (facName === 'tech cartel') return { tech: 20, system: 15 };
-  if (facName === 'finance elite') return { finance: 20, kingmaking: 15 };
-  if (facName === 'narrative matrix') return { manipulation: 20, legitimacy: 15 };
-  if (facName === 'fanatics') return { erosion: 20, manipulation: 15 };
-  if (facName === 'shadow power') return { arsenal: 20, erosion: 15 };
-  if (facName === 'intelligence syndicate') return { system: 20, tech: 15 };
-  if (facName === 'bureaucracy apparatus') return { kingmaking: 20, finance: 15 };
-  if (facName === 'energy oligarchs') return { finance: 20, tech: 15 };
-  if (facName === 'megaminds') return { tech: 20, system: 15 };
-  return { tech: 10, system: 10 };
-}
+// Fraktions-Boni kommen aus der Engine (eine Quelle für Spiel, KI und Anzeige)
+export { getFactionBuffs };
 
 // Globaler Bild-Cache
 const globalImgExts  = {};
