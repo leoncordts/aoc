@@ -470,7 +470,6 @@
   box-sizing: border-box; 
   outline: none; 
   -webkit-tap-highlight-color: transparent; 
-  cursor: none !important; 
   
   /* Verhindert Textmarkierungen */
   user-select: none; 
