@@ -3,7 +3,6 @@ import {
   STAT_KEYS,
   calculateCombatValue,
   collectPassiveBuffs,
-  getTacticBonus,
   getTacticCost,
   getTacticStat,
   isCrisisVolatile,
@@ -98,22 +97,31 @@ export function getAIDefenseAction({
   return expected > ACTION_COSTS.konter * energyWeight ? 'konter' : 'block';
 }
 
+/**
+ * Angreifen oder All-In – je nach Stufe:
+ *   1 TRAINEE    unaufmerksam: geht zufällig All-In
+ *   2 OPERATIVE  vorsichtig: nie All-In
+ *   3 STRATEGIST wie ein guter Spieler: All-In mit starkem Wert (ab 76)
+ *   4 ARCHITECT  wie Strategist, setzt zusätzlich zum K.o. an, wenn du angeschlagen bist
+ * `value` ist der Wert der gewählten Karte im gewählten Stat.
+ */
+export const AI_ALLIN_THRESHOLD = 76;
+
 export function getAIAttackAction({
   aEP,
   difficulty = 1,
-  pEP = 6,
   pHP = 120,
-  aHP = 120,
-  maxAHP = 120,
+  value = 0,
   random = Math.random,
 }) {
   if (aEP < ACTION_COSTS.std) return 'erholen';
   if (aEP < ACTION_COSTS.allin) return 'std';
 
   if (difficulty <= 1) return random() < 0.35 ? 'allin' : 'std';
-  if (pHP <= 40 || aHP <= maxAHP * 0.25 || pEP < ACTION_COSTS.konter) return 'allin';
-  if (difficulty >= 3 && aEP <= ACTION_COSTS.allin + 1) return 'std';
-  return random() < (difficulty >= 4 ? 0.5 : 0.3) ? 'allin' : 'std';
+  if (difficulty === 2) return 'std';
+  if (value >= AI_ALLIN_THRESHOLD) return 'allin';
+  if (difficulty >= 4 && pHP <= 40 && value >= 60) return 'allin';
+  return 'std';
 }
 
 /**
@@ -154,24 +162,8 @@ export function getAIBestMove(
         passiveBuffs,
       });
       let score = value;
-
-      if (difficulty >= 3) {
-        const nextBest = STAT_KEYS
-          .filter(stat => stat !== category)
-          .reduce((best, stat) => Math.max(best, calculateCombatValue({
-            card,
-            category: stat,
-            activeFactions: aActiveFactions,
-            passiveBuffs,
-          })), 0);
-        score += nextBest * 0.18;
-        if (canUseTactic && aEP - ACTION_COSTS.std - getTacticCost(tactic) < ACTION_COSTS.konter) score -= 8;
-      }
-
-      if (difficulty >= 4) {
-        if (isCrisisVolatile(activeCrisis, category)) score += value * 0.5;
-        if (canUseTactic && getTacticBonus(tactic, card) >= 16) score += 4;
-      }
+      // Architect nutzt eine sichtbare Krise aus (Schaden ×1,5 auf diesem Wert).
+      if (difficulty >= 4 && isCrisisVolatile(activeCrisis, category)) score += 10;
 
       candidates.push({ cardIndex, category, score, value });
     }

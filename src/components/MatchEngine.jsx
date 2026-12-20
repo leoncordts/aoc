@@ -1349,7 +1349,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           // Blind: Die KI kennt deinen Angriffswert nicht.
           let aiAction = actionType === 'erholen' ? 'block' : (pTurn
               ? getAIDefenseAction({ aVal: aiValue, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom })
-              : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom }));
+              : getAIAttackAction({ aEP, difficulty, pHP, value: calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }), random: aiRandom }));
           if (aEP < ACTION_COSTS[aiAction]) aiAction = pTurn ? 'block' : (aEP >= ACTION_COSTS.std ? 'std' : 'erholen');
           if (aiAction === 'erholen') aiActiveEffObj = null;
           const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
@@ -1385,7 +1385,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         const aiDefenseVal = calculateCombatValue({ card: aiActorCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
         aiAction = actionType === 'erholen' ? 'block' : getAIDefenseAction({ aVal: aiDefenseVal, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom });
     } else {
-        aiAction = getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom });
+        aiAction = getAIAttackAction({ aEP, difficulty, pHP, value: calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }), random: aiRandom });
     }
 
     // ── KI ANTI-CHEAT SYSTEM (SOLO) ──
@@ -1683,10 +1683,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     ? (remoteActionData?.action || getAIAttackAction({
       aEP,
       difficulty,
-      pEP,
       pHP,
-      aHP,
-      maxAHP: initialAHP,
+      value: calculateCombatValue({ card: aiCard, category: curK, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }),
       random: createSeededRandom(resolvedMatchSeed, 'ai-action', matchStats.turns, 'attack'),
     }))
     : null;

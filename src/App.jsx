@@ -236,31 +236,31 @@ const DIFFICULTY_CONFIG = {
     reward: 100, 
     loseReward: 25, 
     lvl: 1, 
-    desc: "Wählt zufällig aus den drei stärksten legalen Zügen."
+    desc: "Spielt unaufmerksam: nimmt nicht immer den besten Wert, verteidigt mit irgendeiner Karte und kontert zufällig. Zufallsdeck auf Level 1."
   },
   2: { 
     name: 'OPERATIVE', 
     color: 'var(--ep)', 
     reward: 250, 
     loseReward: 50, 
-    lvl: 2, 
-    desc: "Optimiert den nächsten Clash nach Schaden und Energie."
+    lvl: 1, 
+    desc: "Spielt solide, aber vorsichtig: immer der beste Wert, nie All-In, kontert nur grob geschätzt. Zufallsdeck auf Level 1."
   },
   3: { 
     name: 'STRATEGIST',
     color: 'var(--r-epi)', 
     reward: 500, 
     loseReward: 100, 
-    lvl: 3, 
-    desc: "Plant zwei Clashes voraus und berücksichtigt Energie sowie Stat-Sperren."
+    lvl: 1, 
+    desc: "Spielt wie ein guter Spieler: All-In mit starken Werten, verteidigt mit der besten Karte, kontert gut geschätzt. Zufallsdeck auf Level 1."
   },
   4: { 
     name: 'ARCHITECT', 
     color: 'var(--lose)', 
     reward: 1000, 
     loseReward: 250, 
-    lvl: 3, 
-    desc: "Plant zusätzlich Hand, Taktiken und Krisen – ohne versteckte Informationen."
+    lvl: 2, 
+    desc: "Spielt wie der Strategist, spart zusätzlich Energie für All-In und sucht tödliche Konter. Eingespieltes Fraktionsdeck auf Level 2."
   }
 };
 
@@ -3057,41 +3057,29 @@ export default function App() {
 
   // ════════════════════════════════════════════════════════════════════════════
 
+  // KI-Decks: Trainee bis Strategist spielen ein Zufallsdeck auf Level 1 (dein Niveau);
+  // der Architect ein eingespieltes Deck mit zwei Fraktionen auf Level 2.
   const getAIDeck = () => {
     const lvl = DIFFICULTY_CONFIG[difficulty].lvl;
     let baseChars, baseEffs;
-    
-    if (difficulty === 1) {
+
+    if (difficulty < 4) {
       baseChars = shuffle(cardsData.characters).slice(0, 12);
-    } else if (difficulty === 2) {
-      const f = shuffle(allFactions).find(f => cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[0];
-      const syn = cardsData.characters.filter(c => cardHasFaction(c, f)).slice(0, 3);
-      const other = shuffle(cardsData.characters.filter(c => !cardHasFaction(c, f))).slice(0, 9);
-      baseChars = shuffle([...syn, ...other]);
-    } else if (difficulty === 3) {
+      baseEffs = shuffle(cardsData.effects).slice(0, 3);
+    } else {
       const f1 = shuffle(allFactions).find(f => cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[0];
       const f2 = shuffle(allFactions).find(f => f !== f1 && cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[1];
       const syn1 = cardsData.characters.filter(c => cardHasFaction(c, f1)).slice(0, 3);
       const syn2 = cardsData.characters.filter(c => cardHasFaction(c, f2)).slice(0, 3);
       const other = shuffle(cardsData.characters.filter(c => !cardHasFaction(c, f1) && !cardHasFaction(c, f2))).slice(0, 6);
       baseChars = shuffle([...syn1, ...syn2, ...other]);
-    } else {
-      // Architect: Maximal optimiert, füllt mit Top-Stats
-      let meta = [];
-      shuffle(allFactions).forEach(f => {
-        if (meta.length < 12) {
-           const fc = cardsData.characters.filter(c => cardHasFaction(c, f)).sort((a,b)=> (b.gti||0)-(a.gti||0));
-           if (fc.length >= 3) meta.push(...fc.slice(0,3));
-        }
-      });
-      const top = cardsData.characters.filter(c => c.type === 'apex' || c.type === 'legacy').sort((a,b)=> (b.gti||0)-(a.gti||0)).slice(0, 3);
-      baseChars = [...new Set([...meta, ...top])].slice(0, 12);
-      if (baseChars.length < 12) baseChars = [...baseChars, ...cardsData.characters.filter(c => !baseChars.includes(c)).sort((a,b)=> (b.gti||0)-(a.gti||0))].slice(0,12);
+      baseEffs = [...cardsData.effects].sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 3);
     }
 
-    baseChars = baseChars.map(c => ({...c, level: lvl}));
-    baseEffs = [...cardsData.effects].sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 3).map(e => ({...e, level: lvl}));
-    return { chars: baseChars, effs: baseEffs };
+    return {
+      chars: baseChars.map(c => ({...c, level: lvl})),
+      effs: baseEffs.map(e => ({...e, level: lvl})),
+    };
   };
 
   const aiDeck = getAIDeck();

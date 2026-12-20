@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getAIAttackAction, getAIBestMove, getAIDefenseAction, getAIDefenseCardIndex } from '../src/logic/gameLogic.js';
+import { AI_ALLIN_THRESHOLD, getAIAttackAction, getAIBestMove, getAIDefenseAction, getAIDefenseCardIndex } from '../src/logic/gameLogic.js';
 import { createSeededRandom } from '../src/logic/random.js';
 
 test('AI never chooses an unaffordable action', () => {
@@ -53,5 +53,29 @@ test('trainee samples only from the three strongest legal moves', () => {
   for (let seed = 0; seed < 50; seed += 1) {
     const move = getAIBestMove(hand, [], null, 1, {}, 6, null, [], 120, 120, 120, createSeededRandom(seed));
     assert.ok(allowed.has(move.category));
+  }
+});
+
+test('difficulty levels attack differently', () => {
+  // Operative geht nie All-In, auch mit Topwert.
+  assert.equal(getAIAttackAction({ aEP: 10, difficulty: 2, value: 99 }), 'std');
+  // Strategist: All-In ab dem Schwellenwert.
+  assert.equal(getAIAttackAction({ aEP: 10, difficulty: 3, value: AI_ALLIN_THRESHOLD }), 'allin');
+  assert.equal(getAIAttackAction({ aEP: 10, difficulty: 3, value: AI_ALLIN_THRESHOLD - 1 }), 'std');
+  // Architect setzt bei angeschlagenem Gegner auch mit mittlerem Wert zum K.o. an.
+  assert.equal(getAIAttackAction({ aEP: 10, difficulty: 4, value: 65, pHP: 30 }), 'allin');
+  assert.equal(getAIAttackAction({ aEP: 10, difficulty: 3, value: 65, pHP: 30 }), 'std');
+});
+
+test('from level 2 the AI attacks with its best value', () => {
+  const hand = [
+    { name: 'A', stats: { tech: 50, capital: 20, influence: 30, intrigue: 40, sabotage: 50, force: 60 } },
+    { name: 'B', stats: { tech: 30, capital: 20, influence: 91, intrigue: 50, sabotage: 60, force: 20 } },
+  ];
+  for (const difficulty of [2, 3, 4]) {
+    assert.deepEqual(
+      (({ cardIndex, category }) => ({ cardIndex, category }))(getAIBestMove(hand, [], null, difficulty, {}, 6, null)),
+      { cardIndex: 1, category: 'influence' },
+    );
   }
 });
