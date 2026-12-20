@@ -400,3 +400,78 @@
   color: var(--stat-boost) !important;
   text-shadow: none;
 }
+
+/* ── Zwei Fraktionen: Leiste wächst mit, zweites Symbol als eigenes Schild ── */
+.character-card-overhaul .vertical-faction-tab.has-two-factions {
+  max-height: none;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 0;
+  font-size: 11px !important;
+  letter-spacing: 0 !important;
+}
+
+.character-card-overhaul .faction-icon-inline {
+  display: grid;
+  width: 39px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 1px solid var(--faction-color);
+  border-left: 0;
+  background: rgba(4, 5, 6, 0.94);
+  color: var(--faction-color);
+  font-size: 17px;
+  writing-mode: horizontal-tb;
+}
+
+.character-card-overhaul .faction-icon-inline.is-active {
+  border-color: #f2c94c;
+  color: #f2c94c;
+}
+
+/* ── Anomaly: dunkelrot, rotes Glühen und kurzes Glitch-Zucken (wie früher) ── */
+.card-ui.character-card-overhaul.type-anomaly {
+  --faction-color: #e0453c;
+  background: #070101 !important;
+  border-color: rgb(255 40 40 / 55%) !important;
+  box-shadow:
+    inset 0 -60px 80px -20px rgb(200 0 0 / 35%),
+    inset 0 0 15px rgb(255 0 0 / 10%),
+    0 0 30px rgb(255 0 0 / 35%) !important;
+  animation: anomaly-card-glitch 4s steps(1) infinite !important;
+}
+
+.card-ui.character-card-overhaul.type-anomaly::after {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  content: '';
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 0 0 / 5%) 3px 4px),
+    repeating-linear-gradient(-45deg, transparent 0 12px, rgb(255 0 0 / 3%) 12px 13px);
+  mix-blend-mode: screen;
+  animation: anomaly-card-scan 1.2s ease-in-out infinite;
+}
+
+@keyframes anomaly-card-glitch {
+  0%, 92% { translate: 0 0; filter: none; }
+  93% { translate: -3px 0; filter: hue-rotate(-12deg) saturate(1.4); }
+  94% { translate: 3px 0; filter: drop-shadow(-3px 0 0 rgb(0 255 255 / 45%)) drop-shadow(3px 0 0 rgb(255 0 0 / 55%)); }
+  95% { translate: -2px 1px; filter: none; }
+  96% { translate: 2px -1px; filter: drop-shadow(2px 0 0 rgb(255 0 0 / 50%)); }
+  97%, 100% { translate: 0 0; filter: none; }
+}
+
+@keyframes anomaly-card-scan {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-ui.character-card-overhaul.type-anomaly,
+  .card-ui.character-card-overhaul.type-anomaly::after {
+    animation: none !important;
+  }
+}

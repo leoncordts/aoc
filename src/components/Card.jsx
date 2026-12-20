@@ -521,7 +521,7 @@ const Card = memo(function Card({
 
                 {/* FIX: Tab nur rendern, wenn faction existiert, um .replace() Crash zu verhindern */}
                 {card.faction && (
-                  <div className={`vertical-faction-tab ${isFactionSynergyActive ? 'is-synergy-active' : ''}`}>
+                  <div className={`vertical-faction-tab ${isFactionSynergyActive ? 'is-synergy-active' : ''} ${Array.isArray(card.faction) && card.faction.length > 1 ? 'has-two-factions' : ''}`}>
                     {isSynergyHint && (
                       <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#ffd700', boxShadow: '0 0 8px #ffd700', marginBottom: '8px', animation: 'pulse 1s infinite' }} />
                     )}
@@ -529,24 +529,7 @@ const Card = memo(function Card({
                     {Array.isArray(card.faction) && card.faction.length > 1 ? (
                       <>
                         <span style={{ color: isFirstFacActive ? '#ffd700' : themeColor }}>{(card.faction[0] || "").toString().replace(/\s+/g, ' • ')}</span>
-                        <div style={{ 
-                          margin: '10px 0', 
-                          width: '38px', height: '42px',
-                          fontSize: '1.6rem',
-                          color: isSecondFacActive ? '#ffd700' : themeColor,
-                          textShadow: isSecondFacActive ? '0 0 10px rgba(255,215,0,0.8)' : `0 0 8px ${themeColor}88`,
-                          transform: 'scaleX(0.71) translateX(-4px)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          background: 'rgba(5, 5, 10, 0.95)',
-                          borderStyle: 'solid',
-                          borderWidth: '2px 2px 2px 0', 
-                          borderColor: isSecondFacActive ? '#ffd700' : themeColor,
-                          borderRadius: '0 6px 6px 0',
-                          boxShadow: isSecondFacActive ? '0 0 15px rgba(255,215,0,0.6), inset 0 0 5px rgba(255,215,0,0.2)' : `0 0 8px ${themeColor}44`,
-                          zIndex: 2,
-                        }}>
+                        <div className={`faction-icon-inline ${isSecondFacActive ? 'is-active' : ''}`}>
                           {getFactionIcon(card.faction[1])}
                         </div>
                         <span style={{ color: isSecondFacActive ? '#ffd700' : themeColor }}>{(card.faction[1] || "").toString().replace(/\s+/g, ' • ')}</span>

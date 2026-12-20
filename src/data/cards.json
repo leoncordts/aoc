@@ -1198,7 +1198,7 @@
       "type": "anomaly",
       "bio": "Ein katastrophaler Fehler im Code der Menschlichkeit.",
       "backText": "Das Dossier ist leer – es gibt keine Erklärung für das Unentschuldbare, nur die Warnung vor der Wiederholung.",
-      "gti": 98,
+      "gti": 101,
       "statNote": "Diktator, Weltkrieg, Völkermord",
       "passiveBuff": {
         "stat": "sabotage",
