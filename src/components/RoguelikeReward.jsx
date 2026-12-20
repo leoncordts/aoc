@@ -44,12 +44,15 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   }, []);
 
   const pods = [
-    { label: 'AVATAR HP', value: `${hpUpdate.next} / ${hpUpdate.max}`, icon: '❤️', color: hpPct > 25 ? 'var(--win)' : 'var(--lose)', delay: 0.1 },
+    { label: hpUpdate.winHeal ? `AVATAR HP · SIEG-HEILUNG +${hpUpdate.winHeal}` : 'AVATAR HP', value: `${hpUpdate.next} / ${hpUpdate.max}`, icon: '❤️', color: hpPct > 25 ? 'var(--win)' : 'var(--lose)', delay: 0.1 },
     { label: 'SKILL POINTS (SP)', value: `+${loot.sp}`, icon: '⏫', color: '#bc13fe', delay: 0.2 },
     { label: 'CREDITS OBTAINED', value: `+${loot.credits} CR`, icon: 'CR', color: 'var(--ep)', delay: 0.3 },
     { label: 'GHOST EXPERIENCE', value: `+${loot.xp || 0} XP`, icon: '◈', color: '#d58aff', delay: 0.4 },
     { label: loot.flawless ? 'FLAWLESS SCORE' : 'NODE SCORE', value: `+${loot.score || 0}`, icon: loot.flawless ? '✦' : '⌁', color: loot.flawless ? '#00ff88' : '#ffffff', delay: 0.5 },
   ];
+  if (loot.eliteUpgrade) pods.push({
+    label: 'ELITE-BONUS', value: `${loot.eliteUpgrade.name} → LVL ${loot.eliteUpgrade.level}`, icon: '⏫', color: 'var(--apex-pink)', delay: 0.35
+  });
   if (loot.pack) pods.push({
     label: 'PACK REWARD', value: loot.pack.name || 'DATA CACHE', icon: '📦', color: 'var(--apex-pink)', delay: 0.4
   });

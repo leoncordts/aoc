@@ -1,5 +1,6 @@
 import { createRunSeed, createSeededRandom, normalizeSeed, seededPick, seededShuffle } from './random.js';
 import { SAVE_SCHEMA_VERSION, migrateRun } from './saveSchema.js';
+import { STAT_KEYS, calculateCombatValue } from './combatEngine.js';
 
 export const NODES_PER_SECTOR = 7;
 export const FINAL_SECTOR = 5;
@@ -9,6 +10,47 @@ export const ROGUE_ENEMY_HP = Object.freeze({
   elite: Object.freeze([140, 165, 190, 220, 250]),
   boss: Object.freeze([190, 230, 280, 340, 410]),
 });
+
+// Gegnerstärke pro Sektor (per Simulation abgestimmt, siehe Commit "Roguelike-Feinschliff"):
+// KI-Stufe (1 Trainee … 4 Architect) und Kartenlevel der Gegner steigen gleichmäßig mit dem Sektor.
+export const ROGUE_ENEMY_PROFILE = Object.freeze({
+  standard: Object.freeze([{ difficulty: 1, cardLevel: 1 }, { difficulty: 2, cardLevel: 1 }, { difficulty: 2, cardLevel: 1 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 3, cardLevel: 2 }]),
+  elite: Object.freeze([{ difficulty: 2, cardLevel: 1 }, { difficulty: 2, cardLevel: 1 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 4, cardLevel: 3 }]),
+  boss: Object.freeze([{ difficulty: 2, cardLevel: 1 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 4, cardLevel: 3 }, { difficulty: 4, cardLevel: 3 }]),
+});
+
+/** Nach jedem Sieg heilt der Spieler 10 % seiner maximalen HP. */
+export const ROGUE_WIN_HEAL = 0.1;
+/** Chance je Draft-Angebot, dass es ein Upgrade einer eigenen Karte ist. */
+export const ROGUE_DRAFT_UPGRADE_CHANCE = 0.3;
+
+export function getRogueEnemyProfile({ sector = 1, nodeType = 'standard', ascension = 0 } = {}) {
+  const safeSector = Math.min(FINAL_SECTOR, Math.max(1, Math.trunc(Number(sector) || 1)));
+  const curve = ROGUE_ENEMY_PROFILE[nodeType] || ROGUE_ENEMY_PROFILE.standard;
+  const base = curve[safeSector - 1];
+  // Ascension: eine KI-Stufe stärker (wie bisher).
+  return { difficulty: Math.min(4, base.difficulty + (Number(ascension) > 0 ? 1 : 0)), cardLevel: base.cardLevel };
+}
+
+export function getRogueWinHeal({ currentHP, maxHP }) {
+  if (!(currentHP > 0)) return 0;
+  return Math.max(0, Math.min(maxHP - currentHP, Math.floor(maxHP * ROGUE_WIN_HEAL)));
+}
+
+/** Elite-Bonus: Die stärkste Karte (ohne Avatar) steigt ein Level. Liefert ihren Index oder -1. */
+export function getEliteUpgradeIndex(chars = []) {
+  const strength = card => STAT_KEYS
+    .map(stat => calculateCombatValue({ card, category: stat }))
+    .sort((a, b) => b - a)
+    .slice(0, 3)
+    .reduce((sum, value) => sum + value, 0);
+  let best = -1;
+  chars.forEach((card, index) => {
+    if (!card || card.id === 'avatar' || card.sp !== undefined) return;
+    if (best < 0 || strength(card) > strength(chars[best])) best = index;
+  });
+  return best;
+}
 
 export function getRunMaxHP({ players = 1, failsafeUnlocked = false } = {}) {
   const safePlayers = Math.max(1, Math.trunc(Number(players) || 1));

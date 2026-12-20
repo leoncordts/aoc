@@ -12,8 +12,12 @@ import {
   calculateRogueXp,
   createRoguelikeRun,
   getDailyRunIdentity,
+  getEliteUpgradeIndex,
   getRogueEnemyHP,
+  getRogueEnemyProfile,
   getRogueLevel,
+  getRogueWinHeal,
+  ROGUE_DRAFT_UPGRADE_CHANCE,
   getRunMaxHP,
   pickForRun,
   ROGUE_UNLOCKS,
@@ -1523,12 +1527,13 @@ export default function App() {
     const random = createSeededRandom(roguelikeRun?.seed || 0, sector, nodeObj.id || nodeObj.name, 'ai-deck', variant);
 
     // 1. DYNAMISCHE SCHWIERIGKEIT BERECHNEN
-    let diff = 1;
-    if (sector === 1)      diff = isBoss ? 3 : (isElite ? 2 : 1);
-    else if (sector === 2) diff = isBoss ? 3 : (isElite ? 3 : 2);
-    else if (sector === 3) diff = isBoss ? 4 : (isElite ? 4 : 3);
-    else diff = 4;
-    if ((roguelikeRun?.ascension || 0) > 0) diff = Math.min(4, diff + 1);
+    // KI-Stufe und Kartenlevel der Gegner steigen gleichmäßig mit dem Sektor (roguelikeEngine).
+    const enemyProfile = getRogueEnemyProfile({
+      sector,
+      nodeType: isBoss ? 'boss' : isElite ? 'elite' : 'standard',
+      ascension: roguelikeRun?.ascension || 0,
+    });
+    const diff = enemyProfile.difficulty;
 
     // 2. V3 HP-KURVE; Co-op skaliert exakt einmal mit 1 + 0,8 je weiterem Spieler.
     const effectiveSquadSize = overrideSquadSize !== null ? overrideSquadSize : squadSize;
@@ -1633,23 +1638,18 @@ export default function App() {
 
     pickedChars = drawWithLimits(diff);
 
-    // Level und Effekte final zuweisen
+    // Effekte nach KI-Stufe, Level aller Gegnerkarten nach Sektor (enemyProfile.cardLevel)
     if (diff === 1) {
-        pickedChars = pickedChars.map(c => ({ ...c, level: 1 }));
-        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex' && getTacticCost(e) <= 2), random).slice(0, 1).map(e => ({...e, level: 1}));
-    } 
-    else if (diff === 2) {
-        pickedChars = pickedChars.map(c => ({ ...c, level: random() > 0.4 ? 2 : 1 }));
-        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex'), random).slice(0, 2).map(e => ({...e, level: 1}));
-    } 
-    else if (diff === 3) {
-        pickedChars = pickedChars.map((c, i) => ({ ...c, level: i % 2 === 0 ? 3 : 2 }));
-        pickedEffs = shuffle(effPool, random).sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 2).map(e => ({...e, level: 2}));
-    } 
-    else {
-        pickedChars = pickedChars.map(c => ({ ...c, level: 3 }));
-        pickedEffs = shuffle(effPool, random).sort((a,b) => (a.type==='apex'?-1:1)).slice(0, 2).map(e => ({...e, level: 3}));
+        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex' && getTacticCost(e) <= 2), random).slice(0, 1);
+    } else if (diff === 2) {
+        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex'), random).slice(0, 2);
+    } else if (diff === 3) {
+        pickedEffs = shuffle(effPool, random).sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 2);
+    } else {
+        pickedEffs = shuffle(effPool, random).sort((a) => (a.type==='apex'?-1:1)).slice(0, 2);
     }
+    pickedChars = pickedChars.map(c => ({ ...c, level: enemyProfile.cardLevel }));
+    pickedEffs = pickedEffs.map(e => ({ ...e, level: enemyProfile.cardLevel }));
 
     return { 
         aiChars: shuffle(pickedChars, random).map(c => ({ ...c, stats: c.stats ? { ...c.stats } : undefined })),
@@ -2008,9 +2008,26 @@ export default function App() {
     const hpBonus = 0.5 + (Math.max(0, safeHP) / Math.max(1, roguelikeRun.maxHP));
     const scoreGain = Math.floor(scoreBase * currentSector * hpBonus * (1 + previousFlawlessStreak * 0.15) * ((roguelikeRun.ascension || 0) > 0 ? 1.5 : 1));
 
+    // Sieg-Heilung: +10 % der maximalen HP
+    const winHeal = getRogueWinHeal({ currentHP: safeHP, maxHP: roguelikeRun.maxHP });
+    const healedHP = Math.max(0, safeHP) + winHeal;
+
+    // Elite-Bonus: Die stärkste Karte steigt ein Level
+    let eliteUpgrade = null;
+    const runDeckAfter = { ...roguelikeRun.runDeck, chars: [...(roguelikeRun.runDeck?.chars || [])] };
+    if (roguelikeMatchData?.node?.type === 'elite') {
+      const upgradeIdx = getEliteUpgradeIndex(runDeckAfter.chars);
+      if (upgradeIdx > -1) {
+        const card = runDeckAfter.chars[upgradeIdx];
+        runDeckAfter.chars[upgradeIdx] = { ...card, level: (card.level || 1) + 1 };
+        eliteUpgrade = { name: card.name, level: (card.level || 1) + 1 };
+      }
+    }
+
     const updatedRun = { 
       ...roguelikeRun, 
-      currentHP: Math.max(0, safeHP),
+      runDeck: runDeckAfter,
+      currentHP: healedHP,
       augments: [...(roguelikeRun.augments || [])],
       stats: {
         ...(roguelikeRun.stats || {}),
@@ -2062,9 +2079,9 @@ export default function App() {
     for (let i = 0; i < 3; i++) {
       let pickedCard;
       
-      // 20% Chance auf Upgrade-Karte UND es gibt wählbare Karten im Run-Deck
+      // 30 % Chance auf Upgrade-Karte UND es gibt wählbare Karten im Run-Deck
       const draftRandom = createSeededRandom(roguelikeRun.seed, currentSector, node, 'draft', i);
-      if (draftRandom() < 0.20 && activeRunCards.length > 0) {
+      if (draftRandom() < ROGUE_DRAFT_UPGRADE_CHANCE && activeRunCards.length > 0) {
         const availableActive = activeRunCards.filter(runC => !draftPool.some(d => d.name === runC.name));
         const poolToUse = availableActive.length > 0 ? availableActive : activeRunCards;
         pickedCard = poolToUse[Math.floor(draftRandom() * poolToUse.length)];
@@ -2151,8 +2168,8 @@ export default function App() {
     // 4. ZUM DRAFT-SCREEN LEITEN (Inkl. Transcendence Flag)
     setRewardData({ 
       draft: draftPool,
-      hpUpdate: { next: Math.max(0, safeHP), max: roguelikeRun.maxHP },
-      loot: { sp: spGain || 0, credits: earnedCredits, xp: rogueXpGain, score: scoreGain, flawless },
+      hpUpdate: { next: healedHP, max: roguelikeRun.maxHP, winHeal },
+      loot: { sp: spGain || 0, credits: earnedCredits, xp: rogueXpGain, score: scoreGain, flawless, eliteUpgrade },
       isTranscendenceTrigger: isSector5Boss,
       augments: augmentOptions,
       droppedModule: droppedModule // Übergeben wir für den UI-Ausbau im nächsten Schritt
