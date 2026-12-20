@@ -4301,3 +4301,57 @@ body, html {
   .help-term-list { grid-template-columns: 1fr; padding-inline: 14px; }
   .help-center nav, .combat-reference { padding-inline: 14px; }
 }
+
+/* Hauptmenü-Seiten: zufälliges Kartenportrait als ruhiger Hintergrund rechts */
+.nav-hub-backdrop {
+  position: fixed;
+  top: var(--shell-height, 82px);
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  width: min(58vw, 1100px);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.nav-hub-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  filter: grayscale(0.85) contrast(1.05) brightness(0.62);
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 42%), linear-gradient(0deg, transparent 0%, #000 30%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 42%), linear-gradient(0deg, transparent 0%, #000 30%);
+  mask-composite: intersect;
+  animation: nav-hub-backdrop-in 600ms ease both;
+}
+
+.nav-hub-backdrop__name {
+  position: absolute;
+  right: clamp(24px, 3vw, 48px);
+  bottom: 24px;
+  color: rgb(233 229 217 / 45%);
+  font: 500 0.75rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.nav-hub > :not(.nav-hub-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes nav-hub-backdrop-in {
+  from { opacity: 0; transform: scale(1.02); }
+}
+
+@media (max-width: 900px) {
+  .nav-hub-backdrop { width: 100vw; }
+  .nav-hub-backdrop img { opacity: 0.22; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-hub-backdrop img { animation: none; }
+}
