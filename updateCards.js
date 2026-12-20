@@ -25,6 +25,7 @@ import { Buffer } from 'buffer';
 import process from 'process';
 import { execFileSync } from 'child_process';
 import { getCardImageName as imageNameFor } from './src/logic/imageNames.js';
+import { RETIRED_CARD_IDS } from './src/logic/retiredCards.js';
 
 // Bildname (ohne Endung) – dieselbe Logik wie im Spiel (src/logic/imageNames.js).
 const getCardImageName = (name, isEffect, imageName) => imageNameFor({ name, type: isEffect ? 'effect' : 'std', imageName });
@@ -134,6 +135,9 @@ function rowsToCards(rows) {
         ? value.toString().split(',').map(s => s.trim()).filter(Boolean)
         : value;
     });
+
+    // Archivierte Basiskarten bleiben im Sheet für die Historie erhalten.
+    if (RETIRED_CARD_IDS.has(String(card.id))) continue;
 
     // Passive boosts for apex & anomaly cards
     if ((card.type === 'apex' || card.type === 'anomaly') && card.passivestat && card.passiveval !== undefined) {

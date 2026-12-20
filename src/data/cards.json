@@ -1641,28 +1641,6 @@
       }
     },
     {
-      "id": 98,
-      "name": "Satoshi Nakamoto",
-      "title": "Bitcoin Creator",
-      "faction": [
-        "Tech Cartel"
-      ],
-      "type": "std",
-      "bio": "Die Dezentralisierung des Vertrauens.",
-      "backText": "Er hat das Fundament der Finanzwelt gesprengt, ohne jemals sein Gesicht zu zeigen.",
-      "gti": 96,
-      "statNote": "Unbekannter Erfinder von Bitcoin",
-      "balanceVersion": 3,
-      "stats": {
-        "tech": 91,
-        "capital": 83,
-        "influence": 56,
-        "intrigue": 88,
-        "sabotage": 81,
-        "force": 22
-      }
-    },
-    {
       "id": 97,
       "name": "Vladimir Putin",
       "title": "Russia President",

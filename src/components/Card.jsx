@@ -496,7 +496,7 @@ const Card = memo(function Card({
                       loading="lazy"
                       decoding="async"
                       onError={handleImgError}
-                      style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition:'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
+                      style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition: fileName === 'nakamoto' ? 'center 38%' : 'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
                     />
                   </div>
                 )}

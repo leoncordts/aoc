@@ -26,6 +26,7 @@ import {
 } from './logic/roguelikeEngine';
 import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
 import { getCardImageName, getPortraitName } from './logic/imageNames';
+import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, uniqueCards } from './logic/retiredCards';
 import { getTacticCost } from './logic/combatEngine';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode } from './logic/navigation';
@@ -157,7 +158,10 @@ const canonicalById = new Map(canonicalCards.map(card => [String(card.id), card]
 const canonicalByName = new Map(canonicalCards.map(card => [card.name, card]));
 const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
   if (!savedCard) return null;
-  const baseCard = canonicalById.get(String(savedCard.id)) || canonicalByName.get(savedCard.name);
+  const replacementId = RETIRED_CARD_IDS.get(String(savedCard.id)) || RETIRED_CARD_NAMES.get(savedCard.name);
+  const baseCard = replacementId
+    ? canonicalById.get(replacementId)
+    : canonicalById.get(String(savedCard.id)) || canonicalByName.get(savedCard.name);
   if (!baseCard) return savedCard;
   return {
     ...baseCard,
@@ -168,7 +172,7 @@ const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
 };
 const rehydrateDeck = deck => ({
   ...deck,
-  chars: (deck?.chars || []).map(card => rehydrateCard(card)).filter(Boolean),
+  chars: uniqueCards((deck?.chars || []).map(card => rehydrateCard(card))),
   effs: (deck?.effs || []).map(card => rehydrateCard(card)).filter(Boolean),
 });
 const allFactions = [...new Set(cardsData.characters.flatMap(c =>
@@ -732,7 +736,7 @@ export default function App() {
       let parsedInv = safeParseJSON(savedInv, []);
       if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
       
-      parsedInv = parsedInv.map(savedCard => rehydrateCard(savedCard)).filter(Boolean);
+      parsedInv = uniqueCards(parsedInv.map(savedCard => rehydrateCard(savedCard)));
 
       const savedDecks = localStorage.getItem('aoc_decks');
       if (savedDecks) {
@@ -743,11 +747,13 @@ export default function App() {
         
         parsedDecks.forEach(d => {
           [...(d.chars || []), ...(d.effs || [])].forEach(deckCard => {
-            const poolCard = invMap.get(deckCard.name);
+            const restoredCard = rehydrateCard(deckCard);
+            if (!restoredCard) return;
+            const poolCard = invMap.get(restoredCard.name);
             
             // Wenn die Karte im Deck ein HÖHERES Level hat, überschreiben!
             if (!poolCard || (deckCard.level || 1) > (poolCard.level || 1)) {
-              invMap.set(deckCard.name, { ...rehydrateCard(deckCard), isNew: false });
+              invMap.set(restoredCard.name, { ...restoredCard, isNew: false });
             }
           });
         });
@@ -1197,11 +1203,12 @@ export default function App() {
         const allBaseCards = [...cardsData.characters, ...(cardsData.effects || [])];
 
         if (p.inventory?.length) {
-          const syncedInv = p.inventory.map(savedCard => {
+          const syncedInv = uniqueCards(p.inventory.map(savedCard => {
+            if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
             const baseCard = allBaseCards.find(c => c.name === savedCard.name);
             // Falls die Karte in der JSON existiert, überschreibe Stats, behalte Level/SP
             return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-          });
+          }));
           setInventory(syncedInv);
           localStorage.setItem('aoc_inventory', JSON.stringify(syncedInv));
         }
@@ -1209,10 +1216,11 @@ export default function App() {
         if (p.decks?.length) {
           const syncedDecks = p.decks.map(deck => ({
             ...deck,
-            chars: (deck.chars || []).map(savedCard => {
+            chars: uniqueCards((deck.chars || []).map(savedCard => {
+              if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
               const baseCard = allBaseCards.find(c => c.name === savedCard.name);
               return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-            }),
+            })),
             effs: (deck.effs || []).map(savedCard => {
               const baseCard = allBaseCards.find(c => c.name === savedCard.name);
               return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
