@@ -3680,7 +3680,7 @@
   ],
   "effects": [
     {
-      "id": "10,000",
+      "id": 10000,
       "name": "Troll-Armee",
       "type": "effect",
       "bio": "Netzwerk-Desinformation.",
@@ -3705,7 +3705,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,001",
+      "id": 10001,
       "name": "Schmiergeld",
       "type": "effect",
       "bio": "Öffnet jede Tür.",
@@ -3730,7 +3730,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,002",
+      "id": 10002,
       "name": "Erpressung",
       "type": "effect",
       "bio": "Dunkle Geheimnisse.",
@@ -3754,7 +3754,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,003",
+      "id": 10003,
       "name": "Fake News",
       "type": "effect",
       "bio": "Alternative Fakten.",
@@ -3779,7 +3779,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,004",
+      "id": 10004,
       "name": "Söldner",
       "type": "effect",
       "bio": "Loyalität auf Zeit.",
@@ -3804,7 +3804,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,005",
+      "id": 10005,
       "name": "Leopard 2 Panzer",
       "type": "effect",
       "bio": "Militärische Eskalation.",
@@ -3829,7 +3829,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,006",
+      "id": 10006,
       "name": "Propaganda-Netz",
       "type": "effect",
       "bio": "Eigene Wahrheiten.",
@@ -3854,7 +3854,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,007",
+      "id": 10007,
       "name": "Schwarze Kassen",
       "type": "effect",
       "bio": "Liquidität.",
@@ -3879,7 +3879,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,008",
+      "id": 10008,
       "name": "Zero-Day Exploit",
       "type": "effect",
       "bio": "Hintertüren.",
@@ -3904,7 +3904,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,009",
+      "id": 10009,
       "name": "Kompromat-Akte",
       "type": "effect",
       "bio": "Zerstört Karrieren.",
@@ -3929,7 +3929,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,010",
+      "id": 10010,
       "name": "Bot-Netzwerk",
       "type": "effect",
       "bio": "Diskurs-Zersetzung.",
@@ -3954,7 +3954,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,011",
+      "id": 10011,
       "name": "Lobby-Gelder",
       "type": "effect",
       "bio": "Gesetze gekauft.",
@@ -3979,7 +3979,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,012",
+      "id": 10012,
       "name": "Börsen-Crash",
       "type": "effect",
       "bio": "Globale Panik.",
@@ -4004,7 +4004,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,013",
+      "id": 10013,
       "name": "UN-Veto",
       "type": "effect",
       "bio": "Blockiert Resolutionen.",
@@ -4029,7 +4029,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,014",
+      "id": 10014,
       "name": "Cyber-Ransomware",
       "type": "effect",
       "bio": "Lösegeld.",
@@ -4053,7 +4053,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,015",
+      "id": 10015,
       "name": "Atombombe",
       "type": "effect",
       "bio": "Totaler Vernichter.",
@@ -4078,7 +4078,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,016",
+      "id": 10016,
       "name": "Epstein Files",
       "type": "effect",
       "bio": "Blackmail-Informationen.",
@@ -4104,7 +4104,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,017",
+      "id": 10017,
       "name": "Apfel",
       "type": "effect",
       "bio": "just an Apple.",
@@ -4128,7 +4128,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,018",
+      "id": 10018,
       "name": "Ledger",
       "type": "effect",
       "bio": "...",
@@ -4153,7 +4153,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,019",
+      "id": 10019,
       "name": "GPU-Priorisierung",
       "type": "effect",
       "bio": "Hardware-Vorteil durch Nvidia-Chips.",
@@ -4178,7 +4178,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,020",
+      "id": 10020,
       "name": "Charisma-Offensive",
       "type": "effect",
       "bio": "Mediale Inszenierung von Sympathie.",
@@ -4203,7 +4203,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,021",
+      "id": 10021,
       "name": "Spenden-Gala",
       "type": "effect",
       "bio": "Legale Geldwäsche durch Philanthropie.",
@@ -4228,7 +4228,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,022",
+      "id": 10022,
       "name": "Schatten-Kabinett",
       "type": "effect",
       "bio": "Strippenzieher im Hintergrund.",
@@ -4253,7 +4253,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,023",
+      "id": 10023,
       "name": "Klickfarmen",
       "type": "effect",
       "bio": "Künstlicher Hype in sozialen Netzwerken.",
@@ -4278,7 +4278,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,024",
+      "id": 10024,
       "name": "Patentsperre",
       "type": "effect",
       "bio": "Rechtliche Blockade von Innovationen.",
@@ -4303,7 +4303,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,025",
+      "id": 10025,
       "name": "Guerilla-Marketing",
       "type": "effect",
       "bio": "Subversive Zersetzung der Konkurrenz.",
@@ -4328,7 +4328,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,026",
+      "id": 10026,
       "name": "Deep Blue Update",
       "type": "effect",
       "bio": "KI-Optimierung für maximale Effizienz.",
@@ -4353,7 +4353,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,027",
+      "id": 10027,
       "name": "Leerverkäufe",
       "type": "effect",
       "bio": "Profit durch den Untergang anderer.",
@@ -4378,7 +4378,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,028",
+      "id": 10028,
       "name": "Kulturkampf",
       "type": "effect",
       "bio": "Gesellschaftliche Spaltung als Werkzeug.",
@@ -4403,7 +4403,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,029",
+      "id": 10029,
       "name": "Staatsbesuch",
       "type": "effect",
       "bio": "Diplomatische Anerkennung erzwingen.",
@@ -4428,7 +4428,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,030",
+      "id": 10030,
       "name": "Blackwater-Eskorte",
       "type": "effect",
       "bio": "Private Militärgewalt für VIPs.",
@@ -4453,7 +4453,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,031",
+      "id": 10031,
       "name": "Algorithmus-Bias",
       "type": "effect",
       "bio": "Manipulation des Feeds zur Meinungslenkung.",
@@ -4478,7 +4478,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,032",
+      "id": 10032,
       "name": "Steueroasen-Leak",
       "type": "effect",
       "bio": "Gezielte Veröffentlichung belastender Daten.",
@@ -4503,7 +4503,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,033",
+      "id": 10033,
       "name": "KI-Singularität",
       "type": "effect",
       "bio": "Die Technik übernimmt die totale Kontrolle.",
@@ -4528,7 +4528,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,034",
+      "id": 10034,
       "name": "Zentralbank-Druckerei",
       "type": "effect",
       "bio": "Unendliche Liquidität bricht den Markt.",
@@ -4553,7 +4553,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,035",
+      "id": 10035,
       "name": "Vatikan-Segen",
       "type": "effect",
       "bio": "Absolute moralische Autorität.",
@@ -4577,7 +4577,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,036",
+      "id": 10036,
       "name": "Flugzeugträger-Gruppe",
       "type": "effect",
       "bio": "Massive militärische Projektion.",
@@ -4602,7 +4602,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,037",
+      "id": 10037,
       "name": "Königsmacher-Dekret",
       "type": "effect",
       "bio": "Wer regiert, entscheidest du.",
@@ -4628,7 +4628,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,038",
+      "id": 10038,
       "name": "Globaler Blackout",
       "type": "effect",
       "bio": "Vollständiger Zusammenbruch der Infrastruktur.",
@@ -4653,7 +4653,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,039",
+      "id": 10039,
       "name": "Neuralink-Kollektiv",
       "type": "effect",
       "bio": "Direkte Bewusstseinskontrolle der Massen.",
@@ -4677,7 +4677,7 @@
       "synergyBonus": 6
     },
     {
-      "id": "10,040",
+      "id": 10040,
       "name": "Kartell-Monopol",
       "type": "effect",
       "bio": "Absolute Marktmacht durch illegale Absprachen.",
