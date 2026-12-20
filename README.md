@@ -5,7 +5,7 @@ gegenwärtige Machtfiguren. Das Spiel kombiniert klassische Kartenwerte mit
 Fraktionssynergien, Taktikkarten, KI-Duellen, einem Roguelike-Modus und
 Peer-to-Peer-Multiplayer.
 
-Live-Version: <https://leco1904.github.io/architects-of-chaos/>
+Live-Version: <https://leoncordts.de/aoc/>
 
 ## Aktueller Umfang
 

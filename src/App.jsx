@@ -20,7 +20,7 @@ import {
   shuffleForRun,
 } from './logic/roguelikeEngine';
 import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
-import { getSmartImageName } from './logic/imageNames';
+import { getCardImageName, getSmartImageName } from './logic/imageNames';
 import { getTacticCost } from './logic/combatEngine';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode } from './logic/navigation';
@@ -704,9 +704,18 @@ export default function App() {
   const [normalPlayerHp, setNormalPlayerHp] = useState(120);
   const [normalEnemyHp, setNormalEnemyHp] = useState(120);
 
-  // Admin-Check für das Hauptmenü
   const username = (session?.user?.user_metadata?.username || '').toUpperCase();
-  const isAdmin = ['LEON', 'ELSON', 'MANU'].includes(username);
+  // Admin wird von der Datenbank entschieden (Tabelle "admins", siehe supabase/migrations),
+  // nicht vom Namen – sonst könnte sich jeder "LEON" nennen.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!session?.user?.id) { setIsAdmin(false); return; }
+    let active = true;
+    supabase.rpc('is_admin')
+      .then(({ data, error }) => { if (active) setIsAdmin(!error && data === true); })
+      .catch(() => { if (active) setIsAdmin(false); });
+    return () => { active = false; };
+  }, [session?.user?.id]);
 
   const [credits, setCredits] = useState(() => {
     const saved = localStorage.getItem('aoc_credits');
@@ -2736,26 +2745,13 @@ export default function App() {
       uniqueCards.forEach(card => {
         if (!card.name) return;
         const isEffect = card.type === 'effect' || card.buff !== undefined;
-        let fileName = 'unknown';
-        
-        // Sicherheits-Check: Falls Name fehlt, überspringen
-        if (!card.name) return;
-
-        if (isEffect) {
-          fileName = card.name.toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
-        } else {
-          const parts = card.name.trim().split(/\s+/);
-          let lastName = parts[parts.length - 1];
-          if (parts.length > 1 && ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'].includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-            lastName = parts[parts.length - 2];
-          }
-          fileName = lastName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') || 'unknown';
-        }
+        const fileName = getCardImageName(card);
+        const dir = `./photos/${isEffect ? 'effects/' : ''}`; // relativ, sonst bricht es unter leoncordts.de/aoc und in Electron
 
         // Wir feuern alle 3 möglichen Endungen ab, der Browser cacht den Treffer und verwirft den Rest
-        const img1 = new Image(); img1.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.png`;
-        const img2 = new Image(); img2.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.jpg`;
-        const img3 = new Image(); img3.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.jpeg`;
+        for (const ext of ['.png', '.jpg', '.jpeg']) {
+          const img = new Image(); img.src = `${dir}${fileName}${ext}`;
+        }
       });
       console.log("🔥 Asset Preloading abgeschlossen: Karten sind im Cache!");
     }, 3000);

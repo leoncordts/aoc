@@ -4,6 +4,7 @@ const supabaseUrl     = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const isMisconfigured = !supabaseUrl || !supabaseAnonKey;
+export const isOnlineBackend = !isMisconfigured;
 
 if (isMisconfigured) {
   console.warn(
@@ -12,23 +13,20 @@ if (isMisconfigured) {
   );
 }
 
+// Jede Abfragekette (from().select().eq().gte()...) ist offline ein No-op und
+// liefert beim Awaiten { data: null, error: null }. Ein Proxy deckt auch
+// Filter ab, die hier nicht einzeln aufgezählt sind.
 function createMockQuery() {
   const emptyResult = Promise.resolve({ data: null, error: null });
-  const query = {
-    select: () => query,
-    insert: () => query,
-    update: () => query,
-    upsert: () => query,
-    delete: () => query,
-    eq: () => query,
-    neq: () => query,
-    in: () => query,
-    order: () => query,
-    limit: () => query,
-    single: () => emptyResult,
-    maybeSingle: () => emptyResult,
-    then: (resolve, reject) => emptyResult.then(resolve, reject),
-  };
+  const query = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'then') return (resolve, reject) => emptyResult.then(resolve, reject);
+      if (prop === 'catch' || prop === 'finally') return cb => emptyResult[prop](cb);
+      if (prop === 'single' || prop === 'maybeSingle') return () => emptyResult;
+      if (typeof prop === 'symbol') return undefined;
+      return () => query;
+    },
+  });
   return query;
 }
 
@@ -57,6 +55,7 @@ const mockClient = {
     getUser:             () => Promise.resolve({ data: { user: null } }),
   },
   from: () => createMockQuery(),
+  rpc: () => createMockQuery(),
   channel: () => createMockChannel(),
   removeChannel: () => Promise.resolve({ status: 'ok' }),
 };

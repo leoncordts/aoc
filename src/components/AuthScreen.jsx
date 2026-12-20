@@ -45,6 +45,10 @@ export default function Auth({ onGuestLogin, onQuickStart, backgroundImage, onBa
       setError('Der Name darf nur Buchstaben, Zahlen und Unterstriche enthalten.');
       return;
     }
+    if (username.trim().length > 24) {
+      setError('Der Name darf höchstens 24 Zeichen lang sein.');
+      return;
+    }
 
     resetFeedback();
     setLoading(true);

@@ -1,0 +1,67 @@
+name: Datenbank-Backup → Google Drive
+
+# Jede Nacht ein komplettes Backup der Supabase-Datenbank (Accounts + Spielstände) in den Drive-Ordner.
+# Das Backup ist ein normaler Postgres-Dump: lässt sich in jedes neue Supabase-Projekt
+# oder jede andere Postgres-Datenbank zurückspielen (Anleitung: supabase/BACKUP.md).
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      DRIVE_BACKUP_URL: ${{ secrets.DRIVE_BACKUP_URL }}
+      DRIVE_BACKUP_SECRET: ${{ secrets.DRIVE_BACKUP_SECRET }}
+    steps:
+      - name: Konfiguration prüfen
+        run: |
+          for v in DB_URL DRIVE_BACKUP_URL DRIVE_BACKUP_SECRET; do
+            if [ -z "${!v}" ]; then echo "::error::Secret für $v fehlt"; exit 1; fi
+          done
+
+      - name: Postgres-Client 17 installieren
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Dump erstellen
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          echo "NAME=aoc-backup-$STAMP.sql.gz" >> "$GITHUB_ENV"
+          PGDUMP=/usr/lib/postgresql/17/bin/pg_dump
+          {
+            echo "-- Architects of Chaos Backup $STAMP (UTC)"
+            echo "-- Teil 1: Accounts (auth.users / auth.identities, nur Daten)"
+            "$PGDUMP" "$DB_URL" --data-only --no-owner --no-privileges \
+              --table=auth.users --table=auth.identities
+            echo "-- Teil 2: Spiel-Tabellen (Schema + Daten)"
+            "$PGDUMP" "$DB_URL" --schema=public --no-owner --no-privileges
+          } | gzip -9 > backup.sql.gz
+          ls -lh backup.sql.gz
+          # Plausibilität: ein Backup ohne profiles-Tabelle ist kaputt
+          zcat backup.sql.gz | grep -q "CREATE TABLE public.profiles"
+
+      - name: In Google Drive hochladen
+        run: |
+          set -euo pipefail
+          python3 - <<'EOF'
+          import base64, json, os
+          data = base64.b64encode(open('backup.sql.gz', 'rb').read()).decode()
+          json.dump({'secret': os.environ['DRIVE_BACKUP_SECRET'], 'name': os.environ['NAME'], 'data': data},
+                    open('payload.json', 'w'))
+          EOF
+          # Apps Script antwortet auf POST mit einer Weiterleitung; -L folgt ihr und holt die Antwort ab.
+          RESPONSE=$(curl -sSL --fail -H "Content-Type: application/json" --data @payload.json "$DRIVE_BACKUP_URL")
+          echo "Antwort: $RESPONSE"
+          echo "$RESPONSE" | grep -q '"ok":true'

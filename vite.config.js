@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import process from 'node:process'
 
 export default defineConfig({
   plugins: [react()],
   // Relative assets work in GitHub Pages subdirectories, Electron file:// URLs,
   // and Capacitor without maintaining a different base path for each target.
-  base: './',
+  // Der Website-Workflow kann per VITE_BASE (z. B. '/aoc/') einen festen Pfad setzen.
+  base: process.env.VITE_BASE || './',
   build: {
     rolldownOptions: {
       output: {
