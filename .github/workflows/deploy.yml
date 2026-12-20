@@ -62,6 +62,9 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
+      - name: Veröffentlichungsdateien prüfen
+        run: node scripts/validate-deployment.mjs
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
