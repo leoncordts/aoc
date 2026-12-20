@@ -1,50 +1,92 @@
-name: Deploy to GitHub Pages
+name: Build & Deploy (leoncordts.de/aoc)
 
+# Läuft:
+#  - bei jedem Push auf main
+#  - jede Nacht: holt neue Karten aus dem Google Sheet / Drive, deployed sie und hält Supabase wach
+#  - per Hand: GitHub → Actions → "Build & Deploy" → "Run workflow" (z.B. direkt nach einer Sheet-Änderung)
 on:
   push:
-    branches: "main"
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # Karten-Updates zurück ins Repo committen
   pages: write
   id-token: write
+  actions: write    # Workflow-Keepalive (siehe unten)
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
-  build_site:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Install Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 24
+          cache: npm
 
-      - name: Install dependencies
-        run: npm install
+      - run: npm ci
+
+      - name: Karten aus Google Sheet + Drive holen
+        run: node updateCards.js
+
+      - name: Neue Karten/Bilder ins Repo übernehmen
+        run: |
+          git add src/data/cards.json public/photos
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen an Karten oder Bildern."
+          else
+            git config user.name  "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Karten-Update aus Google Sheet/Drive"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
 
       - name: Build
-        run: npm run build
+        run: npx vite build
         env:
+          VITE_BASE: /aoc/
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
-      - name: Upload Artifacts
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
-    
+
   deploy:
-    needs: build_site
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - id: deployment
+        uses: actions/deploy-pages@v5
 
-      
+  keepalive:
+    # Supabase pausiert kostenlose Projekte nach 7 Tagen ohne Zugriffe – ein Aufruf pro Nacht verhindert das.
+    # GitHub schaltet nächtliche Workflows nach 60 Tagen ohne Repo-Aktivität ab – "enable" setzt den Zähler zurück.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Supabase anpingen
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ]; then echo "Kein Supabase konfiguriert."; exit 0; fi
+          curl -fsS "$URL/rest/v1/game_settings?select=base_hp" -H "apikey: $KEY"
+      - name: Nächtliche Workflows aktiv halten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/db-backup.yml/enable" || true
