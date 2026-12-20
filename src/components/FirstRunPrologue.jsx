@@ -38,7 +38,7 @@ const CLASHES = [
   },
   {
     title: 'Deine Entscheidung',
-    instruction: 'Lies die Vorschau und entscheide selbst.',
+    instruction: 'Wähle Karte, Stärke und Aktion. Die Gegnerkarte bleibt bis zum Clash verdeckt.',
     role: 'attack',
     enemyAction: 'konter',
   },
@@ -203,17 +203,12 @@ export default function FirstRunPrologue({
               <div className="prologue-attack">
                 <span className="prologue-attack__stat">{STAT_META[category]?.label}</span>
                 <div className="prologue-attack__values">
+                  <span>{playerAttacks ? 'Dein Wert' : 'Deine Abwehr'}</span>
                   <strong>{playerValue}</strong>
-                  <span>gegen</span>
-                  <strong className="is-enemy">{enemyValue}</strong>
-                </div>
-                <div className="prologue-attack__meter" aria-hidden="true">
-                  <span style={{ width: `${Math.round((playerValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
-                  <span className="is-enemy" style={{ width: `${Math.round((enemyValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
                 </div>
                 <p className="prologue-attack__outcome">
                   {playerAttacks ? <Swords size={16} aria-hidden="true" /> : <Shield size={16} aria-hidden="true" />}
-                  <RichGameText>{damageToEnemy ? `Gegner verliert ${damageToEnemy} Integrität.` : `Du riskierst ${damageToPlayer || 0} Integrität.`}</RichGameText>
+                  <RichGameText>{playerAttacks ? 'Der Gegnerwert ist verdeckt bis zum Clash.' : 'Wie stark sein Angriff ist, siehst du erst im Clash.'}</RichGameText>
                 </p>
               </div>
 
@@ -232,6 +227,18 @@ export default function FirstRunPrologue({
 
           {phase === 'result' && result && (
             <div className="prologue-result">
+              <div className="prologue-attack">
+                <span className="prologue-attack__stat">{STAT_META[category]?.label}</span>
+                <div className="prologue-attack__values">
+                  <strong>{playerValue}</strong>
+                  <span>gegen</span>
+                  <strong className="is-enemy">{enemyValue}</strong>
+                </div>
+                <div className="prologue-attack__meter" aria-hidden="true">
+                  <span style={{ width: `${Math.round((playerValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
+                  <span className="is-enemy" style={{ width: `${Math.round((enemyValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
+                </div>
+              </div>
               <div className="prologue-result__score">
                 <span>{actionLabel(result.playerAction)}</span>
                 <strong>{result.enemyDamage > 0 ? `${result.enemyDamage} Schaden verursacht` : `${result.playerDamage} Schaden erhalten`}</strong>
@@ -259,9 +266,16 @@ export default function FirstRunPrologue({
 
         <aside className="prologue-enemy" aria-label="Gegnerkarte">
           <span className="prologue-label">{playerAttacks ? 'Gegner verteidigt' : 'Gegner greift an'}</span>
-          <div className="prologue-enemy__card">
-            <Card card={enemyCard} context="game" curCategory={category} isPlayerTurn={false} />
-          </div>
+          {phase === 'result' ? (
+            <div key="revealed" className="prologue-enemy__card is-revealed">
+              <Card card={enemyCard} context="game" curCategory={category} isPlayerTurn={false} />
+            </div>
+          ) : (
+            <div className="prologue-enemy__card prologue-enemy__back" aria-label="Verdeckte Karte">
+              <span className="prologue-enemy__mark">AOC</span>
+              <span className="prologue-enemy__hidden">Verdeckt</span>
+            </div>
+          )}
         </aside>
       </div>
 
