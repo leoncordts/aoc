@@ -1338,3 +1338,48 @@
 @media (prefers-reduced-motion: reduce) {
   .match-center-stage .match-recover-notice { animation: none; }
 }
+
+/* Lebensbalken im Clash-Ergebnis: der verlorene Teil blitzt hell auf und läuft dann leer */
+.match-center-stage .clash-hp-fill {
+  transition: width 450ms cubic-bezier(.2,.8,.2,1) !important;
+}
+
+.match-center-stage .clash-hp-damage {
+  background: rgb(255 248 230 / 92%) !important;
+  box-shadow: 0 0 12px rgb(255 248 230 / 45%) !important;
+  transform-origin: left center;
+  animation: clash-hp-drain 1100ms 750ms cubic-bezier(.4,0,.2,1) forwards;
+}
+
+@keyframes clash-hp-drain {
+  0% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(0); opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-center-stage .clash-hp-damage {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
+/* Wie im Kampf: dein Balken hell, der des Gegners rot */
+.match-center-stage .clash-hp-fill--player {
+  background: var(--match-paper) !important;
+  box-shadow: none !important;
+}
+
+.match-center-stage .clash-hp-fill--enemy {
+  background: var(--match-red) !important;
+  box-shadow: none !important;
+}
+
+.match-center-stage .clash-hp-value--player {
+  color: var(--match-paper) !important;
+  text-shadow: none !important;
+}
+
+.match-center-stage .clash-hp-value--enemy {
+  color: var(--match-red) !important;
+  text-shadow: none !important;
+}
