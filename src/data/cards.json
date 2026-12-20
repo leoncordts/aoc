@@ -1595,7 +1595,7 @@
       "gti": 91,
       "statNote": "OpenAI-Chef, KI-Revolution",
       "passiveBuff": {
-        "stat": "force",
+        "stat": "tech",
         "val": 10
       },
       "balanceVersion": 3,
