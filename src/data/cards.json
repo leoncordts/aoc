@@ -1353,15 +1353,11 @@
       "faction": [
         "Megaminds"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Der Zerstörer der Welten.",
       "backText": "Sein Vermächtnis ist die ultimative technologische Erosion: Die Fähigkeit zur totalen Selbstauslöschung.",
       "gti": 86,
       "statNote": "Vater der Atombombe",
-      "passiveBuff": {
-        "stat": "force",
-        "val": 8
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 91,
@@ -1537,15 +1533,11 @@
       "faction": [
         "Intelligence Syndicate"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Der gläserne Bürger bricht aus.",
       "backText": "Er hat die Firewall der Lüge durchbrochen und den Preis des ewigen Exils gezahlt.",
       "gti": 89,
       "statNote": "Enthüllte die NSA-Massenüberwachung",
-      "passiveBuff": {
-        "stat": "influence",
-        "val": 10
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 85,
@@ -1563,15 +1555,11 @@
       "faction": [
         "Tech Cartel"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Das Reality Distortion Field.",
       "backText": "Er lehrte uns, Dinge zu lieben, die wir nicht brauchen, und schuf die Religion der Benutzerfreundlichkeit.",
       "gti": 91,
       "statNote": "Apple-Gründer, Präsentationsgenie",
-      "passiveBuff": {
-        "stat": "influence",
-        "val": 10
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 86,
@@ -1589,15 +1577,11 @@
       "faction": [
         "Tech Cartel"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Das KI-Orakel.",
       "backText": "Er führt uns an den Rand der AGI und verspricht das Paradies, während er die Schlüssel zum Kerker baut.",
       "gti": 91,
       "statNote": "OpenAI-Chef, KI-Revolution",
-      "passiveBuff": {
-        "stat": "tech",
-        "val": 10
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 88,
@@ -1641,15 +1625,11 @@
       "faction": [
         "Shadow Power"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Die Transparenz als Waffe.",
       "backText": "Er hat bewiesen, dass ein einzelner Server mächtiger sein kann als das Pentagon.",
       "gti": 90,
       "statNote": "WikiLeaks: Geheimnisse der Mächtigen veröffentlicht",
-      "passiveBuff": {
-        "stat": "influence",
-        "val": 10
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 83,
@@ -1667,15 +1647,11 @@
       "faction": [
         "Tech Cartel"
       ],
-      "type": "apex",
+      "type": "std",
       "bio": "Die Dezentralisierung des Vertrauens.",
       "backText": "Er hat das Fundament der Finanzwelt gesprengt, ohne jemals sein Gesicht zu zeigen.",
       "gti": 96,
       "statNote": "Unbekannter Erfinder von Bitcoin",
-      "passiveBuff": {
-        "stat": "capital",
-        "val": 10
-      },
       "balanceVersion": 3,
       "stats": {
         "tech": 91,
