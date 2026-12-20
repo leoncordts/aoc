@@ -321,8 +321,15 @@ async function updateCards() {
   // Haben auf einmal viele bestehende Karten fast komplett andere Werte, wird nichts übernommen.
   if (previous.raw && !FORCE) {
     try {
-      const before = new Map(JSON.parse(previous.raw).characters.map(card => [card.name, card.stats]));
+      const previousCharacters = JSON.parse(previous.raw).characters;
       const after = JSON.parse(json).characters;
+      const incomingMoments = new Set(after.filter(card => card.moment).map(card => card.id));
+      const missingMoments = previousCharacters.filter(card => card.moment && !incomingMoments.has(card.id));
+      if (missingMoments.length) {
+        errors.push(`Im Sheet fehlen ${missingMoments.length} bestehende Moment-Karten oder ihre Moment-Angaben. Der bisherige Kartenstand bleibt erhalten. Bei beabsichtigtem Entfernen --force verwenden.`);
+        return cards;
+      }
+      const before = new Map(previousCharacters.map(card => [card.name, card.stats]));
       const scrambled = after.filter(card => {
         const old = before.get(card.name);
         if (!old || !card.stats) return false;
