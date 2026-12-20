@@ -314,6 +314,25 @@ async function updateCards() {
     fs.rmSync(tmp, { force: true });
   }
 
+  // Schutz vor verrutschten Spalten (z. B. Tab sortiert, aber nicht alle Spalten mitgenommen):
+  // Haben auf einmal viele bestehende Karten fast komplett andere Werte, wird nichts übernommen.
+  if (previous.raw && !FORCE) {
+    try {
+      const before = new Map(JSON.parse(previous.raw).characters.map(card => [card.name, card.stats]));
+      const after = JSON.parse(json).characters;
+      const scrambled = after.filter(card => {
+        const old = before.get(card.name);
+        if (!old || !card.stats) return false;
+        return Object.keys(card.stats).filter(stat => Math.abs((card.stats[stat] ?? 0) - (old[stat] ?? 0)) >= 15).length >= 3;
+      });
+      if (scrambled.length > 15) {
+        errors.push(`${scrambled.length} Karten haben auf einmal völlig andere Werte (z. B. ${scrambled.slice(0, 3).map(card => card.name).join(', ')}). `
+          + 'Vermutlich sind Spalten im Sheet verrutscht (Sortierung?). Falls die Änderung gewollt ist: mit --force ausführen.');
+        return cards;
+      }
+    } catch { /* alte Datei unlesbar: keine Prüfung */ }
+  }
+
   if (json.replace(/\r\n/g, '\n') === (previous.raw || '').replace(/\r\n/g, '\n')) {
     console.log(`✅ Karten unverändert (${characters.length} Charaktere, ${effects.length} Taktik-Karten).`);
   } else {
