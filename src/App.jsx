@@ -17,6 +17,7 @@ import CyberCursor from './components/CyberCursor';
 import cardsData from './data/cards.json';
 import { playSound, playMusic, setSFXVolume, setMusicVolume } from './logic/audio';
 import { supabase } from './logic/supabase';
+import { getCardImageName } from './logic/cardImages';
 import { Peer } from 'peerjs';
 import { Settings } from 'lucide-react';
 // FIX: Version wird jetzt sicher über Electron oder Fallback bezogen
@@ -2509,26 +2510,13 @@ export default function App() {
       uniqueCards.forEach(card => {
         if (!card.name) return;
         const isEffect = card.type === 'effect' || card.buff !== undefined;
-        let fileName = 'unknown';
-        
-        // Sicherheits-Check: Falls Name fehlt, überspringen
-        if (!card.name) return;
-
-        if (isEffect) {
-          fileName = card.name.toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
-        } else {
-          const parts = card.name.trim().split(/\s+/);
-          let lastName = parts[parts.length - 1];
-          if (parts.length > 1 && ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'].includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-            lastName = parts[parts.length - 2];
-          }
-          fileName = lastName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') || 'unknown';
-        }
+        const fileName = getCardImageName(card.name, isEffect);
+        const dir = `./photos/${isEffect ? 'effects/' : ''}`; // relativ, sonst bricht es in Electron und auf GitHub Pages
 
         // Wir feuern alle 3 möglichen Endungen ab, der Browser cacht den Treffer und verwirft den Rest
-        const img1 = new Image(); img1.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.png`;
-        const img2 = new Image(); img2.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.jpg`;
-        const img3 = new Image(); img3.src = `/photos/${isEffect ? 'effects/' : ''}${fileName}.jpeg`;
+        for (const ext of ['.png', '.jpg', '.jpeg']) {
+          const img = new Image(); img.src = `${dir}${fileName}${ext}`;
+        }
       });
       console.log("🔥 Asset Preloading abgeschlossen: Karten sind im Cache!");
     }, 3000);

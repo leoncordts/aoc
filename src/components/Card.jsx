@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState, memo } from 'react';
 import { createPortal } from 'react-dom';
+import { getCardImageName } from '../logic/cardImages';
 
 export const AVATAR_ARTS = [
   { id: 1, src: './photos/avatars/avatar1.jpeg', label: 'PHANTOM' },
@@ -85,31 +86,6 @@ export function getFactionBuffs(faction) {
 // Globaler Bild-Cache
 const globalImgExts  = {};
 const globalImgFails = {};
-
-// Extrahiert den Nachnamen, ignoriert ZusÃ¤tze wie I., II., Jr.
-const getSmartFileName = (name) => {
-  if (!name) return 'unknown';
-  const ignoreList = ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'];
-  const parts    = name.trim().split(/\s+/);
-  let lastName   = parts[parts.length - 1];
-  if (parts.length > 1 && ignoreList.includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-    lastName = parts[parts.length - 2];
-  }
-  return lastName
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '')
-    || 'unknown';
-};
-
-// Wandelt den Kartennamen in einen sicheren Dateinamen um
-const getSafeImageName = (name) => {
-  if (!name) return 'default';
-  return name.toLowerCase()
-    .replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-    .replace(/[^a-z0-9]/g, '');
-};
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CARD COMPONENT
@@ -301,7 +277,7 @@ const Card = memo(function Card({
     : null;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
-  const fileName  = isEffect ? getSafeImageName(card.name) : getSmartFileName(card.name);
+  const fileName  = getCardImageName(card.name, isEffect);
   
   // FIX: Wir erzwingen für Electron immer den relativen Pfad (.)
   const cleanBase = '.';
