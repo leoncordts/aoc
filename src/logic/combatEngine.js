@@ -135,24 +135,34 @@ function getPassiveValue(passiveBuffs, category) {
   return Number(typeof entry === 'number' ? entry : entry?.val) || 0;
 }
 
+// Apex-/Anomaly-Aura: +Wert auf eine Achse für alle eigenen Handkarten, solange die Karte
+// auf der Hand liegt. +2 je Kartenlevel, höchstens AURA_CAP. Gleiche Achsen addieren sich
+// nicht – es zählt die stärkste Aura.
+export const AURA_CAP = 15;
+
+export function getAuraValue(card) {
+  const base = Math.max(0, Number(card?.passiveBuff?.val) || 0);
+  const level = Math.max(1, Number(card?.level) || 1);
+  return Math.min(AURA_CAP, base + ((level - 1) * 2));
+}
+
 export function collectPassiveBuffs(cards, extraBuffs = []) {
   const buffs = {};
   for (const card of cards || []) {
     if (!['apex', 'anomaly'].includes(card?.type) || !card.passiveBuff) continue;
     const stat = normalizeStat(card.passiveBuff.stat);
     if (!STAT_KEYS.includes(stat)) continue;
-    const value = Math.min(5, Math.max(0, Number(card.passiveBuff.val) || 5));
-    buffs[stat] = Math.max(buffs[stat]?.val || 0, value);
+    const val = getAuraValue(card);
+    if (val > (buffs[stat]?.val || 0)) buffs[stat] = { val, sources: [{ name: `Aura ${card.name || ''}`.trim(), val }] };
   }
   for (const buff of extraBuffs || []) {
     if (buff?.type !== 'stat') continue;
     const stat = normalizeStat(buff.stat);
     if (!STAT_KEYS.includes(stat)) continue;
-    buffs[stat] = Math.max(buffs[stat]?.val || 0, Number(buff.val) || 0);
+    const val = Number(buff.val) || 0;
+    if (val > (buffs[stat]?.val || 0)) buffs[stat] = { val, sources: [{ name: buff.name || 'Augment', val }] };
   }
-  return Object.fromEntries(
-    Object.entries(buffs).map(([stat, val]) => [stat, { val, sources: [{ name: 'Aura', val }] }]),
-  );
+  return buffs;
 }
 
 /**
@@ -405,7 +415,7 @@ export function getCombatReference() {
     actionCosts: { ...ACTION_COSTS },
     factionThreshold: 3,
     factionCap: 12,
-    auraCap: 5,
+    auraCap: AURA_CAP,
     valueCap: 130,
     crisisMultiplier: 1.5,
     damage: { ...DAMAGE_RULES },

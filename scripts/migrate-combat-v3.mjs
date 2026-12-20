@@ -188,7 +188,7 @@ const migratedCharacters = rawCharacters.map(entry => {
   if (next.passiveBuff) {
     next.passiveBuff = {
       stat: legacyPassiveMap[next.passiveBuff.stat] || next.passiveBuff.stat,
-      val: 5,
+      val: Math.round((Number(next.passiveBuff.val) || 10) / 2),
     };
   }
   return next;
@@ -224,7 +224,8 @@ const fromSheet = sheetCharacters.map(card => {
   delete next.gameStats;
   for (const stat of oldStats) delete next[stat];
   if (next.passiveBuff) {
-    next.passiveBuff = { stat: legacyPassiveMap[next.passiveBuff.stat] || next.passiveBuff.stat, val: 5 };
+    // Aura = halber PassiveVal aus dem Sheet (20 → +10, 15 → +8)
+    next.passiveBuff = { stat: legacyPassiveMap[next.passiveBuff.stat] || next.passiveBuff.stat, val: Math.round((Number(next.passiveBuff.val) || 10) / 2) };
   }
   return next;
 });

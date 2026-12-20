@@ -53,7 +53,7 @@ function validateCharacters(cards) {
 
     if (card.passiveBuff) {
       if (!['apex', 'anomaly'].includes(card.type)) errors.push(`${label}: Aura nur für Apex/Anomaly erlaubt`);
-      if (!stats.includes(card.passiveBuff.stat) || Number(card.passiveBuff.val) !== 5) errors.push(`${label}: Aura muss +5 auf eine V3-Achse geben`);
+      if (!stats.includes(card.passiveBuff.stat) || !(Number(card.passiveBuff.val) >= 5 && Number(card.passiveBuff.val) <= 12)) errors.push(`${label}: Aura muss +5 bis +12 auf eine V3-Achse geben`);
     }
   }
 

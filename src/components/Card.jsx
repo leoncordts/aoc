@@ -8,6 +8,7 @@ import {
   isCrisisVolatile,
   STAT_KEYS,
   getCombatValueBreakdown,
+  getAuraValue,
 } from '../logic/combatEngine';
 import { getSafeImageName, getSmartImageName } from '../logic/imageNames';
 import { playSound } from '../logic/audio';
@@ -578,6 +579,12 @@ const Card = memo(function Card({
                     <div className="card-info" style={{ textAlign:'left' }}>
                       <div className="card-name"  style={!isFailed ? { textShadow:'0 2px 10px rgba(0,0,0,1), 0 0 15px rgba(0,0,0,0.8)' } : {}}>{card.name}</div>
                       <div className="card-title" style={!isFailed ? { textShadow:'0 2px 8px rgba(0,0,0,1)' } : {}}>{displayTitle}</div>
+                      {(isApex || isAnomaly) && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
+                        <div className={`card-aura-chip ${isAnomaly ? 'is-anomaly' : ''}`} title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
+                          <span className="card-aura-chip__kind">{isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura'}</span>
+                          <span className="card-aura-chip__value">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
 

@@ -475,3 +475,69 @@
     animation: none !important;
   }
 }
+
+/* ── Aura-Schild unter dem Namen (Apex / Anomaly) ── */
+.character-card-overhaul .card-aura-chip {
+  display: inline-flex;
+  margin-top: 8px;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgb(232 92 154 / 70%);
+  background: rgb(10 4 8 / 88%);
+  font-family: var(--font-ui), monospace;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.character-card-overhaul .card-aura-chip__kind {
+  color: rgb(232 92 154);
+  font-weight: 600;
+}
+
+.character-card-overhaul .card-aura-chip__value {
+  color: #f2c94c;
+  font-weight: 700;
+}
+
+.character-card-overhaul .card-aura-chip.is-anomaly {
+  border-color: rgb(255 60 50 / 75%);
+  background: rgb(14 2 2 / 90%);
+}
+
+.character-card-overhaul .card-aura-chip.is-anomaly .card-aura-chip__kind {
+  color: #ff5a4e;
+}
+
+/* ── Apex Unit: pinker Rahmen oben, inneres Glühen, langsamer Lichtschimmer ── */
+.card-ui.character-card-overhaul.type-apex {
+  border-color: rgb(232 92 154 / 60%) !important;
+  border-top: 3px solid rgb(232 92 154) !important;
+  box-shadow:
+    inset 0 0 40px rgb(232 92 154 / 16%),
+    inset 0 0 0 1px rgb(0 0 0 / 90%),
+    0 0 22px rgb(232 92 154 / 22%) !important;
+}
+
+.card-ui.character-card-overhaul.type-apex::after {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 190 225 / 9%) 47%, rgb(255 255 255 / 12%) 50%, rgb(255 190 225 / 9%) 53%, transparent 65%);
+  background-size: 250% 100%;
+  animation: apex-card-sheen 6s ease-in-out infinite;
+}
+
+@keyframes apex-card-sheen {
+  0%, 55% { background-position: 120% 0; }
+  85%, 100% { background-position: -20% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-ui.character-card-overhaul.type-apex::after { animation: none; opacity: 0; }
+}

@@ -7,6 +7,7 @@ import {
   advanceCrisisState,
   calculateCombatValue,
   collectPassiveBuffs,
+  getAuraValue,
   createCrisisPlan,
   getActionCost,
   getDamagePreview,
@@ -44,12 +45,13 @@ test('faction bonuses only affect the played faction and cap at twelve', () => {
   assert.equal(calculateCombatValue({ card, category: 'influence', activeFactions: ['HEGEMONY', 'NARRATIVE MATRIX'] }), 92);
 });
 
-test('equal auras do not stack and combat values cap at 130', () => {
+test('auras on the same stat do not stack (strongest counts) and combat values cap at 130', () => {
   const buffs = collectPassiveBuffs([
-    { type: 'apex', passiveBuff: { stat: 'tech', val: 5 } },
-    { type: 'anomaly', passiveBuff: { stat: 'tech', val: 5 } },
+    { name: 'A', type: 'apex', passiveBuff: { stat: 'tech', val: 8 } },
+    { name: 'B', type: 'anomaly', passiveBuff: { stat: 'tech', val: 10 } },
   ]);
-  assert.equal(buffs.tech.val, 5);
+  assert.equal(buffs.tech.val, 10);
+  assert.equal(buffs.tech.sources[0].name, 'Aura B');
   assert.equal(calculateCombatValue({
     card: { name: 'Cap', stats: { tech: 120 }, level: 5, faction: ['Tech Cartel'] },
     category: 'tech',
@@ -207,4 +209,10 @@ test('damage steps read cleanly', () => {
   assert.deepEqual(getClashDamageSteps({ attackerValue: 98, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 10 Differenz = 30', 'Block −10']);
   assert.deepEqual(getClashDamageSteps({ attackerValue: 84, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 4 Differenz = 24', 'Block hält']);
   assert.deepEqual(getClashDamageSteps({ attackerValue: 70, defenderValue: 70, attackerAction: 'allin', defenderAction: 'konter' }), ['Gleichstand']);
+});
+
+test('aura grows by 2 per card level and is capped at 15', () => {
+  assert.equal(getAuraValue({ type: 'apex', passiveBuff: { stat: 'force', val: 10 }, level: 1 }), 10);
+  assert.equal(getAuraValue({ type: 'apex', passiveBuff: { stat: 'force', val: 10 }, level: 3 }), 14);
+  assert.equal(getAuraValue({ type: 'apex', passiveBuff: { stat: 'force', val: 10 }, level: 6 }), 15);
 });

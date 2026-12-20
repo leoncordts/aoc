@@ -1202,7 +1202,7 @@
       "statNote": "Diktator, Weltkrieg, Völkermord",
       "passiveBuff": {
         "stat": "sabotage",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1360,7 +1360,7 @@
       "statNote": "Vater der Atombombe",
       "passiveBuff": {
         "stat": "force",
-        "val": 5
+        "val": 8
       },
       "balanceVersion": 3,
       "stats": {
@@ -1518,7 +1518,7 @@
       "statNote": "16 Jahre Kanzlerin, Krisenmanagerin",
       "passiveBuff": {
         "stat": "influence",
-        "val": 5
+        "val": 8
       },
       "balanceVersion": 3,
       "stats": {
@@ -1544,7 +1544,7 @@
       "statNote": "Enthüllte die NSA-Massenüberwachung",
       "passiveBuff": {
         "stat": "influence",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1570,7 +1570,7 @@
       "statNote": "Apple-Gründer, Präsentationsgenie",
       "passiveBuff": {
         "stat": "influence",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1596,7 +1596,7 @@
       "statNote": "OpenAI-Chef, KI-Revolution",
       "passiveBuff": {
         "stat": "force",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1622,7 +1622,7 @@
       "statNote": "Präsident, Medienmagnet, Disruptor",
       "passiveBuff": {
         "stat": "influence",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1648,7 +1648,7 @@
       "statNote": "WikiLeaks: Geheimnisse der Mächtigen veröffentlicht",
       "passiveBuff": {
         "stat": "influence",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1674,7 +1674,7 @@
       "statNote": "Unbekannter Erfinder von Bitcoin",
       "passiveBuff": {
         "stat": "capital",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1700,7 +1700,7 @@
       "statNote": "KGB-Offizier, Präsident Russlands",
       "passiveBuff": {
         "stat": "force",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
@@ -1726,7 +1726,7 @@
       "statNote": "Präsident Chinas: Staat, Partei und Armee",
       "passiveBuff": {
         "stat": "sabotage",
-        "val": 5
+        "val": 10
       },
       "balanceVersion": 3,
       "stats": {
