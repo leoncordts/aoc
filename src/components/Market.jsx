@@ -149,7 +149,7 @@ export default function Market({
       <div className="hud-bracket br"></div>
 
       {/* HEADER: HUD STATUS BAR (Standard) */}
-      <div style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
+      <div className="legacy-global-hud" style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
         <div className="hud-status-module funds" style={{ cursor: 'default' }}>
           <span className="hud-label">CREDITS</span>
           <span className="hud-value">{credits ?? 0}</span>
@@ -167,17 +167,17 @@ export default function Market({
       {/* SHOP HEADER & DROP RATES BUTTON */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', marginTop: '10px' }}>
         <div className="ops-header" style={{ fontSize: '1.4rem', color: 'var(--ep)', textShadow: '0 0 10px var(--ep)', margin: 0 }}>
-          [ BLACK MARKET UPLINK ]
+          BLACK MARKET
         </div>
         <button className="btn-info" onClick={() => { playSound('click'); setShowOdds(true); }} style={{ borderColor: 'rgba(0, 229, 255, 0.4)', color: '#00e5ff', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ fontSize: '1.1rem' }}>📊</span> SYS.LOG: DROP RATES
+          DROP RATES
         </button>
       </div>
 
       {/* --- SEKTOR BELOHNUNGEN --- */}
       {rewardPacks && rewardPacks.length > 0 && (
         <div className="reward-section" style={{ marginBottom: '40px', position: 'relative' }}>
-          <div className="mono" style={{ color: 'var(--win)', fontSize: '0.7rem', marginBottom: '15px', letterSpacing: '3px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="mono" style={{ color: 'var(--win)', fontSize: '0.75rem', marginBottom: '15px', letterSpacing: '3px', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <span style={{ animation: 'pulse 1s infinite' }}>●</span> EXTRACTED DATA CACHES READY FOR DECRYPTION
           </div>
           
@@ -193,7 +193,7 @@ export default function Market({
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
-                    <div className="mono" style={{ color: rp.color, fontSize: '0.6rem', letterSpacing: '2px', textShadow: `0 0 8px ${rp.color}` }}>[ SECURED ASSET ]</div>
+                    <div className="mono" style={{ color: rp.color, fontSize: '0.75rem', letterSpacing: '2px', textShadow: `0 0 8px ${rp.color}` }}>[ SECURED ASSET ]</div>
                     <h3 style={{ fontSize: '1.1rem', margin: '5px 0 0 0', color: '#fff', letterSpacing: '1px' }}>{rp.name}</h3>
                   </div>
                   <div className="mono" style={{ color: '#fff', fontSize: '0.8rem', background: `${rp.color}33`, padding: '2px 8px', border: `1px solid ${rp.color}`, borderRadius: '2px' }}>FREE</div>
@@ -242,8 +242,8 @@ export default function Market({
               
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px' }}>
-                  <div className="mono" style={{ fontSize: '0.65rem', color: pColor, letterSpacing: '3px', textShadow: `0 0 10px ${pColor}` }}>NODE: {p.id.toUpperCase()}</div>
-                  <div className="mono" style={{ fontSize: '0.65rem', background: '#000', padding: '2px 6px', border: `1px solid ${pColor}44`, color: '#aaa' }}>CAP: {p.num}</div>
+                  <div className="mono" style={{ fontSize: '0.75rem', color: pColor, letterSpacing: '3px', textShadow: `0 0 10px ${pColor}` }}>NODE: {p.id.toUpperCase()}</div>
+                  <div className="mono" style={{ fontSize: '0.75rem', background: '#000', padding: '2px 6px', border: `1px solid ${pColor}44`, color: '#aaa' }}>CAP: {p.num}</div>
                 </div>
                 
                 <h3 style={{ fontSize: '1.4rem', margin: '0 0 15px 0', letterSpacing: '2px', color: '#fff' }}>{p.name}</h3>
@@ -252,7 +252,7 @@ export default function Market({
 
               <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                  <span className="mono" style={{ fontSize: '0.7rem', color: '#666' }}>ACCESS COST</span>
+                  <span className="mono" style={{ fontSize: '0.75rem', color: '#666' }}>ACCESS COST</span>
                   <span className="mono" style={{ fontSize: '1.4rem', fontWeight: 'bold', color: isAffordable ? 'var(--ep)' : 'var(--lose)', textShadow: isAffordable ? '0 0 10px var(--ep)' : '0 0 10px var(--lose)' }}>
                     {p.cost}
                   </span>
@@ -287,7 +287,7 @@ export default function Market({
               width: '90%', maxWidth: '650px', height: '350px',
               border: `1px solid ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}`,
               backgroundColor: 'rgba(5, 5, 8, 0.95)',
-              padding: '30px', fontFamily: "'Roboto Mono', monospace",
+              padding: '30px', fontFamily: "'IBM Plex Mono', monospace",
               display: 'flex', flexDirection: 'column',
               boxShadow: `inset 0 0 30px ${openingTier === 'high' ? 'rgba(255,0,50,0.1)' : 'rgba(0,255,68,0.05)'}, 0 0 50px ${openingTier === 'high' ? 'rgba(255,0,80,0.3)' : 'rgba(0,229,255,0.1)'}`,
               position: 'relative', overflow: 'hidden'
@@ -411,14 +411,14 @@ export default function Market({
             width: 'min(780px, 94vw)', maxHeight: '85vh', overflowY: 'auto',
             scrollbarWidth: "none", msOverflowStyle: "none",
             boxShadow: '0 0 60px rgba(0,229,255,0.08)',
-            fontFamily: "'Roboto Mono', monospace",
+            fontFamily: "'IBM Plex Mono', monospace",
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
               <div>
-                <div style={{ fontSize: '1.5rem', fontFamily: "'Rajdhani',sans-serif", fontWeight: 900, letterSpacing: '4px', color: 'var(--win)' }}>📊 DROPRATEN</div>
-                <div className="mono" style={{ fontSize: '0.58rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '3px', marginTop: 4 }}>// WAHRSCHEINLICHKEITEN PRO KARTE</div>
+                <div style={{ fontSize: '1.5rem', fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900, letterSpacing: '4px', color: 'var(--win)' }}>📊 DROPRATEN</div>
+                <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '3px', marginTop: 4 }}>// WAHRSCHEINLICHKEITEN PRO KARTE</div>
               </div>
-              <button onClick={() => setShowOdds(false)} style={{ background: 'transparent', border: '1px solid #333', color: '#666', padding: '6px 12px', cursor: 'pointer', fontFamily: "'Roboto Mono',monospace", fontSize: '0.7rem', letterSpacing: '2px' }}>✕ SCHLIESSEN</button>
+              <button onClick={() => setShowOdds(false)} style={{ background: 'transparent', border: '1px solid #333', color: '#666', padding: '6px 12px', cursor: 'pointer', fontFamily: "'IBM Plex Mono',monospace", fontSize: '0.75rem', letterSpacing: '2px' }}>✕ SCHLIESSEN</button>
             </div>
 
             {/* Rarity legend */}
@@ -426,7 +426,7 @@ export default function Market({
               {[['ANOMALY','#ff00ff'],['APEX','var(--apex-pink)'],['LEGACY','#b8860b'],['EFFEKT','var(--eff-col)'],['STANDARD','#888']].map(([name, col]) => (
                 <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 10px', background: 'rgba(255,255,255,0.04)', border: `1px solid ${col}44` }}>
                   <div style={{ width: 8, height: 8, borderRadius: '50%', background: col }} />
-                  <span className="mono" style={{ fontSize: '0.52rem', color: col, letterSpacing: '1px' }}>{name}</span>
+                  <span className="mono" style={{ fontSize: '0.75rem', color: col, letterSpacing: '1px' }}>{name}</span>
                 </div>
               ))}
             </div>
@@ -446,20 +446,20 @@ export default function Market({
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       <span style={{ fontSize: '1.3rem' }}>{pack.icon}</span>
                       <div>
-                        <div style={{ fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, fontSize: '0.95rem', letterSpacing: '2px', color: '#fff' }}>{pack.name}</div>
-                        <div className="mono" style={{ fontSize: '0.52rem', color: 'rgba(255,255,255,0.3)' }}>{pack.cards} KARTE{pack.cards > 1 ? 'N' : ''} PRO ÖFFNUNG</div>
+                        <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: '0.95rem', letterSpacing: '2px', color: '#fff' }}>{pack.name}</div>
+                        <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)' }}>{pack.cards} KARTE{pack.cards > 1 ? 'N' : ''} PRO ÖFFNUNG</div>
                       </div>
                     </div>
-                    <div className="mono" style={{ fontSize: '1.1rem', color: 'var(--ep)', fontWeight: 900 }}>{pack.cost} 💳</div>
+                    <div className="mono" style={{ fontSize: '1.1rem', color: 'var(--ep)', fontWeight: 900 }}>{pack.cost} CR</div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                     {pack.rates.map(([rarity, color, pct]) => (
                       <div key={rarity} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div className="mono" style={{ width: 70, fontSize: '0.52rem', color, letterSpacing: '1px', flexShrink: 0 }}>{rarity}</div>
+                        <div className="mono" style={{ width: 70, fontSize: '0.75rem', color, letterSpacing: '1px', flexShrink: 0 }}>{rarity}</div>
                         <div style={{ flex: 1, height: 6, background: 'rgba(255,255,255,0.05)', borderRadius: 3, overflow: 'hidden' }}>
                           {pct !== '—' && <div style={{ height: '100%', width: pct, background: color, borderRadius: 3, boxShadow: `0 0 6px ${color}66` }} />}
                         </div>
-                        <div className="mono" style={{ width: 42, fontSize: '0.6rem', color, textAlign: 'right', fontWeight: 700, flexShrink: 0 }}>{pct}</div>
+                        <div className="mono" style={{ width: 42, fontSize: '0.75rem', color, textAlign: 'right', fontWeight: 700, flexShrink: 0 }}>{pct}</div>
                       </div>
                     ))}
                   </div>
@@ -467,7 +467,7 @@ export default function Market({
               ))}
             </div>
 
-            <div className="mono" style={{ fontSize: '0.5rem', color: 'rgba(255,255,255,0.18)', marginTop: 20, letterSpacing: '1px', lineHeight: 1.8 }}>
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.18)', marginTop: 20, letterSpacing: '1px', lineHeight: 1.8 }}>
               * Jeder Ziehvorgang ist unabhängig. Dropraten gelten pro einzelner Karte.<br/>
               * EFFEKT-Karten sind im BLACK MARKET OVERRIDE nicht enthalten.
             </div>

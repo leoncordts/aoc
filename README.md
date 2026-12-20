@@ -1,16 +1,92 @@
-# React + Vite
+# Architects of Chaos
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Ein deutschsprachiges digitales Trading-Card-Game über historische und
+gegenwärtige Machtfiguren. Das Spiel kombiniert klassische Kartenwerte mit
+Fraktionssynergien, Taktikkarten, KI-Duellen, einem Roguelike-Modus und
+Peer-to-Peer-Multiplayer.
 
-Currently, two official plugins are available:
+Live-Version: <https://leco1904.github.io/architects-of-chaos/>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Aktueller Umfang
 
-## React Compiler
+- 173 Charakterkarten und 41 Taktikkarten
+- acht Kampfwerte pro Charakter
+- Offline-Training gegen vier KI-Schwierigkeitsgrade
+- Ghost-Node-Roguelike mit Karte, Events, Belohnungen und Bosskämpfen
+- Inventar, Deckbau, Upgrades, Shop, Missionen und Achievements
+- P2P-Multiplayer und Co-op über PeerJS
+- optionale Accounts, Cloud-Saves, Freunde, Nachrichten und Leaderboards über Supabase
+- Web-Build, Electron-Desktop-App und ein Capacitor-Android-Projekt
+- deterministische Run-Seeds, Daily Breach, Ascension, Ghost-Ränge und Run-Scoring
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Lokale Entwicklung
 
-## Expanding the ESLint configuration
+Voraussetzung ist eine aktuelle Node.js-LTS-Version.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm install
+npm run dev
+```
+
+Die App funktioniert ohne Supabase im Offline-Modus. Für Accounts und
+Cloud-Funktionen werden diese Variablen in `.env.local` benötigt:
+
+```dotenv
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+## Wichtige Befehle
+
+```bash
+npm run dev          # Vite-Entwicklungsserver
+npm run build        # reproduzierbarer Produktions-Build nach dist/
+npm test             # Spiellogik-Regressionstests
+npm run lint         # statische Prüfung des eigenen Quellcodes
+npm run check        # Karten, Tests, Lint und Produktions-Build
+npm run validate:content # Kartenstruktur und lokale Artworks prüfen
+npm run sync:cards   # Karten und neue Bilder bewusst aus Google aktualisieren
+npm run electron:dev
+npm run electron:build
+```
+
+`npm run sync:cards` verändert `src/data/cards.json` und kann neue Dateien
+unter `public/photos/` anlegen. Der normale Build greift absichtlich nicht auf
+Google Sheets oder Google Drive zu.
+
+## Architektur in Kürze
+
+- `src/App.jsx`: Navigation, Persistenz, Accounts, Lobby und übergreifender Spielzustand
+- `src/components/MatchEngine.jsx`: Kampfablauf und Netzwerksynchronisation
+- `src/logic/combatEngine.js`: zentrale, getestete Kampfwerte, Kosten und Schadensauflösung
+- `src/logic/gameLogic.js`: KI-Regeln und Kompatibilitätsschicht zur Kampf-Engine
+- `src/logic/roguelikeEngine.js`: Run-Erzeugung, Fortschritt, Ghost-Ränge und Daily-Seeds
+- `src/logic/saveSchema.js`: versionierte lokale Saves und Migration alter Spielstände
+- `src/logic/networkProtocol.js`: versionierte und validierte Peer-Nachrichten
+- `src/logic/random.js`: reproduzierbare Zufallsströme für Runs und Drafts
+- `src/data/cards.json`: generierter Kartenbestand
+- `src/components/Card.jsx`: Kartenrenderer und Bildauflösung
+- `updateCards.js`: Import aus dem veröffentlichten Google Sheet und Drive
+- `electron-main.cjs`: Desktop-Shell und Auto-Updater
+- `capacitor.config.json` / `android/`: Android-Shell
+
+## Bekannte technische Baustellen
+
+- `App.jsx` und `MatchEngine.jsx` sind noch zu große Monolithen und sollten in
+  klar getrennte Features, Hooks und Protokollmodule zerlegt werden.
+- Der aktuelle Linter läuft ohne Fehler, meldet aber weiterhin Legacy-Warnungen,
+  insbesondere Hook-Abhängigkeiten und ungenutzte Variablen.
+- Die großen Ansichten werden inzwischen lazy geladen; Bilder und Soundtracks
+  sind aber kaum komprimiert und dominieren weiterhin Download- und Installergröße.
+- Multiplayer, Supabase-Schema und die vollständigen Roguelike-Pfade brauchen
+  zusätzliche automatisierte Integrations- und Zwei-Peer-End-to-End-Tests.
+
+Die abgeschlossenen Fundament-Phasen und der nächste Produkt-Backlog stehen in
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+## Daten und Veröffentlichungen
+
+Der Kartenbestand wird extern gepflegt und mit `npm run sync:cards`
+eingelesen. Web-Deployments laufen über GitHub Pages. Desktop-Releases werden
+mit Electron Builder erzeugt; die Android-App verwendet den Inhalt aus
+`dist/`.

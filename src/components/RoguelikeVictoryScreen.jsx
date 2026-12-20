@@ -17,10 +17,10 @@ function CyberConfetti() {
     <div style={{position:'absolute', inset:0, overflow:'hidden', pointerEvents:'none'}}>
       {[...Array(30)].map((_, i) => (
         <div key={i} className="cyber-confetti" style={{
-          left: `${Math.random()*100}%`, top: `-10px`,
-          background: colors[Math.floor(Math.random()*colors.length)],
-          animationDelay: `${Math.random()*0.5}s`,
-          animationDuration: `${1 + Math.random()*1}s`
+          left: `${(i * 37) % 100}%`, top: `-10px`,
+          background: colors[i % colors.length],
+          animationDelay: `${((i * 17) % 50) / 100}s`,
+          animationDuration: `${1 + ((i * 23) % 100) / 100}s`
         }}/>
       ))}
     </div>
@@ -61,8 +61,8 @@ function LootSummaryStage({ matchData, roguelikeRun, onNext }) {
       
       <div className="glass-panel animate-panel-in" style={{ borderColor:'var(--win)', padding:'25px', textAlign:'center', width:'min(650px, 90vw)' }}>
         <Corners color="var(--win)"/>
-        <div className="mono" style={{ fontSize:'0.7rem', color:'rgba(0,229,255,0.4)', letterSpacing:'4px', marginBottom:'5px' }}>▸ CONFLICT RESOLVED</div>
-        <h1 style={{ fontFamily:"'Rajdhani',sans-serif", fontSize:'2.5rem', fontWeight:900, color:'#fff', letterSpacing:'6px', margin:0, textShadow:'0 0 20px rgba(0,229,255,0.4)', textTransform: 'uppercase' }}>
+        <div className="mono" style={{ fontSize:'0.75rem', color:'rgba(0,229,255,0.4)', letterSpacing:'4px', marginBottom:'5px' }}>▸ CONFLICT RESOLVED</div>
+        <h1 style={{ fontFamily:"'Barlow Condensed',sans-serif", fontSize:'2.5rem', fontWeight:900, color:'#fff', letterSpacing:'6px', margin:0, textShadow:'0 0 20px rgba(0,229,255,0.4)', textTransform: 'uppercase' }}>
            SEKTOR {sector} - NODE {node} CLEARED
         </h1>
         <div className="mono" style={{ fontSize:'0.8rem', color:'#fff', marginTop:'3px' }}>GHOST PROTOCOL STATUS: ONLINE</div>
@@ -79,10 +79,10 @@ function LootSummaryStage({ matchData, roguelikeRun, onNext }) {
         {[
           { label: 'AVATAR HP', value: `${hpUpdate.next} / ${hpUpdate.max}`, icon:'❤️', color: hpPct>25?'var(--win)':'var(--lose)', delay: 0.1 },
           { label: 'SKILL POINTS (SP)', value: `+${loot.sp}`, icon:'⏫', color:'#bc13fe', delay: 0.2 },
-          { label: 'CREDITS OBTAINED', value: `+${loot.credits} 💳`, icon:'💳', color:'var(--ep)', delay: 0.3 }
+          { label: 'CREDITS OBTAINED', value: `+${loot.credits} CR`, icon:'CR', color:'var(--ep)', delay: 0.3 }
         ].map((pod, i) => (
           <div key={i} className="glass-panel animate-panel-in" style={{ borderColor:`${pod.color}44`, padding:'15px', textAlign:'center', animationDelay:`${pod.delay}s` }}>
-            <div className="mono" style={{fontSize:'0.5rem', color:`${pod.color}aa`, letterSpacing:'2px', marginBottom:'5px'}}>{pod.label}</div>
+            <div className="mono" style={{fontSize:'0.75rem', color:`${pod.color}aa`, letterSpacing:'2px', marginBottom:'5px'}}>{pod.label}</div>
             <div style={{display:'flex', alignItems:'center', justifyContent:'center', gap:'8px'}}>
                <span style={{fontSize:'1.3rem'}}>{pod.icon}</span>
                <span className="mono" style={{fontWeight:900, fontSize:'1.2rem', color:pod.color}}>{pod.value}</span>
@@ -144,12 +144,12 @@ function CardDraftStage({ matchData, onDraftComplete, roguelikeRun }) {
 
   // YOUR CSS INTEGRATED
   const styles = `
-    .rw-container { min-height:100vh; background:#04020a; color:#fff; font-family:'Roboto Mono',monospace; padding:30px; display:flex; flex-direction:column; align-items:center; position:relative; overflow:hidden; }
+    .rw-container { min-height:100vh; background:#04020a; color:#fff; font-family:'IBM Plex Mono',monospace; padding:30px; display:flex; flex-direction:column; align-items:center; position:relative; overflow:hidden; }
     .rw-bglayer1 { position:absolute; inset:0; background:radial-gradient(circle at 10% 90%,rgba(188,19,254,0.1),transparent 40%), radial-gradient(circle at 90% 10%,rgba(0,229,255,0.06),transparent 40%); opacity:0.6; z-index:0; }
     .rw-scoverlay { position:absolute; inset:0; background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,229,255,0.02) 2px,rgba(0,229,255,0.02) 4px); pointer-events:none; z-index:1; }
     .rw-content { position:relative; z-index:2; width:100%; max-width:1200px; display:flex; flex-direction:column; height:100%; flex:1; }
     .rw-header { text-align:center; margin-bottom:30px; margin-top:20px; }
-    .rw-title { font-family:'Rajdhani',sans-serif; font-weight:900; fontSize:2.8rem; letterSpacing:6px; color:#fff; textShadow:0 0 20px rgba(0,229,255,0.4); margin:0; }
+    .rw-title { font-family:'Barlow Condensed',sans-serif; font-weight:900; fontSize:2.8rem; letterSpacing:6px; color:#fff; textShadow:0 0 20px rgba(0,229,255,0.4); margin:0; }
     .rw-card-grid { display:grid; gap:30px; margin-top:30px; flex:1; justify-content:center; align-items:start; padding-bottom:50px; }
     .rw-card-wrapper { position:relative; transition:all 0.3s; cursor:pointer; }
     .rw-card-wrapper:hover { transform:translateY(-10px); }
@@ -174,19 +174,19 @@ function CardDraftStage({ matchData, onDraftComplete, roguelikeRun }) {
         
         <div className="rw-content">
           <div className="rw-header">
-             <div className="mono" style={{fontSize:'0.6rem', color:'rgba(0,229,255,0.3)', letterSpacing:'4px'}}>GHOST NODE // PHASE: ASSET DEPLOYMENT</div>
+             <div className="mono" style={{fontSize:'0.75rem', color:'rgba(0,229,255,0.3)', letterSpacing:'4px'}}>GHOST NODE // PHASE: ASSET DEPLOYMENT</div>
              <h1 className="rw-title">SELECT NEW UNIT</h1>
              <div className="mono" style={{fontSize:'0.75rem', color:'#888', marginTop:'5px'}}>Wähle eine der drei analysierten Signaturen zur Rekrutierung aus.</div>
              
              {/* Info Panel: Was wurde gerade geaddet */}
              <div style={{marginTop:'20px', display:'flex', gap:'15px', justifyContent:'center'}}>
                <div className="glass-panel" style={{padding:'10px 20px', borderColor:'#bc13fe44', background:'rgba(188,19,254,0.05)'}}>
-                  <div className="mono" style={{color:'#bc13feaa', fontSize:'0.5rem'}}>SP ADDED</div>
+                  <div className="mono" style={{color:'#bc13feaa', fontSize:'0.75rem'}}>SP ADDED</div>
                   <div className="mono" style={{color:'#bc13fe', fontWeight:900, fontSize:'1.1rem'}}>+ {loot.sp}</div>
                </div>
                 <div className="glass-panel" style={{padding:'10px 20px', borderColor:'var(--ep)44', background:'rgba(255,215,0,0.05)'}}>
-                  <div className="mono" style={{color:'var(--ep)aa', fontSize:'0.5rem'}}>CREDITS RECEIVED</div>
-                  <div className="mono" style={{color:'var(--ep)', fontWeight:900, fontSize:'1.1rem'}}>+ {loot.credits} 💳</div>
+                  <div className="mono" style={{color:'var(--ep)aa', fontSize:'0.75rem'}}>CREDITS RECEIVED</div>
+                  <div className="mono" style={{color:'var(--ep)', fontWeight:900, fontSize:'1.1rem'}}>+ {loot.credits} CR</div>
                </div>
              </div>
           </div>

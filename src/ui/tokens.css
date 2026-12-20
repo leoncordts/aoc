@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-ui: 'IBM Plex Mono', Consolas, monospace;
+
+  --ui-canvas: #070706;
+  --ui-canvas-raised: #0b0a09;
+  --ui-surface: #100f0d;
+  --ui-surface-hover: #171512;
+  --ui-paper: #e9e5d9;
+  --ui-paper-soft: rgba(233, 229, 217, 0.72);
+  --ui-muted: rgba(233, 229, 217, 0.48);
+  --ui-faint: rgba(233, 229, 217, 0.28);
+  --ui-line: rgba(233, 229, 217, 0.16);
+  --ui-line-strong: rgba(233, 229, 217, 0.34);
+  --ui-accent: #d9493f;
+  --ui-accent-soft: rgba(217, 73, 63, 0.12);
+  --ui-danger: #d9493f;
+  --ui-success: #8da18a;
+  --ui-warning: #c6a15b;
+
+  /* Restrained semantic ink: reserved for game meaning inside text. */
+  --semantic-tech: #72abb4;
+  --semantic-capital: #c7aa66;
+  --semantic-influence: #c58a78;
+  --semantic-intrigue: #a989b5;
+  --semantic-sabotage: #81a47a;
+  --semantic-force: #c87268;
+  --semantic-energy: #d1ae55;
+  --semantic-integrity: #cf685f;
+  --semantic-progress: #9d89ba;
+  --semantic-gti: #aaa58d;
+  --semantic-action: #d0c08f;
+  --semantic-positive: #82a17a;
+  --semantic-concept: #b9a98c;
+  --semantic-faction: #d69a63;
+  --semantic-value: #d6d1c2;
+  --semantic-mechanic: #aab7b3;
+
+  --type-hero: clamp(5rem, 11vw, 11rem);
+  --type-page: clamp(2.25rem, 4.5vw, 4.75rem);
+  --type-section: clamp(1.5rem, 2.2vw, 2rem);
+  --type-body: 0.875rem;
+  --type-meta: 0.75rem;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  --control-sm: 2.75rem;
+  --control-lg: 3.25rem;
+  --page-gutter: clamp(2rem, 5vw, 5rem);
+  --shell-height: 5.125rem;
+
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-ui-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Compatibility aliases while the old gameplay components are migrated. */
+  --bg: var(--ui-canvas);
+  --win: var(--ui-accent);
+  --lose: var(--ui-danger);
+  --ep: var(--ui-warning);
+  --crisis: var(--ui-danger);
+  --panel-bg: var(--ui-surface);
+  --eff-col: var(--ui-paper-soft);
+}
+

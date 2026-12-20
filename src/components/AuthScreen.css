@@ -1,0 +1,185 @@
+.auth-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ui-paper);
+  background: var(--ui-canvas);
+  font-family: var(--font-ui);
+}
+
+.auth-screen__art {
+  position: absolute;
+  inset: 0 0 0 30%;
+}
+
+.auth-screen__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 24%;
+  filter: grayscale(0.78) sepia(0.12) contrast(1.12) brightness(0.62);
+}
+
+.auth-screen__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, var(--ui-canvas) 0 31%, rgba(7,7,6,0.92) 43%, rgba(7,7,6,0.08) 78%),
+    linear-gradient(0deg, rgba(7,7,6,0.88), transparent 33%);
+}
+
+.auth-screen__brand {
+  position: absolute;
+  top: 1.75rem;
+  left: var(--page-gutter);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--ui-paper-soft);
+  font-size: var(--type-meta);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.auth-screen__brand span {
+  padding: 0.375rem 0.5rem;
+  background: var(--ui-accent);
+  color: var(--ui-canvas);
+  font-weight: 600;
+}
+
+.auth-screen__brand strong {
+  font-weight: 500;
+}
+
+.auth-screen__content {
+  position: absolute;
+  top: 50%;
+  left: clamp(2.5rem, 7vw, 7.25rem);
+  z-index: 2;
+  width: min(36rem, 48vw);
+  transform: translateY(-45%);
+}
+
+.auth-screen__kicker {
+  margin: 0 0 var(--space-4);
+  color: var(--ui-accent);
+  font: 600 var(--type-meta)/1 var(--font-ui);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.auth-screen h1 {
+  margin: 0;
+  color: var(--ui-paper);
+  font: 900 var(--type-hero)/0.7 var(--font-display);
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+}
+
+.auth-screen h1 span {
+  margin-left: 0.36em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--ui-paper-soft);
+}
+
+.auth-screen__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-7);
+}
+
+.auth-screen__panel {
+  width: min(30rem, 100%);
+  margin-top: var(--space-6);
+  border-top: 2px solid var(--ui-accent);
+  background: rgba(11, 10, 9, 0.96);
+}
+
+.auth-screen__panel-head {
+  display: grid;
+  grid-template-columns: var(--control-sm) 1fr;
+  min-height: var(--control-sm);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.auth-screen__panel-head > button {
+  border: 0;
+  border-right: 1px solid var(--ui-line);
+  background: transparent;
+  color: var(--ui-muted);
+}
+
+.auth-screen__tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.auth-screen__tabs button {
+  border: 0;
+  border-left: 1px solid var(--ui-line);
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--type-meta);
+}
+
+.auth-screen__tabs button[aria-selected='true'] {
+  color: var(--ui-paper);
+  box-shadow: inset 0 -2px var(--ui-accent);
+}
+
+.auth-screen__form {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.auth-screen__error,
+.auth-screen__message {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--ui-danger);
+  color: var(--ui-paper-soft);
+  font: 400 var(--type-meta)/1.5 var(--font-ui);
+}
+
+.auth-screen__message {
+  border-color: var(--ui-success);
+}
+
+.auth-screen__footer {
+  position: absolute;
+  right: var(--page-gutter);
+  bottom: var(--space-5);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--ui-faint);
+  font-size: var(--type-meta);
+}
+
+.auth-screen__footer button {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--ui-muted);
+  font-size: var(--type-meta);
+}
+
+.auth-screen__footer button:hover {
+  color: var(--ui-paper);
+  border-bottom-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .auth-screen__art { left: 0; opacity: 0.4; }
+  .auth-screen__content { left: var(--space-4); width: calc(100% - 2rem); }
+  .auth-screen__footer span { display: none; }
+  .auth-screen__actions { align-items: stretch; flex-direction: column; }
+  .auth-screen__actions .ui-button { width: 100%; }
+}
+

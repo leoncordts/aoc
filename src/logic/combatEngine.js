@@ -1,0 +1,380 @@
+import { createSeededRandom } from './random.js';
+
+export const COMBAT_VERSION = 3;
+
+export const STAT_KEYS = Object.freeze([
+  'tech',
+  'capital',
+  'influence',
+  'intrigue',
+  'sabotage',
+  'force',
+]);
+
+export const ACTION_COSTS = Object.freeze({
+  erholen: 0,
+  block: 0,
+  std: 2,
+  konter: 3,
+  allin: 5,
+});
+
+export const STARTING_ENERGY = 6;
+export const MAX_ENERGY = 10;
+export const END_PHASE_REGEN = 1;
+export const RECOVER_BONUS = 3;
+export const RECOVER_TOTAL_ENERGY = END_PHASE_REGEN + RECOVER_BONUS;
+export const TACTIC_RECYCLE_COST = 5;
+
+const STAT_ALIASES = Object.freeze({
+  tech: 'tech',
+  technologie: 'tech',
+  'tech-hebel': 'tech',
+  capital: 'capital',
+  kapital: 'capital',
+  finance: 'capital',
+  finanzmacht: 'capital',
+  influence: 'influence',
+  einfluss: 'influence',
+  manipulation: 'influence',
+  legitimitat: 'influence',
+  legitimität: 'influence',
+  intrigue: 'intrigue',
+  intrige: 'intrigue',
+  kingmaking: 'intrigue',
+  schattenmacht: 'intrigue',
+  schatten: 'intrigue',
+  sabotage: 'sabotage',
+  erosion: 'sabotage',
+  system: 'sabotage',
+  systemrisiko: 'sabotage',
+  force: 'force',
+  gewalt: 'force',
+  arsenal: 'force',
+});
+
+export const FACTION_PROFILES = Object.freeze({
+  hegemony: { influence: 8, force: 4 },
+  'tech cartel': { tech: 8, sabotage: 4 },
+  'finance elite': { capital: 8, intrigue: 4 },
+  'narrative matrix': { influence: 8, sabotage: 4 },
+  fanatics: { sabotage: 8, influence: 4 },
+  'shadow power': { intrigue: 8, force: 4 },
+  'intelligence syndicate': { intrigue: 8, tech: 4 },
+  'bureaucracy apparatus': { intrigue: 8, capital: 4 },
+  'energy oligarchs': { capital: 8, force: 4 },
+  megaminds: { tech: 8, influence: 4 },
+});
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export function normalizeStat(stat) {
+  const normalized = String(stat || '')
+    .toLowerCase()
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return STAT_ALIASES[normalized] || normalized;
+}
+
+export function isStatKey(stat) {
+  return STAT_KEYS.includes(normalizeStat(stat));
+}
+
+export function getFactionBuffs(faction) {
+  const normalized = String(faction || '').trim().toLowerCase();
+  return FACTION_PROFILES[normalized] || {};
+}
+
+export function getFactionProfile(faction) {
+  const normalized = String(faction || '').trim().toLowerCase();
+  const buffs = FACTION_PROFILES[normalized];
+  if (!buffs) return null;
+  return { id: normalized, name: String(faction || ''), buffs: { ...buffs } };
+}
+
+function normalizeList(value) {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  if (typeof value === 'string') return value.split(',').map(item => item.trim()).filter(Boolean);
+  return value ? [value] : [];
+}
+
+export function hasEffectSynergy(effect, card) {
+  const cardName = String(card?.name || '').toLowerCase().trim();
+  if (!cardName) return false;
+  return normalizeList(effect?.syn).some(candidate => {
+    const name = String(candidate).toLowerCase().trim();
+    return name && (cardName.includes(name) || name.includes(cardName));
+  });
+}
+
+export function getTacticStat(effect) {
+  return normalizeStat(effect?.targetStat ?? effect?.stat);
+}
+
+export function getTacticCost(effect) {
+  return Math.max(0, Number(effect?.energyCost ?? effect?.cost) || 0);
+}
+
+export function getTacticBonus(effect, card) {
+  if (!effect) return 0;
+  const level = Math.max(1, Number(effect.level) || 1);
+  const base = Number(effect.bonus) || 0;
+  const synergy = hasEffectSynergy(effect, card)
+    ? Number(effect.synergyBonus ?? 6) || 0
+    : 0;
+  return base + synergy + ((level - 1) * 2);
+}
+
+function getPassiveValue(passiveBuffs, category) {
+  const key = Object.keys(passiveBuffs || {}).find(
+    passiveKey => normalizeStat(passiveKey) === category,
+  );
+  if (!key) return 0;
+  const entry = passiveBuffs[key];
+  return Number(typeof entry === 'number' ? entry : entry?.val) || 0;
+}
+
+export function collectPassiveBuffs(cards, extraBuffs = []) {
+  const buffs = {};
+  for (const card of cards || []) {
+    if (!['apex', 'anomaly'].includes(card?.type) || !card.passiveBuff) continue;
+    const stat = normalizeStat(card.passiveBuff.stat);
+    if (!STAT_KEYS.includes(stat)) continue;
+    const value = Math.min(5, Math.max(0, Number(card.passiveBuff.val) || 5));
+    buffs[stat] = Math.max(buffs[stat]?.val || 0, value);
+  }
+  for (const buff of extraBuffs || []) {
+    if (buff?.type !== 'stat') continue;
+    const stat = normalizeStat(buff.stat);
+    if (!STAT_KEYS.includes(stat)) continue;
+    buffs[stat] = Math.max(buffs[stat]?.val || 0, Number(buff.val) || 0);
+  }
+  return Object.fromEntries(
+    Object.entries(buffs).map(([stat, val]) => [stat, { val, sources: [{ name: 'Aura', val }] }]),
+  );
+}
+
+export function calculateCombatValue({
+  card,
+  category,
+  effect = null,
+  activeFactions = [],
+  passiveBuffs = {},
+}) {
+  if (!card) return 0;
+
+  const stat = normalizeStat(category);
+  if (!STAT_KEYS.includes(stat)) return 0;
+  const level = Math.max(1, Number(card.level) || 1);
+  let value = Number(card.stats?.[stat] ?? card[stat] ?? 0) + ((level - 1) * 2);
+
+  value += getPassiveValue(passiveBuffs, stat);
+
+  const enabledFactions = new Set(
+    normalizeList(activeFactions).map(faction => String(faction).trim().toUpperCase()),
+  );
+  let factionBonus = 0;
+  for (const faction of normalizeList(card.faction)) {
+    if (!enabledFactions.has(String(faction).trim().toUpperCase())) continue;
+    factionBonus += Number(getFactionBuffs(faction)[stat]) || 0;
+  }
+  value += Math.min(12, factionBonus);
+
+  if (effect && getTacticStat(effect) === stat) {
+    value += getTacticBonus(effect, card);
+  }
+
+  return clamp(Math.round(value), 0, 130);
+}
+
+export function getActionCost({ action, category, effect = null, sectorFaction = null }) {
+  let baseCost = ACTION_COSTS[action] ?? 0;
+  if (sectorFaction?.id === 'HEGEMONY' && action === 'allin') baseCost += 1;
+
+  let effectCost = effect && getTacticStat(effect) === normalizeStat(category)
+    ? getTacticCost(effect)
+    : 0;
+  if (sectorFaction?.id === 'TECH' && effectCost > 0) effectCost -= 1;
+
+  return Math.max(0, baseCost + effectCost);
+}
+
+export function getLegalActions({ isAttacker, energy, category, effect = null, sectorFaction = null, lastAttackStat = null }) {
+  const actions = isAttacker ? ['erholen', 'std', 'allin'] : ['block', 'konter'];
+  return actions.filter(action => (
+    action === 'erholen' || (
+      isStatAvailable(category, lastAttackStat, isAttacker)
+      &&
+      Boolean(category) && energy >= getActionCost({ action, category, effect, sectorFaction })
+    )
+  ));
+}
+
+export function isStatAvailable(category, lastAttackStat, isAttacker = true) {
+  if (!isStatKey(category)) return false;
+  return !isAttacker || normalizeStat(category) !== normalizeStat(lastAttackStat);
+}
+
+export function getEnergyAfterPhase({ energy, spent = 0, recovered = false, maxEnergy = MAX_ENERGY }) {
+  const gain = END_PHASE_REGEN + (recovered ? RECOVER_BONUS : 0);
+  return clamp((Number(energy) || 0) - (Number(spent) || 0) + gain, 0, maxEnergy);
+}
+
+export function isCrisisVolatile(activeCrisis, category) {
+  if (!activeCrisis) return false;
+  return normalizeStat(activeCrisis.stat ?? activeCrisis.category) === normalizeStat(category);
+}
+
+export function createCrisisPlan({ seed = 0, chance = 0, enabled = true }) {
+  const random = createSeededRandom(seed, 'combat-crisis');
+  const shouldTrigger = Boolean(enabled) && random() < clamp(Number(chance) || 0, 0, 1);
+  return {
+    enabled: shouldTrigger,
+    triggerAt: 3 + Math.floor(random() * 4),
+    stat: STAT_KEYS[Math.floor(random() * STAT_KEYS.length)],
+  };
+}
+
+export function advanceCrisisState({
+  activeCrisis = null,
+  plan,
+  triggered = false,
+  completedClashes = 0,
+  phaseWasRecovery = false,
+}) {
+  if (activeCrisis && !phaseWasRecovery) {
+    const turnsLeft = Math.max(0, (Number(activeCrisis.turnsLeft) || 0) - 1);
+    return {
+      activeCrisis: turnsLeft > 0 ? { ...activeCrisis, turnsLeft } : null,
+      triggered: true,
+      started: false,
+      progress: 100,
+    };
+  }
+  if (activeCrisis) return { activeCrisis, triggered: true, started: false, progress: 100 };
+  if (plan?.enabled && !triggered && completedClashes >= plan.triggerAt) {
+    return {
+      activeCrisis: { stat: plan.stat, turnsLeft: 2, maxTurns: 2 },
+      triggered: true,
+      started: true,
+      progress: 100,
+    };
+  }
+  return {
+    activeCrisis: null,
+    triggered,
+    started: false,
+    progress: plan?.enabled && !triggered
+      ? Math.min(99, Math.round((completedClashes / plan.triggerAt) * 100))
+      : 0,
+  };
+}
+
+export function resolveClashDamage({
+  attackerValue,
+  defenderValue,
+  attackerAction,
+  defenderAction,
+  damageMultiplier = 1,
+}) {
+  if (attackerAction === 'erholen') {
+    return { damageToDefender: 0, damageToAttacker: 0, energyRefund: 0 };
+  }
+
+  const margin = Math.round((Number(attackerValue) || 0) - (Number(defenderValue) || 0));
+  let damageToDefender = 0;
+  let damageToAttacker = 0;
+
+  if (defenderAction === 'konter') {
+    if (margin > 0) {
+      damageToDefender = attackerAction === 'allin'
+        ? clamp(36 + (2 * margin), 0, 70)
+        : clamp(18 + margin, 0, 40);
+    } else {
+      damageToAttacker = attackerAction === 'allin'
+        ? clamp(24 - (2 * margin), 0, 70)
+        : clamp(12 - margin, 0, 40);
+    }
+  } else {
+    damageToDefender = attackerAction === 'allin'
+      ? clamp(24 + (2 * margin), 0, 60)
+      : clamp(12 + margin, 0, 35);
+  }
+
+  const multiplier = Math.max(0, Number(damageMultiplier) || 1);
+  return {
+    damageToDefender: Math.round(damageToDefender * multiplier),
+    damageToAttacker: Math.round(damageToAttacker * multiplier),
+    energyRefund: 0,
+  };
+}
+
+export function getCombatReference() {
+  return {
+    version: COMBAT_VERSION,
+    energy: {
+      start: STARTING_ENERGY,
+      max: MAX_ENERGY,
+      phaseRegen: END_PHASE_REGEN,
+      recoverTotal: RECOVER_TOTAL_ENERGY,
+      tacticRecycle: TACTIC_RECYCLE_COST,
+    },
+    actionCosts: { ...ACTION_COSTS },
+    factionThreshold: 3,
+    factionCap: 12,
+    auraCap: 5,
+    valueCap: 130,
+    crisisMultiplier: 1.5,
+    damage: {
+      standardBlock: { base: 12, margin: 1, cap: 35 },
+      allinBlock: { base: 24, margin: 2, cap: 60 },
+      standardCounterWin: { base: 18, margin: 1, cap: 40 },
+      standardCounterLoss: { base: 12, margin: 1, cap: 40 },
+      allinCounterWin: { base: 36, margin: 2, cap: 70 },
+      allinCounterLoss: { base: 24, margin: 2, cap: 70 },
+    },
+  };
+}
+
+export function getDamagePreview({
+  attackerValue,
+  defenderValue,
+  attackerAction,
+  activeCrisis = null,
+  category,
+}) {
+  const damageMultiplier = isCrisisVolatile(activeCrisis, category) ? 1.5 : 1;
+  return Object.fromEntries(['block', 'konter'].map(defenderAction => [
+    defenderAction,
+    resolveClashDamage({ attackerValue, defenderValue, attackerAction, defenderAction, damageMultiplier }),
+  ]));
+}
+
+export function resolveCombatClash({
+  player,
+  enemy,
+  category,
+  isPlayerAttacker,
+  activeCrisis = null,
+}) {
+  const playerValue = calculateCombatValue({ ...player, category });
+  const enemyValue = calculateCombatValue({ ...enemy, category });
+  const attacker = isPlayerAttacker ? player : enemy;
+  const defender = isPlayerAttacker ? enemy : player;
+  const damage = resolveClashDamage({
+    attackerValue: isPlayerAttacker ? playerValue : enemyValue,
+    defenderValue: isPlayerAttacker ? enemyValue : playerValue,
+    attackerAction: attacker.action,
+    defenderAction: defender.action,
+    damageMultiplier: isCrisisVolatile(activeCrisis, category) ? 1.5 : 1,
+  });
+
+  return {
+    playerValue,
+    enemyValue,
+    damageToPlayer: isPlayerAttacker ? damage.damageToAttacker : damage.damageToDefender,
+    damageToEnemy: isPlayerAttacker ? damage.damageToDefender : damage.damageToAttacker,
+    energyRefund: 0,
+  };
+}

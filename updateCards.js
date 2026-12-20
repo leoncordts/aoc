@@ -2,6 +2,9 @@
 import fs from 'fs';
 import path from 'path';
 import { Buffer } from 'buffer';
+import { execFileSync } from 'node:child_process';
+import process from 'node:process';
+import { getCardImageName } from './src/logic/imageNames.js';
 
 // TRAGE HIER DEINEN KOPIERTEN GOOGLE SHEETS CSV LINK EIN:
 const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzKlmRan47WB5juYx5_Gd8WaGgbfB_KODYY6Y8K-0fVvgfS_R375kB6ASujd58b6y5DCmMjUx3sgdR/pub?gid=1566842489&single=true&output=csv';
@@ -11,17 +14,7 @@ const IMG_BASE_DIR = './public/photos'; // Basis-Ordner für Bilder
 
 // Hilfsfunktion: Generiert den Dateinamen exakt wie in App.jsx
 function getFileName(card) {
-    const isEffect = card.type === 'effect' || card.buff !== undefined;
-    if (isEffect) {
-        return card.name.toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
-    } else {
-        const parts = card.name.trim().split(/\s+/);
-        let lastName = parts[parts.length - 1];
-        if (parts.length > 1 && ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'].includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-            lastName = parts[parts.length - 2];
-        }
-        return lastName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') || 'unknown';
-    }
+    return getCardImageName(card);
 }
 
 // Hilfsfunktion: Wandelt Google Drive Share-Links in direkte Download-Links um
@@ -111,8 +104,12 @@ async function updateCards() {
 
         const finalJson = { characters, effects };
 
-        fs.writeFileSync(OUTPUT_PATH, JSON.stringify(finalJson, null, 2));
-        console.log('✅ src/data/cards.json erfolgreich aktualisiert!');
+        fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(finalJson, null, 2)}\n`);
+        // Das Sheet bleibt die redaktionelle Rohquelle. Direkt danach wird der
+        // reproduzierbare Combat-V3-Build erzeugt und vollständig validiert.
+        execFileSync(process.execPath, ['scripts/migrate-combat-v3.mjs'], { stdio: 'inherit' });
+        execFileSync(process.execPath, ['scripts/validate-content.mjs'], { stdio: 'inherit' });
+        console.log('✅ src/data/cards.json erfolgreich auf Combat V3 aktualisiert!');
         
         // Starte danach den Bild-Sync
         await syncDriveImages();

@@ -1,5 +1,20 @@
 import React, { useRef, useEffect, useState, memo } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  getFactionBuffs,
+  getTacticBonus,
+  getTacticCost,
+  getTacticStat,
+  isCrisisVolatile,
+  STAT_KEYS,
+} from '../logic/combatEngine';
+import { getSafeImageName, getSmartImageName } from '../logic/imageNames';
+import { playSound } from '../logic/audio';
+import { STAT_META } from '../logic/gameTerms';
+import { GameTerm } from './HelpSystem';
+import './CardOverhaul.css';
+
+export { getFactionBuffs } from '../logic/combatEngine';
 
 export const AVATAR_ARTS = [
   { id: 1, src: './photos/avatars/avatar1.jpeg', label: 'PHANTOM' },
@@ -9,28 +24,35 @@ export const AVATAR_ARTS = [
   { id: 5, src: './photos/avatars/avatar5.jpeg', label: 'ORACLE' },
 ];
 
-export const CAT_CONFIG = {
-  tech:         { name: 'Tech-Hebel',    short: 'TECH'     },
-  finance:      { name: 'Finanzmacht',   short: 'FINANZ'   },
-  manipulation: { name: 'Manipulation',  short: 'MANIP'    },
-  erosion:      { name: 'Erosion',       short: 'EROSION'  },
-  kingmaking:   { name: 'Schattenmacht', short: 'SCHATTEN' },
-  system:       { name: 'Systemrisiko',  short: 'RISIKO'   },
-  arsenal:      { name: 'Arsenal',       short: 'ARSENAL'  },
-  legitimacy:   { name: 'Legitimität',   short: 'LEGIT'    },
-};
+export const CAT_CONFIG = Object.fromEntries(Object.entries(STAT_META).map(([key, meta]) => [key, { name: meta.label, short: meta.short }]));
 
 export const STAT_ICONS = {
-  tech: '⎈',         // Cyber-Hub / Netzwerk-Knoten
-  finance: '⛃',      // Geldschein (Wirtschaft / Liquidität)
-  manipulation: '⎇', // Alt/Weiche (Dinge in andere Bahnen lenken)
-  erosion: '⏚',      // Erdung / Drain (Energie abziehen)
-  kingmaking: '♚',   // Schachkönig (Schattenmacht / Einfluss)
-  system: '⚠',       // Warnschild (Systemrisiko)
-  arsenal: '☢',       // Nuklear-Zeichen (Militär / Arsenal)
-  legitimacy: '⚖'    // Waage der Justiz (Wahrheit / Recht)
+  tech: '⎈',
+  capital: '⛃',
+  influence: '◉',
+  intrigue: '♚',
+  sabotage: '⏚',
+  force: '☢',
 };
-const STAT_KEYS = ['tech', 'finance', 'manipulation', 'erosion', 'kingmaking', 'system', 'arsenal', 'legitimacy'];
+
+export const FACTION_COLORS = Object.freeze({
+  'HEGEMONY': '#b94a45',
+  'TECH CARTEL': '#2d9b96',
+  'FINANCE ELITE': '#b9934f',
+  'NARRATIVE MATRIX': '#b85a72',
+  'FANATICS': '#969f4e',
+  'SHADOW POWER': '#735b9e',
+  'INTELLIGENCE SYNDICATE': '#4f739d',
+  'BUREAUCRACY APPARATUS': '#687b82',
+  'ENERGY OLIGARCHS': '#a96d43',
+  'MEGAMINDS': '#3478c9',
+});
+
+export function getFactionColor(faction, fallback = '#6f7780') {
+  const primary = Array.isArray(faction) ? faction[0] : faction;
+  const key = String(primary || '').trim().toUpperCase();
+  return FACTION_COLORS[key] || fallback;
+}
 
 const NeuralCore = ({ color }) => (
   <svg className="neural-core-svg spin-slow" width="120" height="120" viewBox="0 0 100 100">
@@ -64,52 +86,9 @@ export function getFactionIcon(faction) {
   return '⬢'; // Cyberpunk Fallback Hexagon
 }
 
-// REPLACE
-// Fraktions-Boost (Synchron mit gameLogic)
-export function getFactionBuffs(faction) {
-  if (!faction) return {};
-  const facName = faction.trim().toLowerCase();
-  if (facName === 'hegemony') return { legitimacy: 20, arsenal: 15 };
-  if (facName === 'tech cartel') return { tech: 20, system: 15 };
-  if (facName === 'finance elite') return { finance: 20, kingmaking: 15 };
-  if (facName === 'narrative matrix') return { manipulation: 20, legitimacy: 15 };
-  if (facName === 'fanatics') return { erosion: 20, manipulation: 15 };
-  if (facName === 'shadow power') return { arsenal: 20, erosion: 15 };
-  if (facName === 'intelligence syndicate') return { system: 20, tech: 15 };
-  if (facName === 'bureaucracy apparatus') return { kingmaking: 20, finance: 15 };
-  if (facName === 'energy oligarchs') return { finance: 20, tech: 15 };
-  if (facName === 'megaminds') return { tech: 20, system: 15 };
-  return { tech: 10, system: 10 };
-}
-
 // Globaler Bild-Cache
 const globalImgExts  = {};
 const globalImgFails = {};
-
-// Extrahiert den Nachnamen, ignoriert ZusÃ¤tze wie I., II., Jr.
-const getSmartFileName = (name) => {
-  if (!name) return 'unknown';
-  const ignoreList = ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'];
-  const parts    = name.trim().split(/\s+/);
-  let lastName   = parts[parts.length - 1];
-  if (parts.length > 1 && ignoreList.includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-    lastName = parts[parts.length - 2];
-  }
-  return lastName
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]/g, '')
-    || 'unknown';
-};
-
-// Wandelt den Kartennamen in einen sicheren Dateinamen um
-const getSafeImageName = (name) => {
-  if (!name) return 'default';
-  return name.toLowerCase()
-    .replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-    .replace(/[^a-z0-9]/g, '');
-};
 
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CARD COMPONENT
@@ -129,10 +108,11 @@ const Card = memo(function Card({
   lockedStat          = null,
   activeFactions      = [],
   isEffectSynergyHint = false,
-  isSynergyHint       = false,  // NEU: Signal fÃ¼r Fraktions-Glow
+  isSynergyHint       = false,
   forceArtOnly        = false,  
   customColor         = null,   
-  customArt           = null,   
+  customArt           = null,
+  disableLongPress    = false,  // NEU: Verhindert Endlos-Loops im Modal
 }) {
   const wrapperRef = useRef(null);
   const cardRef    = useRef(null);
@@ -140,6 +120,32 @@ const Card = memo(function Card({
   const [, setRenderTrigger] = useState(0);
   const [hoveredStat, setHoveredStat] = useState(null);
   const [portalTooltip, setPortalTooltip] = useState(null);
+
+  // NEU: GLOBAL LONG-PRESS MECHANIK
+  const [showMobileInspect, setShowMobileInspect] = useState(false);
+  const touchTimer = useRef(null);
+
+  const handleTouchStart = (e) => {
+    if (disableLongPress || isInspecting) return;
+
+    // iOS/Webkit Safari Fix: Sensor-Erlaubnis muss absolut synchron beim Touch triggern
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().catch(() => {});
+    }
+
+    // Zählt nur bei echten Touch-Interaktionen
+    if (e.touches && e.touches.length > 0) {
+      touchTimer.current = setTimeout(() => {
+        if (navigator.vibrate) navigator.vibrate(50); // Haptisches Feedback
+        try { playSound('upgrade'); } catch {}
+        setShowMobileInspect(true);
+      }, 400); // 400ms Gedrückt halten triggert das Modal
+    }
+  };
+
+  const handleTouchCancel = () => {
+    if (touchTimer.current) clearTimeout(touchTimer.current);
+  };
 
   const showTooltip = (e, content) => {
     const ui = document.getElementById('game-ui');
@@ -252,7 +258,7 @@ const Card = memo(function Card({
   const isApex    = card.type === 'apex';
   const isLegacy  = card.type === 'legacy';
   const isAnomaly = card.type === 'anomaly';
-  const isEffect  = card.type === 'effect' || card.buff !== undefined || card.cost !== undefined;
+  const isEffect  = card.type === 'effect' || card.bonus !== undefined || card.energyCost !== undefined;
   const isAvatar  = card.id   === 'avatar';
 
   // Level & Dynamischer GTI
@@ -265,17 +271,17 @@ const Card = memo(function Card({
 
   // customColor Ã¼berschreibt die Avatar-Standardfarbe (lila) sowie alle anderen
   // Karten-Typen wenn explizit gesetzt — alle anderen Typen bleiben unberÃ¼hrt.
-  const themeColor =
-    (isAvatar && (customColor || card.customColor)) ? (customColor || card.customColor)
-    : isAvatar   ? '#bc13fe'
-    : isAnomaly  ? '#ff0000'
+  const typeFallback =
+    isAvatar   ? (customColor || card.customColor || '#bc13fe')
+    : isAnomaly  ? '#a84444'
     : isApex     ? 'var(--apex-pink)'
     : isLegacy   ? 'var(--legacy-sepia)'
-    : isEffect   ? 'var(--eff-col)'
     : rarityClass === 'rarity-legendary' ? 'var(--r-leg)'
     : rarityClass === 'rarity-epic'      ? 'var(--r-epi)'
     : rarityClass === 'rarity-rare'      ? 'var(--r-rar)'
     : 'var(--r-com)';
+  const factionColor = getFactionColor(card.faction, typeFallback);
+  const themeColor = isEffect ? 'var(--eff-col)' : factionColor;
 
   const edgeClass =
     isAvatar  ? 'edge-avatar'
@@ -301,7 +307,7 @@ const Card = memo(function Card({
     : null;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
-  const fileName  = isEffect ? getSafeImageName(card.name) : getSmartFileName(card.name);
+  const fileName  = isEffect ? getSafeImageName(card.name) : getSmartImageName(card.name);
   
   // FIX: Wir erzwingen für Electron immer den relativen Pfad (.)
   const cleanBase = '.';
@@ -377,11 +383,11 @@ const Card = memo(function Card({
           <div className="cb-datapad-text">
             {isEffect ? (
               <><span className="cb-hl">EFFEKT:</span>{' '}
-              +{(Number(card.buffPercent) || 0) + ((card.level || 1) - 1) * 2}% {CAT_CONFIG[card.stat]?.name || "Unbekannt"} — Kosten: {card.cost}⚡
-              {card.syn && <><br/><span className="cb-muted">SYNERGIE (x2): {Array.isArray(card.syn) ? card.syn.join(', ') : card.syn.toString()}</span></>}</>
+              +{getTacticBonus(card, null)} {CAT_CONFIG[getTacticStat(card)]?.name || "Unbekannt"} — Kosten: {getTacticCost(card)}⚡
+              {card.syn && <><br/><span className="cb-muted">SIGNATUR +{card.synergyBonus || 6}: {Array.isArray(card.syn) ? card.syn.join(', ') : card.syn.toString()}</span></>}</>
             ) : (isApex || isAnomaly) && card.passiveBuff ? (
               <><span className="cb-hl-gold">{isAnomaly ? 'ANOMALY-KOMPETENZ:' : 'PASSIV-KOMPETENZ:'}</span>{' '}
-              +{card.passiveBuff.val * (card.level || 1)} {CAT_CONFIG[card.passiveBuff.stat]?.name}{(card.level || 1) > 1 ? ` (LVL ${card.level})` : ''}
+              +{card.passiveBuff.val} {CAT_CONFIG[card.passiveBuff.stat]?.name}
               {(card.backText || card.bio) && <><br/><br/>{card.backText || card.bio}</>}</>
             ) : (card.backText || card.bio || '— Keine weiteren Informationen verfügbar —')}
           </div>
@@ -390,7 +396,7 @@ const Card = memo(function Card({
           </div>
         </div>
         <div className="cb-footer mono">
-          <span>GTI <b style={{ color: gtiColor }}>{dynamicGti}</b></span>
+          <span><GameTerm term="resource.gti">GTI</GameTerm> <b style={{ color: gtiColor }}>{dynamicGti}</b></span>
           <span className="cb-footer-mid">// ARCHITECTS OF CHAOS //</span>
           <span style={{ color: themeColor }}>{rarityLabel}</span>
         </div>
@@ -412,7 +418,7 @@ const Card = memo(function Card({
       if (activeFactions.includes(fac.trim().toUpperCase())) {
         const b = getFactionBuffs(fac) || {};
         Object.keys(b).forEach(k => {
-          fBuffs[k] = (fBuffs[k] || 0) + b[k];
+          fBuffs[k] = Math.min(12, (fBuffs[k] || 0) + b[k]);
           if (!fBuffSources[k]) fBuffSources[k] = [];
           fBuffSources[k].push({ val: b[k], name: fac.trim() });
         });
@@ -420,19 +426,25 @@ const Card = memo(function Card({
     });
   }
 
-  // â”€â”€ JSX 
   // ── JSX ────────────────────────────────────────────────────────────────────
   return (
-    <div className="synergy-aura-host">
+    <>
+    <div
+      className="synergy-aura-host"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchCancel}
+      onTouchMove={handleTouchCancel}
+      onTouchCancel={handleTouchCancel}
+    >
       <div className="card-drop-shadow magic-scaler-host">
         <div className="magic-scaler-inner">
           <div
             ref={wrapperRef}
-            className={`card-3d-wrapper ${isFlipContext ? 'is-flip-context' : ''} ${flipState === 0 ? 'flip-art-only' : ''}`}
+            className={`card-3d-wrapper ${!isEffect ? 'character-card-overhaul-host' : ''} ${isFlipContext ? 'is-flip-context' : ''} ${flipState === 0 ? 'flip-art-only' : ''}`}
             onClick={isFlipContext ? handleCardClick : undefined}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
-            style={{ cursor: isFlipContext ? 'pointer' : 'default' }}
+            style={{ cursor: isFlipContext ? 'pointer' : 'default', '--faction-color': themeColor }}
         >
           {/* RÃ¼ckseite */}
           {flipState === 2 ? (
@@ -457,13 +469,14 @@ const Card = memo(function Card({
                   flipState === 0 ? 'card-art-only' : '',
                   flipState === 0 && isFailed ? 'card-art-no-photo' : '',
                   isAvatar ? 'is-avatar-card' : '',
+                  !isEffect ? 'character-card-overhaul' : '',
                   isFactionSynergyActive ? 'faction-synergy-active' : '',
                   isSynergyHint ? 'faction-synergy-hint' : ''
                 ].filter(Boolean).join(' ')}
-              >
+              style={{ '--faction-color': themeColor }}>
                 {/* Karten-Foto MUSS zwingend das first-child bleiben wg. CSS Rules! */}
                 {!isFailed && (
-                  <div style={{
+                  <div className="card-photo-frame" style={{
                     position:'absolute', top:0, left:0, right:0, height:'65%', zIndex:1,
                     pointerEvents:'none',
                     maskImage:'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
@@ -500,63 +513,14 @@ const Card = memo(function Card({
 
                 {/* Wuchtiges, klares Faction-Badge am linken Rand */}
                 {card.faction && (
-                  <div className={`faction-icon-badge ${isFirstFacActive ? 'syn-badge-active' : ''}`} style={{
-                    position: 'absolute',
-                    left: 0,
-                    top: '28%',
-                    width: '38px', height: '42px',
-                    background: 'rgba(5, 5, 10, 0.95)',
-                    borderStyle: 'solid',
-                    borderWidth: '2px 2px 2px 0', 
-                    borderColor: isFirstFacActive ? '#ffd700' : themeColor,
-                    borderRadius: '0 6px 6px 0',
-                    display: 'flex', justifyContent: 'center', alignItems: 'center',
-                    fontSize: '1.6rem',
-                    color: isFirstFacActive ? '#ffd700' : themeColor,
-                    /* FIX: Dezenterer Glow (weniger flashig) */
-                    boxShadow: isFirstFacActive ? '0 0 15px rgba(255,215,0,0.6), inset 0 0 5px rgba(255,215,0,0.2)' : `0 0 8px ${themeColor}44`,
-                    zIndex: 25,
-                    pointerEvents: 'none',
-                    transition: '0.3s'
-                  }}>
+                  <div className={`faction-icon-badge ${isFirstFacActive ? 'syn-badge-active' : ''}`}>
                     {getFactionIcon(card.faction)}
                   </div>
                 )}
 
                 {/* FIX: Tab nur rendern, wenn faction existiert, um .replace() Crash zu verhindern */}
                 {card.faction && (
-                  <div className="vertical-faction-tab" style={{ 
-                    color: isFactionSynergyActive ? '#ffd700' : themeColor, 
-                    zIndex: 15,
-                    position: 'absolute',
-                    left: 0,
-                    width: '38px',
-                    top: 'calc(28% + 46px)',
-                    display: 'flex',
-                    flexDirection: 'row', /* FIX: 'row' sorgt in vertical-lr für eine korrekte Untereinander-Stapelung! */
-                    alignItems: 'center',
-                    writingMode: 'vertical-lr',
-                    textOrientation: 'upright',
-                    fontFamily: '"JetBrains Mono", "Roboto Mono", monospace',
-                    fontWeight: 900,
-                    fontSize: '0.65rem',
-                    letterSpacing: '-2px',
-                    lineHeight: 1,
-                    textTransform: 'uppercase',
-                    pointerEvents: 'none',
-                    transform: 'scaleX(1.4)',
-                    height: 'max-content',
-                    background: 'rgba(0, 0, 0, 0.4)',
-                    backdropFilter: 'blur(2px)',
-                    borderRight: `1px solid ${isFactionSynergyActive ? '#ffd700' : themeColor}33`,
-                    padding: '12px 0',
-                    boxShadow: `inset -10px 0 20px rgba(0,0,0,0.5)`,
-                    textShadow: isFactionSynergyActive ? '0 0 10px rgba(255,215,0,0.8)' : `0 0 8px ${themeColor}88`,
-                    transition: '0.3s',
-                    /* FIX: Smooth ausfaden am unteren Rand via Mask */
-                    maskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%)',
-                    WebkitMaskImage: 'linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 70%, rgba(0,0,0,0) 100%)'
-                  }}>
+                  <div className={`vertical-faction-tab ${isFactionSynergyActive ? 'is-synergy-active' : ''}`}>
                     {isSynergyHint && (
                       <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#ffd700', boxShadow: '0 0 8px #ffd700', marginBottom: '8px', animation: 'pulse 1s infinite' }} />
                     )}
@@ -600,7 +564,7 @@ const Card = memo(function Card({
                 <div className="card-tags-container parallax-layer">
                   {card.isNew           && <div className="new-tag">NEW</div>}
                   {card.isLevelUp       && <div className="levelup-tag">LEVEL UP!</div>}
-                  {card.isMaxLevelRefund && <div className="refund-tag">MAX LVL (+{card.gti >= 90 ? 100 : 50}💳)</div>}
+                  {card.isMaxLevelRefund && <div className="refund-tag">MAX LVL (+{card.gti >= 90 ? 100 : 50} CR)</div>}
                 </div>
 
                 {/* Alles folgende wird im art-only Modus NICHT gerendert */}
@@ -608,17 +572,15 @@ const Card = memo(function Card({
 
                   {/* GTI / Energie-Kosten */}
                   {!isEffect ? (
-                    <div className="gti-core parallax-layer" style={{ '--gti-color': gtiColor }}>
-                      <div className="gti-label">RATING</div>
-                      <div className="gti-value mono" style={{ color: gtiColor }}>{dynamicGti}</div>
-                      <div className="gti-bracket"/>
+                    <div className="gti-core rating-corner parallax-layer" aria-label={`Rating ${dynamicGti}`}>
+                      <div className="gti-value mono">{dynamicGti}</div>
                     </div>
                   ) : (
                     <div className="gti-core parallax-layer" style={{ '--gti-color': 'var(--ep)' }}>
                       <div className="gti-label" style={{ letterSpacing:'1px' }}>KOSTEN</div>
                       <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:'4px' }}>
                         <div style={{ fontSize:'1.1rem', filter:'drop-shadow(0 0 5px var(--ep))', transform:'translateY(-1px)' }}>⚡</div>
-                        <div className="gti-value mono" style={{ color:'var(--ep)' }}>{card.cost}</div>
+                        <div className="gti-value mono" style={{ color:'var(--ep)' }}>{getTacticCost(card)}</div>
                       </div>
                     </div>
                   )}
@@ -645,18 +607,18 @@ const Card = memo(function Card({
                       ) : (isApex || isAnomaly) && card.passiveBuff ? (
                         <div className="apex-passive-info">
                           <b style={{ color: isAnomaly ? '#ff4444' : 'var(--ep)' }}>
-                            +{card.passiveBuff.val + (currentLevel - 1) * 2} {CAT_CONFIG[card.passiveBuff.stat]?.name}
+                             +{card.passiveBuff.val} {CAT_CONFIG[card.passiveBuff.stat]?.name}
                           </b>
                           <small>{isAnomaly ? 'PASSIV-KOMPETENZ' : 'PASSIV-KOMPETENZ'}</small>
                         </div>
                       ) : isEffect ? (
                         <div className="apex-passive-info" style={{ gap:'10px' }}>
                           <b style={{ color:'var(--eff-col)', fontSize:'1.3rem' }}>
-                            +{(card.buffPercent || 0) + (currentLevel - 1) * 2}% {CAT_CONFIG[card.stat]?.name}
+                             +{getTacticBonus(card, null)} {CAT_CONFIG[getTacticStat(card)]?.name}
                           </b>
                           {card.syn && (
                             <small style={{ color:'#aaa', borderTop:'1px solid rgba(255,255,255,0.1)', paddingTop:'5px', width:'100%' }}>
-                              SYNERGIE (x2): {Array.isArray(card.syn) ? card.syn.join(', ') : card.syn}
+                               SIGNATUR +{card.synergyBonus || 6}: {Array.isArray(card.syn) ? card.syn.join(', ') : card.syn}
                             </small>
                           )}
                         </div>
@@ -670,23 +632,7 @@ const Card = memo(function Card({
                   {!isEffect && (
                     <div className="card-stats parallax-layer" style={{ zIndex: 40 }}>
                       {STAT_KEYS.map(k => {
-                        let val = Math.floor(card[k] ?? card.stats?.[k] ?? 0);
-
-                        // ANOMALY RULE: LegitimitÃ¤t ist absolut auf 0 fixiert â€“ kein Buff, kein Level, keine Krise
-                        if (isAnomaly && k === 'legitimacy') {
-                          const fillPct = 0;
-                          return (
-                            <div key={k} className="card-stat" style={{ background: 'rgba(255,0,0,0.08)', border: '1px solid rgba(255,0,0,0.25)' }}>
-                              <div className="stat-header">
-                                <span style={{ display:'flex', alignItems:'center', gap:'4px' }}>{STAT_ICONS[k]} <span>{CAT_CONFIG[k].name}</span></span>
-                                <div style={{ display:'flex', alignItems:'baseline', justifyContent:'flex-end', gap:'3px', flexShrink:0, minWidth:'44px' }}>
-                                  <b className="mono" style={{ color:'var(--lose)', minWidth:'1.8ch', textAlign:'right', display:'inline-block' }}>0</b>
-                                </div>
-                              </div>
-                              <div className="stat-bar-bg"><div className="stat-bar-fill" style={{ width:'0%', background:'var(--lose)' }}/></div>
-                            </div>
-                          );
-                        }
+                        let val = Math.floor(card.stats?.[k] ?? card[k] ?? 0);
 
                         val += (currentLevel - 1) * 2;
 
@@ -696,37 +642,17 @@ const Card = memo(function Card({
                         val += fBuffs[k] || 0;
 
                         let effBonus = 0;
-                        let effPct = 0;
+                        let effLabel = 0;
                         let hasSyn = false;
                         
-                        // Fix: Synergie-Berechnung (x2) für die UI-Anzeige
-                        if (activeEffect && activeEffect.stat === k) {
-                          const eLvl = activeEffect.level || 1;
-                          const basePct = (Number(activeEffect.buffPercent) || 0) + (eLvl - 1) * 2;
-                          
-                          const rawSyn = Array.isArray(activeEffect.syn) ? activeEffect.syn.join(', ') : (activeEffect.syn || '');
-                          const synParts = rawSyn.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-                          const cardNameLow = (card.name || '').toLowerCase();
-                          
-                          hasSyn = synParts.some(part => cardNameLow.includes(part));
-                          
-                          const finalPct = hasSyn ? (basePct * 2) : basePct;
-                          effBonus = Math.floor(val * (finalPct / 100));
-                          effPct = finalPct; // Für Tooltip-Anzeige speichern
+                        if (activeEffect && getTacticStat(activeEffect) === k) {
+                          effBonus = getTacticBonus(activeEffect, card);
+                          effLabel = effBonus;
+                          hasSyn = effBonus > ((Number(activeEffect.bonus) || 0) + ((Number(activeEffect.level) || 1) - 1) * 2);
                         }
                         val += effBonus;
-                        let crisisMult       = 1;
-                        let isCrisisAffected = false;
-
-                        if (activeCrisis) {
-                          if ((activeCrisis.id === 'HYPERINFLATION' && k === 'finance') ||
-                              (activeCrisis.id === 'BLACKOUT'       && k === 'tech')) {
-                            val = 0; isCrisisAffected = true;
-                          } else if (activeCrisis.id === 'NUCLEAR_WAR' && k === 'arsenal')    { crisisMult = 1.5; isCrisisAffected = true; }
-                          else if   (activeCrisis.id === 'ANARCHY'     && k === 'erosion')    { crisisMult = 1.5; isCrisisAffected = true; }
-                          else if   (activeCrisis.id === 'NWO'         && k === 'kingmaking') { crisisMult = 1.5; isCrisisAffected = true; }
-                        }
-                        val = Math.floor(val * crisisMult);
+                        val = Math.min(130, val);
+                        const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
                         const isSelected    = curCategory === k;
                         const isLocked      = lockedStat  === k;
@@ -734,13 +660,12 @@ const Card = memo(function Card({
                         const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : '#fff' };
 
                         const fillPct  = Math.min(100, Math.max(0, val));
-                        const barColor = val >= 100 ? 'var(--apex-pink)' : val >= 90 ? 'var(--ep)' : val >= 70 ? 'var(--win)' : '#444';
+                        const barColor = isCrisisAffected ? 'var(--lose)' : themeColor;
                         
                         const isLeftColumn = STAT_KEYS.indexOf(k) % 2 === 0;
                         const isSynergyActive = highlightSynergyStat === k;
                         
-                        // FIX: Nutzt jetzt die neuen prozent-basierten Bonus-Werte!
-                        const totalBoost  = apexVal + effBonus + (fBuffs[k] || 0);
+                        // Alle Kampfboni sind flach und dadurch exakt vorhersagbar.
                         const boostSources = [];
                         
                         if (apexVal > 0) {
@@ -753,8 +678,7 @@ const Card = memo(function Card({
                           }
                         }
                         if (effBonus > 0 && activeEffect) {
-                           // Clean Tooltip: Zeigt nur den finalen Prozentsatz und Namen
-                           boostSources.push(`+${effPct}% ${activeEffect.name || 'Taktik'}`);
+                           boostSources.push(`+${effLabel} ${activeEffect.name || 'Taktik'}${hasSyn ? ' (Signatur)' : ''}`);
                         }
                         
                         // FIX: Exakte Fraktions-Zuweisung für Anomalien im Tooltip
@@ -767,14 +691,15 @@ const Card = memo(function Card({
                         return (
                           <div
                             key={k}
-                            className={`card-stat ${selectedClass}`}
+                            className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}`}
+                            aria-pressed={isSelected}
                             onClick={isLocked ? undefined : () => onStatClick?.(k)}
                             onMouseEnter={(e) => {
                               setHoveredStat(`${k}_locked`);
                               if (isLocked) {
                                 showTooltip(e, (
                                   <div style={{ background:'rgba(10,10,15,0.98)', backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)', border:'1px solid var(--lose)', padding:'6px 12px', borderRadius:'4px', boxShadow:'0 0 20px rgba(255,0,50,0.6)' }}>
-                                    <div className="mono" style={{ fontSize:'0.65rem', color:'var(--lose)', letterSpacing:'1px', fontWeight:'bold' }}>STAT GESPERRT (COOLDOWN)</div>
+                                    <div className="mono" style={{ fontSize:'0.75rem', color:'var(--lose)', letterSpacing:'1px', fontWeight:'bold' }}>STAT GESPERRT (COOLDOWN)</div>
                                   </div>
                                 ));
                               }
@@ -804,37 +729,19 @@ const Card = memo(function Card({
                               }} />
                             )}
                             <div className="stat-header" style={{ opacity: isLocked ? 0.3 : 1 }}>
-                              <span style={{ 
-  display:'flex', alignItems:'center', gap:'4px', 
-  overflow:'hidden', whiteSpace:'nowrap', textOverflow:'ellipsis' /* FIX: Text bricht sauber ab */
-}}>
-  {STAT_ICONS[k]}
-  <span style={{ overflow:'hidden', textOverflow:'ellipsis' }}>{CAT_CONFIG[k].name}</span> 
-  {isLocked && '🔒'}
-</span>
+                              <GameTerm
+                                term={`stat.${k}`}
+                                pinOnClick={!onStatClick}
+                                hoverDelay={420}
+                                className="card-stat-term"
+                                context={{ line: `${val} aktuell${boostSources.length ? ` · ${boostSources.join(' · ')}` : ''}` }}
+                              >
+                                <span className="card-stat-category">
+                                  <span className="card-stat-icon" aria-hidden="true">{STAT_ICONS[k]}</span>
+                                  <span>{CAT_CONFIG[k].name}</span>
+                                </span>
+                              </GameTerm>
                               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'flex-end', gap:'3px', flexShrink:0, minWidth:'44px' }}>
-                                {totalBoost > 0 && (
-                                  <span
-                                    className="mono"
-                                    style={{ position:'relative', color:'var(--eff-col)', fontSize:'0.62rem', lineHeight:1, cursor:'help' }}
-                                    onMouseEnter={(e) => {
-                                      setHoveredStat(k);
-                                      if (boostSources.length > 0) {
-                                        showTooltip(e, (
-                                          <div style={{ background:'rgba(10,10,15,0.95)', backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)', border:'1px solid var(--win)', borderLeft:'2px solid var(--eff-col)', padding:'5px 10px', borderRadius:'4px', boxShadow:'0 0 15px rgba(0,229,255,0.15)' }}>
-                                            {boostSources.map((s, i) => (
-                                              <div key={i} className="mono" style={{ fontSize:'0.58rem', color:'var(--win)', letterSpacing:'1px', lineHeight:1.6 }}>{s}</div>
-                                            ))}
-                                          </div>
-                                        ));
-                                      }
-                                    }}
-                                    onMouseMove={(e) => { if (boostSources.length > 0 && portalTooltip) showTooltip(e, portalTooltip.content); }}
-                                    onMouseLeave={(e) => { e.stopPropagation(); setHoveredStat(null); setPortalTooltip(null); }}
-                                  >
-                                    +{totalBoost}
-                                  </span>
-                                )}
                                 <b className={`mono ${val >= 100 ? 'stat-val-max' : ''}`}
                                    style={{ ...statStyle, minWidth:'1.8ch', textAlign:'right', display:'inline-block' }}>
                                   {val}
@@ -861,6 +768,8 @@ const Card = memo(function Card({
             </div>
           </div>
         </div>
+
+        {/* Hover Tooltips (Desktop) */}
         {portalTooltip && typeof document !== 'undefined' && createPortal(
           <div style={{
             position: 'fixed',
@@ -873,7 +782,31 @@ const Card = memo(function Card({
           </div>,
           document.getElementById('game-ui') || document.body
         )}
+
+        {/* NEU: Fullscreen Long-Press Inspect Modal (Mobile) */}
+        {showMobileInspect && typeof document !== 'undefined' && createPortal(
+          <div
+            className="glass-overlay active cinematic"
+            style={{
+              position: 'fixed', inset: 0, zIndex: 999999,
+              background: 'rgba(5, 5, 10, 0.96)', backdropFilter: 'blur(15px)', WebkitBackdropFilter: 'blur(15px)',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              pointerEvents: 'auto', touchAction: 'none', perspective: '1500px'
+            }}
+            onPointerDown={(e) => { e.stopPropagation(); setShowMobileInspect(false); try{ playSound('click'); }catch {} }}
+          >
+            <div style={{ position: 'absolute', top: '20px', right: '20px', color: '#fff', fontSize: '0.8rem', letterSpacing: '2px', padding: '10px', fontWeight: 'bold', background: 'rgba(255,255,255,0.1)', borderRadius: '4px' }}>✕ SCHLIESSEN</div>
+
+            {/* context="inventory" sorgt dafür, dass die komplette Karte inkl. Stats gezeigt wird */}
+            <div style={{ width: 'clamp(260px, 85vw, 420px)', aspectRatio: '5/7', pointerEvents: 'none', filter: `drop-shadow(0 0 40px ${themeColor}66)`, transformStyle: 'preserve-3d' }}>
+               <Card card={card} context="inventory" isInspecting={true} disableLongPress={true} customColor={customColor} customArt={customArt} />
+            </div>
+          </div>,
+          document.getElementById('root') || document.body
+        )}
+
       </div>
+    </>
     );
   });
 

@@ -30,7 +30,7 @@ export default function CyberBackground({ color = '#00e5ff' }) {
     const draw = () => {
       ctx.fillStyle = 'rgba(3,1,10,0.025)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.font = `${FONT}px "Roboto Mono", monospace`;
+      ctx.font = `${FONT}px "IBM Plex Mono", monospace`;
 
       drops.forEach((y, i) => {
         const x = i * FONT, yPx = y * FONT;

@@ -3,5 +3,21 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  base: '/aoc/',
+  // Relative assets work in GitHub Pages subdirectories, Electron file:// URLs,
+  // and Capacitor without maintaining a different base path for each target.
+  base: './',
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react-vendor', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            { name: 'supabase-vendor', test: /node_modules[\\/]@supabase[\\/]/, priority: 20 },
+            { name: 'peer-vendor', test: /node_modules[\\/](peerjs|webrtc-adapter)[\\/]/, priority: 20 },
+            { name: 'icons-vendor', test: /node_modules[\\/]lucide-react[\\/]/, priority: 20 },
+          ],
+        },
+      },
+    },
+  },
 })

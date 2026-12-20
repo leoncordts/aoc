@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Card, { getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
+import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
+import { FirstHint, GameTerm } from './HelpSystem';
+
+const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
 
 // ── Configuration & Metadata ──────────────────────────────────────────────
 const NODE_TYPES = {
@@ -23,10 +27,10 @@ const EVENT_DETAILS = {
 
 // ── Sektor Mutationen & Regeln ───────────────────────────────────────────
 const FACTIONS = [
-  { id: 'TECH', name: 'TECH CARTEL', color: '#00e5ff', rule: 'Taktiken kosten -1⚡ / +20% Krisenrisiko' },
-  { id: 'FINANCE', name: 'FINANCE ELITE', color: '#ffd700', rule: '+50% Credits / Heilung kostet 100💳' },
-  { id: 'SHADOW', name: 'SHADOW POWER', color: '#00ff44', rule: 'Team startet mit +3 EP / Gegner kontern oft' },
-  { id: 'HEGEMONY', name: 'HEGEMONY', color: '#ffffff', rule: 'Alle Agenten +10 Legitimität / All-In kostet 10⚡' }
+  { id: 'TECH', name: 'TECH CARTEL', color: '#00e5ff', rule: 'Taktiken kosten -1⚡' },
+  { id: 'FINANCE', name: 'FINANCE ELITE', color: '#ffd700', rule: '+50% Credits / Heilung kostet 100 CR' },
+  { id: 'SHADOW', name: 'SHADOW POWER', color: '#00ff44', rule: 'Start mit +2 EP / Gegner kontern oft' },
+  { id: 'HEGEMONY', name: 'HEGEMONY', color: '#ffffff', rule: '+5 Einfluss-Aura / All-In kostet +1⚡' }
 ];
 
 const getSectorFaction = (sector, seed = 0) => {
@@ -133,7 +137,7 @@ function Corners({ color='var(--win)', size=8 }) {
 }
 
 // ── Node Preview Modal ────────────────────────────────────────────────────
-function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, baseHp = 200, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction }) {
+function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, baseHp = 200, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction, username = 'AGENT' }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [doneHeal, setDoneHeal] = useState(false);
   const actionLockedRef = React.useRef(false);
@@ -150,6 +154,13 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [onClose]);
 
+  const isPaidSafehouse = nodeObj?.type === 'safehouse' && sectorFaction?.id === 'FINANCE';
+  const [myFunding, setMyFunding] = useState(0);
+
+  useEffect(() => {
+    if (isCoop && conn && isPaidSafehouse) sendNetworkMessage(conn, { type: 'SAFEHOUSE_FUNDING', amount: myFunding }, username);
+  }, [myFunding, isCoop, conn, isPaidSafehouse, username]);
+
   if (!nodeObj) return null;
   const n = nodeObj.step;
   const chars = runDeck?.chars || [];
@@ -162,15 +173,8 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
 
   const isBoss = nodeObj.type === 'boss';
   const isElite = nodeObj.type === 'elite';
-  const isPaidSafehouse = nodeObj.type === 'safehouse' && sectorFaction?.id === 'FINANCE';
-  
-  const [myFunding, setMyFunding] = useState(0);
   const totalFunding = myFunding + (partnerFunding || 0);
   const isFullyFunded = !isPaidSafehouse || totalFunding >= 100;
-
-  useEffect(() => {
-    if (isCoop && conn && isPaidSafehouse) conn.send({ type: 'SAFEHOUSE_FUNDING', amount: myFunding });
-  }, [myFunding, isCoop, conn, isPaidSafehouse]);
 
   let actualDiff = 1;
   if (sector === 1)      actualDiff = isBoss ? 3 : (isElite ? 2 : 1);
@@ -178,7 +182,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
   else actualDiff = 4;
 
-  const diffNames = ['','TRAINEE','OPERATIVE','EXECUTIVE','ARCHITECT'];
+  const diffNames = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'];
   const diffColors = ['','var(--win)','var(--ep)','var(--r-epi)','var(--lose)'];
   
   const sIdx = Math.min(sector, 5) - 1; 
@@ -241,13 +245,13 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
         
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
           <div>
-            <div className="mono" style={{fontSize:'0.52rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
-            <div style={{fontFamily:"'Rajdhani',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
-              {done ? '✓ CLEARED' : `${info.icon} ${info.label}`}
+            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
+            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
+              {done ? '✓ CLEARED' : <>{info.icon} <GameTerm term={nodeTermId(nodeObj.type)}>{info.label}</GameTerm></>}
             </div>
-            <div className="mono" style={{fontSize:'0.58rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
+            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
           </div>
-          <button onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'Roboto Mono',monospace",fontSize:'0.6rem',letterSpacing:'2px'}}>✕</button>
+          <button onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
         </div>
 
         {done ? (
@@ -270,13 +274,13 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                  {isPaidSafehouse && (
                    <div style={{padding:'20px',background:'rgba(255,215,0,0.05)',border:'1px solid rgba(255,215,0,0.2)',borderRadius:'8px'}}>
                      <div className="mono" style={{fontSize:'0.8rem',color:'#ffd700',letterSpacing:'2px',marginBottom:'15px',textAlign:'center'}}>
-                       💳 REPARATUR-KOSTEN: 100 CREDITS
+                       REPARATUR-KOSTEN: 100 CREDITS
                      </div>
                      
                      {isCoop ? (
                        <div style={{display:'flex',flexDirection:'column',gap:'15px'}}>
                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                           <span className="mono" style={{fontSize:'0.7rem',color:'#fff'}}>DEIN BEITRAG:</span>
+                           <span className="mono" style={{fontSize:'0.75rem',color:'#fff'}}>DEIN BEITRAG:</span>
                            <div style={{display:'flex',alignItems:'center',gap:'10px'}}>
                              <button disabled={myFunding<=0} onClick={() => setMyFunding(Math.max(0, myFunding-10))} style={{background:'#222',color:'#fff',border:'1px solid #444',padding:'4px 10px',cursor:myFunding<=0?'not-allowed':'pointer'}}>-</button>
                              <span className="mono" style={{fontSize:'1.2rem',color:'var(--win)',width:'40px',textAlign:'center'}}>{myFunding}</span>
@@ -284,23 +288,23 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                            </div>
                          </div>
                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                           <span className="mono" style={{fontSize:'0.7rem',color:'#fff'}}>PARTNER BEITRAG:</span>
-                           <span className="mono" style={{fontSize:'1.2rem',color:'#bc13fe',width:'90px',textAlign:'right'}}>{partnerFunding} 💳</span>
+                           <span className="mono" style={{fontSize:'0.75rem',color:'#fff'}}>PARTNER BEITRAG:</span>
+                           <span className="mono" style={{fontSize:'1.2rem',color:'#bc13fe',width:'90px',textAlign:'right'}}>{partnerFunding} CR</span>
                          </div>
                          <div style={{height:'8px',background:'#111',borderRadius:'4px',overflow:'hidden',display:'flex'}}>
                            <div style={{width:`${myFunding}%`,background:'var(--win)',transition:'width 0.2s'}}/>
                            <div style={{width:`${partnerFunding}%`,background:'#bc13fe',transition:'width 0.2s'}}/>
                          </div>
-                         <div className="mono" style={{textAlign:'center',color:isFullyFunded?'#00ff44':'#ff0055',fontSize:'0.7rem',marginTop:'5px'}}>
-                           {isFullyFunded ? '✓ FUNDS SECURED' : `FEHLT: ${100 - totalFunding} 💳`}
+                         <div className="mono" style={{textAlign:'center',color:isFullyFunded?'#00ff44':'#ff0055',fontSize:'0.75rem',marginTop:'5px'}}>
+                           {isFullyFunded ? 'FUNDS SECURED' : `FEHLT: ${100 - totalFunding} CR`}
                          </div>
                        </div>
                      ) : (
                        <div style={{textAlign:'center'}}>
                          <div className="mono" style={{fontSize:'1.2rem',color:credits>=100?'#00ff44':'#ff0055',marginBottom:'10px'}}>
-                           KONTO: {credits} 💳
+                           KONTO: {credits} CR
                          </div>
-                         <div className="mono" style={{fontSize:'0.7rem',color:'#888'}}>
+                         <div className="mono" style={{fontSize:'0.75rem',color:'#888'}}>
                            {credits>=100 ? 'Ausreichend Credits vorhanden.' : 'Nicht genügend Credits für eine Reparatur.'}
                          </div>
                        </div>
@@ -312,7 +316,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                <>
                  <div style={{display:'flex',gap:'8px',marginBottom:'16px',flexWrap:'wrap'}}>
                   <div style={{padding:'6px 14px',background:`${diffColors[actualDiff]}15`,border:`1px solid ${diffColors[actualDiff]}44`,borderLeft:`3px solid ${diffColors[actualDiff]}`}}>
-                    <div className="mono" style={{fontSize:'0.48rem',color:'rgba(255,255,255,0.28)',letterSpacing:'2px'}}>THREAT LEVEL</div>
+                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.28)',letterSpacing:'2px'}}>THREAT LEVEL</div>
                     <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem',letterSpacing:'3px'}}>{diffNames[actualDiff]}</div>
                   </div>
                  </div>
@@ -335,9 +339,9 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
           </div>
 
                  <div style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
-                    <div className="mono" style={{fontSize:'0.5rem',color:'rgba(0,229,255,0.6)',letterSpacing:'2px',marginBottom:'8px'}}>▸ ERWARTETE BELOHNUNG BEI SIEG</div>
+                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.6)',letterSpacing:'2px',marginBottom:'8px'}}>▸ ERWARTETE BELOHNUNG BEI SIEG</div>
                     <div style={{display:'flex', gap:'15px', flexWrap:'wrap', alignItems: 'center'}}>
-                      <div style={{fontSize:'0.9rem', color:'#fff'}}><b>+{creditGain}</b> 💳</div>
+                      <div style={{fontSize:'0.9rem', color:'#fff'}}><b>+{creditGain}</b> CR</div>
                       <div style={{fontSize:'0.9rem', color:'#bc13fe'}}><b>+{spGain}</b> SP ⏫</div>
                       {packReward && (
                         <div style={{fontSize:'0.85rem', color:'var(--apex-pink)', padding: '2px 8px', background: 'rgba(255,0,127,0.1)', borderRadius: '4px', border: '1px solid rgba(255,0,127,0.3)'}}>
@@ -357,7 +361,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                 style={{
                   flex:1, padding:'20px', background:'rgba(255,255,255,0.03)', 
                   border:'1px solid #3a4a5a', color:'#889', 
-                  fontFamily:"'Roboto Mono',monospace", fontSize:'0.9rem', fontWeight:600, 
+                  fontFamily:"'IBM Plex Mono',monospace", fontSize:'0.9rem', fontWeight:600, 
                   letterSpacing:'3px', cursor: (myNodeReady || isProcessing) ? 'not-allowed' : 'pointer', 
                   opacity: (myNodeReady || isProcessing) ? 0.4 : 1, transition: 'all 0.2s'
                 }}
@@ -373,7 +377,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                     background: myNodeReady ? 'transparent' : (doneHeal ? 'rgba(0,255,68,0.2)' : `${info.color}22`),
                     border:`2px solid ${myNodeReady ? '#555' : (doneHeal ? '#00ff44' : info.color)}`,
                     color: myNodeReady ? '#888' : '#fff',
-                    fontFamily:"'Roboto Mono',monospace", fontSize:'1.2rem', fontWeight:900, 
+                    fontFamily:"'IBM Plex Mono',monospace", fontSize:'1.2rem', fontWeight:900, 
                     letterSpacing:'6px', 
                     cursor: (myNodeReady || isProcessing || doneHeal || (isPaidSafehouse && !isFullyFunded && isCoop) || (isPaidSafehouse && !isCoop && credits < 100)) ? 'not-allowed' : 'pointer',
                     opacity: (isPaidSafehouse && !isFullyFunded && isCoop) || (isPaidSafehouse && !isCoop && credits < 100) ? 0.4 : 1,
@@ -418,7 +422,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
   else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
   else actualDiff = 4;
 
-  const threatName = ['','TRAINEE','OPERATIVE','EXECUTIVE','ARCHITECT'][actualDiff];
+  const threatName = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'][actualDiff];
   const done    = n < currentNode;
   const active  = n === currentNode;
   
@@ -431,8 +435,11 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
   const isLocked = n > currentNode;
   const isBlocked = active && reachableIds && !reachableIds.has(nodeObj.id);
 
-  const outer = active ? 160 : done ? 80 : n === 7 ? 140 : 120;
-  const inner = active ? 125 : done ? 65 : n === 7 ? 110 : 95;
+  const outerBase = active ? 160 : done ? 80 : n === 7 ? 140 : 120;
+  const innerBase = active ? 125 : done ? 65 : n === 7 ? 110 : 95;
+  const mScale = isMobile ? 0.55 : 1;
+  const outer = Math.round(outerBase * mScale);
+  const inner = Math.round(innerBase * mScale);
   const color = isBypassed ? '#333' : done ? '#1a4a2a' : info.color;
 
   const ttPos = n === 7
@@ -477,10 +484,10 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
           `}</style>
 
           <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:'12px'}}>
-            <div style={{fontFamily:"'Rajdhani',sans-serif",fontWeight:900,fontSize:'1.4rem',color:info.color,letterSpacing:'2px',textShadow:`0 0 12px ${info.glow}`}}>
+            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:'1.4rem',color:info.color,letterSpacing:'2px',textShadow:`0 0 12px ${info.glow}`}}>
               {info.icon} {info.label}
             </div>
-            <div className="mono" style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.28)',letterSpacing:'1px'}}>N{n}/7</div>
+            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.28)',letterSpacing:'1px'}}>N{n}/7</div>
           </div>
 
           <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.38)',marginBottom:'12px',letterSpacing:'1px',whiteSpace:'normal',lineHeight:1.5}}>
@@ -493,7 +500,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
                 {evData.desc}
               </div>
               <div style={{padding:'8px 12px',background:`${info.color}14`,borderLeft:`2px solid ${info.color}`,display:'flex',gap:'10px',alignItems:'center'}}>
-                <span className="mono" style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.28)'}}>EFFEKT:</span>
+                <span className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.28)'}}>EFFEKT:</span>
                 <span className="mono" style={{fontSize:'0.85rem',color:info.color,fontWeight:700}}>{evData.reward}</span>
               </div>
             </>
@@ -504,7 +511,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
                 ['STATUS', active?'EINTRETEN':'VERFÜGBAR'],
               ].map(([l,v])=>(
                 <div key={l} style={{padding:'8px 10px',background:'rgba(0,0,0,0.5)',border:'1px solid rgba(255,255,255,0.05)'}}>
-                  <div className="mono" style={{fontSize:'0.6rem',color:'rgba(255,255,255,0.22)',letterSpacing:'1px'}}>{l}</div>
+                  <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.22)',letterSpacing:'1px'}}>{l}</div>
                   <div className="mono" style={{fontSize:'0.85rem',color:info.color,fontWeight:700,marginTop:'4px'}}>{v}</div>
                 </div>
               ))}
@@ -545,7 +552,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
           position:'relative', zIndex:1,
         }}>
           <div style={{
-            fontSize: done?'1.5rem':active?'2.2rem':n===5?'2rem':'1.8rem',
+            fontSize: isMobile ? (done?'0.85rem':active?'1.2rem':'1rem') : (done?'1.5rem':active?'2.2rem':n===5?'2rem':'1.8rem'),
             color: isBypassed ? '#444' : done?'#2a6a3a':info.color, lineHeight:1,
             textShadow: active?`0 0 18px ${info.color}`:'none',
             transform: hovered && !done ? 'scale(1.1)' : 'scale(1)',
@@ -555,7 +562,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
           </div>
 
           {isCoop && myVote === nodeObj.id && (
-            <div style={{position:'absolute',top:'-13px',left:'-13px',background:'var(--win)',color:'#000',fontSize:'0.55rem',fontWeight:900,padding:'2px 6px',borderRadius:'3px',zIndex:10,boxShadow:'0 0 8px var(--win)',letterSpacing:'1px'}}>DU</div>
+            <div style={{position:'absolute',top:'-13px',left:'-13px',background:'var(--win)',color:'#000',fontSize:'0.75rem',fontWeight:900,padding:'2px 6px',borderRadius:'3px',zIndex:10,boxShadow:'0 0 8px var(--win)',letterSpacing:'1px'}}>DU</div>
           )}
           {isCoop && partnerVotes && partnerVotes.filter(v => v.nodeId === nodeObj.id).map((vote, idx) => {
              // Verteilt die Badges dynamisch auf die anderen Ecken (Oben rechts, unten rechts, unten links)
@@ -566,7 +573,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
              ];
              const pos = positions[idx % positions.length];
              return (
-               <div key={vote.username} style={{position:'absolute', ...pos, background:'var(--ep)',color:'#000',fontSize:'0.55rem',fontWeight:900,padding:'2px 6px',borderRadius:'3px',zIndex:10,boxShadow:'0 0 8px var(--ep)',letterSpacing:'1px', whiteSpace: 'nowrap'}}>
+               <div key={vote.username} style={{position:'absolute', ...pos, background:'var(--ep)',color:'#000',fontSize:'0.75rem',fontWeight:900,padding:'2px 6px',borderRadius:'3px',zIndex:10,boxShadow:'0 0 8px var(--ep)',letterSpacing:'1px', whiteSpace: 'nowrap'}}>
                  {vote.username.substring(0,8).toUpperCase()}
                </div>
              );
@@ -576,8 +583,8 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 
       <div className="mono" style={{
         position:'absolute', top:'100%', left:'50%', transform:'translateX(-50%)',
-        marginTop:'8px', whiteSpace:'nowrap',
-        fontSize:'0.75rem', color:done?'#2a6a3a':active?'#fff':color,
+        marginTop: isMobile ? '4px' : '8px', whiteSpace:'nowrap',
+        fontSize: '0.75rem', color:done?'#2a6a3a':active?'#fff':color,
         letterSpacing:'2px', fontWeight:active?700:400,
         textShadow:active?`0 0 10px ${info.color}`:'none',
         transition:'all 0.25s',
@@ -729,7 +736,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '22px', flexShrink: 0 }}>
           {card?.gti != null && card?.type !== 'effect' && card?.buff === undefined ? (
             <>
-              <div className="mono" style={{ fontSize: '0.55rem', color: `rgba(${tc}, 0.5)`, letterSpacing: '1px', lineHeight: 1 }}>GTI</div>
+              <div className="mono" style={{ fontSize: '0.75rem', color: `rgba(${tc}, 0.5)`, letterSpacing: '1px', lineHeight: 1 }}>GTI</div>
               <div className="mono" style={{ fontSize: '0.85rem', fontWeight: 700, color: `rgba(${tc}, 1)`, lineHeight: 1, textShadow: `0 0 6px rgba(${tc}, 0.6)` }}>{card.gti}</div>
             </>
           ) : (
@@ -742,7 +749,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           isAnomaly && factions.length > 1 ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1px', width: '18px', flexShrink: 0 }}>
               <div className="mono" style={{ fontSize: '0.75rem', color: `rgba(${tc}, 1)`, textShadow: `0 0 6px rgba(${tc}, 0.6)`, lineHeight: 1 }}>{getFactionIcon(factions[0])}</div>
-              <div className="mono" style={{ fontSize: '0.55rem', color: `rgba(${tc}, 0.45)`, lineHeight: 1 }}>×</div>
+              <div className="mono" style={{ fontSize: '0.75rem', color: `rgba(${tc}, 0.45)`, lineHeight: 1 }}>×</div>
               <div className="mono" style={{ fontSize: '0.75rem', color: `rgba(${tc}, 1)`, textShadow: `0 0 6px rgba(${tc}, 0.6)`, lineHeight: 1 }}>{getFactionIcon(factions[1])}</div>
             </div>
           ) : (
@@ -750,12 +757,12 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           )
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: card ? '#fff' : '#444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: card ? '#fff' : '#444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {card ? card.name.toUpperCase() : '--- LEERER SLOT ---'}
           </div>
         </div>
-        {card && <div className="mono" style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}>L{card.level || 1}</div>}
-        {locked && <div className="mono" style={{ fontSize: '0.45rem', color: `rgba(${tc}, 1)`, letterSpacing: '1px', flexShrink: 0 }}>[KERNEL]</div>}
+        {card && <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}>L{card.level || 1}</div>}
+        {locked && <div className="mono" style={{ fontSize: '0.75rem', color: `rgba(${tc}, 1)`, letterSpacing: '1px', flexShrink: 0 }}>[KERNEL]</div>}
         {isSelected && <div style={{ position: 'absolute', inset: 0, border: `1px solid rgba(${tc}, 1)`, animation: 'pulse 1s infinite', pointerEvents: 'none' }} />}
         {isGlitching && (
           <>
@@ -830,7 +837,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         if (isHost) {
             const syncMsg = { type: 'MAP_VOTE_SYNC', ledger: next, epoch: voteEpoch };
             if (broadcast) broadcast(syncMsg);
-            else if (conn) conn.send(syncMsg);
+            else sendNetworkMessage(conn, syncMsg, username);
         }
         return next;
       });
@@ -861,7 +868,10 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
 
   React.useEffect(() => {
     if (!conn) return;
-    const onData = (data) => handleMapNetworkData(data);
+    const onData = (data) => {
+      const validated = validateNetworkMessage(data);
+      if (validated) handleMapNetworkData(validated);
+    };
     conn.on('data', onData);
     return () => conn.off('data', onData);
   }, [conn, handleMapNetworkData]);
@@ -889,7 +899,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       setPathHistory(newPath);
       localStorage.setItem('aoc_path_' + roguelikeRun.seed, JSON.stringify(newPath));
       if (broadcast) broadcast({ type: 'PATH_SYNC', path: newPath });
-      else if (conn) conn.send({ type: 'PATH_SYNC', path: newPath });
+      else sendNetworkMessage(conn, { type: 'PATH_SYNC', path: newPath }, username);
 
       if (NODE_TYPES[node.type].type === 'event') {
         onStartEvent(node);
@@ -910,7 +920,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         if (Object.keys(voteLedgerRef.current).length > 0) {
             const syncMsg = { type: 'MAP_VOTE_SYNC', ledger: voteLedgerRef.current, epoch: voteEpoch };
             if (typeof broadcast === 'function') broadcast(syncMsg);
-            else if (conn) conn.send(syncMsg);
+            else sendNetworkMessage(conn, syncMsg, username);
         }
     }, 3000);
     return () => clearInterval(syncTimer);
@@ -943,7 +953,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
 
       // Sende das Resultat inkl. Epoch an alle Clients
       if (broadcast) broadcast({ type: 'MAP_VOTE_RESOLVE', nodeId: chosenId, epoch: voteEpoch });
-      else if (conn) conn.send({ type: 'MAP_VOTE_RESOLVE', nodeId: chosenId, epoch: voteEpoch });
+      else sendNetworkMessage(conn, { type: 'MAP_VOTE_RESOLVE', nodeId: chosenId, epoch: voteEpoch }, username);
 
       const chosenNode = layoutRef.current?.flat().find(n => n.id === chosenId);
       setSelectedNodeObj(chosenNode || null);
@@ -988,7 +998,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     const votePayload = { type: 'MAP_VOTE', nodeId: nodeObj.id, username: safeUsername, epoch: voteEpoch };
     
     if (broadcast) broadcast(votePayload);
-    else if (conn) conn.send(votePayload);
+    else sendNetworkMessage(conn, votePayload, username);
     
     // Host registriert sich zusätzlich direkt ins Ledger und synct
     if (isHost) {
@@ -996,7 +1006,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             const next = { ...prev, [safeUsername]: nodeObj.id };
             const syncMsg = { type: 'MAP_VOTE_SYNC', ledger: next, epoch: voteEpoch };
             if (broadcast) broadcast(syncMsg);
-            else if (conn) conn.send(syncMsg);
+            else sendNetworkMessage(conn, syncMsg, username);
             return next;
         });
     }
@@ -1007,13 +1017,13 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     .map(([usr, nId]) => ({ username: usr, nodeId: nId }));
 
   return (
-    <div style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'Roboto Mono',monospace"}}>
-      <div className="top-bar" style={{position:'relative',zIndex:2,padding:'15px 25px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${sectorFaction.color}44`,background:'rgba(5,0,12,0.8)',backdropFilter:'blur(10px)',flexShrink:0,marginBottom:0}}>
+    <div className="roguelike-map-screen" style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
+      <div className="top-bar roguelike-map-header" style={{position:'relative',zIndex:2,padding:'15px 25px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${sectorFaction.color}44`,background:'rgba(5,0,12,0.8)',backdropFilter:'blur(10px)',flexShrink:0,marginBottom:0}}>
         <div>
-          <div style={{fontFamily:"'Rajdhani',sans-serif",fontWeight:900,fontSize:'1.4rem',letterSpacing:'4px',color:sectorFaction.color,textShadow:`0 0 12px ${sectorFaction.color}66`}}>⬡ {sectorFaction.name} SEKTOR</div>
-          <div className="mono" style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.5)',letterSpacing:'3px',marginTop:'4px', display:'flex', alignItems:'center', gap:'10px', flexWrap:'wrap'}}>
+          <div className="roguelike-map-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:'1.4rem',letterSpacing:'4px',color:sectorFaction.color,textShadow:`0 0 12px ${sectorFaction.color}66`}}>{sectorFaction.name} · SEKTOR {sector}</div>
+          <div className="mono roguelike-map-meta" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.5)',letterSpacing:'3px',marginTop:'4px', display:'flex', alignItems:'center', gap:'10px', flexWrap:'wrap'}}>
              <span>SEKTOR {sector} // RUN AKTIV</span>
-             <span style={{background:'rgba(0,0,0,0.5)', padding:'2px 8px', borderRadius:'4px', border:`1px solid ${sectorFaction.color}44`, color:sectorFaction.color}}>
+             <span className="roguelike-map-rule" style={{background:'rgba(0,0,0,0.5)', padding:'2px 8px', borderRadius:'4px', border:`1px solid ${sectorFaction.color}44`, color:sectorFaction.color}}>
                 REGEL: {sectorFaction.rule}
              </span>
           </div>
@@ -1033,6 +1043,11 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       </div>
 
       <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,display:'flex',overflow:'hidden'}}>
+        <div style={{ position:'absolute', top:8, left:'50%', transform:'translateX(-50%)', zIndex:600, width:'min(520px,70vw)' }}>
+          <FirstHint id="run-map" title="RUN-ZUSTAND BLEIBT BESTEHEN">
+            HP bleiben nach einem Node verloren. Prüfe Risiko und Belohnung per Klick auf den Node.
+          </FirstHint>
+        </div>
         {/* MOBILE OPTIMIZATION START: Sidebar Toggle Button (nur auf Mobile) */}
         {isMobile && (
           <button
@@ -1042,8 +1057,8 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               zIndex: 500, background: 'rgba(5,0,12,0.95)',
               border: '1px solid rgba(188,19,254,0.4)', borderLeft: 'none',
               borderRadius: '0 6px 6px 0',
-              color: '#bc13fe', fontFamily: "'Roboto Mono',monospace",
-              fontSize: '0.45rem', letterSpacing: '2px', cursor: 'pointer',
+              color: '#bc13fe', fontFamily: "'IBM Plex Mono',monospace",
+              fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer',
               padding: '12px 4px', writingMode: 'vertical-rl',
               textOrientation: 'mixed',
             }}
@@ -1076,15 +1091,15 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           pointerEvents: 'all'
         }}>
           {avatarCard && (
-            <div style={{marginBottom:'15px',padding:'12px',background:'rgba(188,19,254,0.06)',border:'1px solid rgba(188,19,254,0.14)',borderLeft:'3px solid #bc13fe',flexShrink:0}}>
-              <div className="mono" style={{fontSize:'0.6rem',color:'rgba(188,19,254,0.5)',letterSpacing:'2px',marginBottom:'4px'}}>▸ GHOST AGENT</div>
-              <div style={{fontFamily:"'Rajdhani',sans-serif",fontWeight:700,color:'#bc13fe',fontSize:'1.2rem',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{avatarCard.name}</div>
-              <div className="mono" style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.3)',marginTop:'4px'}}>GTI {avatarCard.gti} // SP {avatarCard.sp??0}</div>
+            <div className="map-agent-summary" style={{marginBottom:'15px',padding:'12px',background:'rgba(188,19,254,0.06)',border:'1px solid rgba(188,19,254,0.14)',borderLeft:'3px solid #bc13fe',flexShrink:0}}>
+              <div className="mono" style={{fontSize:'0.75rem',color:'rgba(188,19,254,0.5)',letterSpacing:'2px',marginBottom:'4px'}}>▸ GHOST AGENT</div>
+              <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:700,color:'#bc13fe',fontSize:'1.2rem',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{avatarCard.name}</div>
+              <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',marginTop:'4px'}}><GameTerm term="resource.gti">GTI</GameTerm> {avatarCard.gti} // <GameTerm term="resource.sp">SP</GameTerm> {avatarCard.sp??0}</div>
             </div>
           )}
-          <div style={{marginBottom:'15px',padding:'12px',background:'rgba(0,0,0,0.4)',border:`1px solid ${hpColor}18`,borderLeft:`2px solid ${hpColor}`,flexShrink:0}}>
+          <div className="map-health-summary" style={{marginBottom:'15px',padding:'12px',background:'rgba(0,0,0,0.4)',border:`1px solid ${hpColor}18`,borderLeft:`2px solid ${hpColor}`,flexShrink:0}}>
             <div style={{display:'flex',justifyContent:'space-between',marginBottom:'8px'}}>
-              <span className="mono" style={{fontSize:'0.7rem',color:'rgba(255,255,255,0.3)',letterSpacing:'2px'}}>HP</span>
+              <span className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'2px'}}><GameTerm term="resource.hp">HP</GameTerm></span>
               <span className="mono" style={{color:hpColor,fontWeight:700,fontSize:'1rem'}}>{currentHP}/{maxHP}</span>
             </div>
             <div style={{height:'6px',background:'rgba(255,255,255,0.05)',borderRadius:'3px',overflow:'hidden'}}>
@@ -1092,9 +1107,20 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             </div>
           </div>
 
+          <div className="map-score-summary" style={{marginBottom:'15px',padding:'10px 12px',background:'rgba(188,19,254,0.05)',border:'1px solid rgba(188,19,254,0.16)',display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',flexShrink:0}}>
+            <div>
+              <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.35)',letterSpacing:'2px'}}>RUN SCORE</div>
+              <div className="mono" style={{fontSize:'0.9rem',color:'#d58aff',fontWeight:900}}>{roguelikeRun.stats?.score || 0}</div>
+            </div>
+            <div>
+              <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.35)',letterSpacing:'2px'}}>FLAWLESS</div>
+              <div className="mono" style={{fontSize:'0.9rem',color:'#00ff88',fontWeight:900}}>x{roguelikeRun.stats?.flawlessStreak || 0}</div>
+            </div>
+          </div>
+
           {(roguelikeRun.augments && roguelikeRun.augments.length > 0) && (
-            <div style={{ marginBottom: '15px', flexShrink: 0 }}>
-               <div className="mono" style={{fontSize:'0.55rem', color:'rgba(255,255,255,0.5)', letterSpacing:'2px', marginBottom: '6px'}}>▸ ACTIVE BOOSTS & UPLINKS</div>
+            <div className="map-augment-summary" style={{ marginBottom: '15px', flexShrink: 0 }}>
+               <div className="mono" style={{fontSize:'0.75rem', color:'rgba(255,255,255,0.5)', letterSpacing:'2px', marginBottom: '6px'}}>▸ ACTIVE BOOSTS & UPLINKS</div>
                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                  {roguelikeRun.augments.map(mod => {
                     const isSyn = mod.type === 'synergy';
@@ -1115,9 +1141,9 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             </div>
           )}
 
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '15px', overflowY: 'auto', paddingRight: '5px' }}>
+          <div className="map-deck-summary" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '15px', overflowY: 'auto', paddingRight: '5px' }}>
              <div>
-                <div className="mono" style={{fontSize:'0.55rem', color:'var(--win)', letterSpacing:'2px', marginBottom: '6px', opacity: 0.6}}>▸ ACTIVE_STACK // AGENTS</div>
+                <div className="mono" style={{fontSize:'0.75rem', color:'var(--win)', letterSpacing:'2px', marginBottom: '6px', opacity: 0.6}}>▸ ACTIVE_STACK // AGENTS</div>
                 {renderMiniChip(chars[0], 'deck', 'chars', 0, true)} 
                 {Array.from({ length: Math.max(5, chars.length - 1) }).map((_, i) => (
                   renderMiniChip(chars[i+1], 'deck', 'chars', i+1)
@@ -1125,7 +1151,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
              </div>
 
              <div>
-                <div className="mono" style={{fontSize:'0.55rem', color:'var(--eff-col)', letterSpacing:'2px', marginBottom: '6px', opacity: 0.6}}>▸ ACTIVE_STACK // TAKTIKEN</div>
+                <div className="mono" style={{fontSize:'0.75rem', color:'var(--eff-col)', letterSpacing:'2px', marginBottom: '6px', opacity: 0.6}}>▸ ACTIVE_STACK // TAKTIKEN</div>
                 {Array.from({ length: Math.max(2, effs.length) }).map((_, i) => (
                   renderMiniChip(effs[i], 'deck', 'effs', i)
                 ))}
@@ -1137,7 +1163,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                    const vaultSize = 2 + vaultExpansions;
                    return (
                      <>
-                        <div className="mono" style={{fontSize:'0.55rem', color:'rgba(255,255,255,0.4)', letterSpacing:'2px', marginBottom: '6px', display: 'flex', justifyContent: 'space-between'}}>
+                        <div className="mono" style={{fontSize:'0.75rem', color:'rgba(255,255,255,0.4)', letterSpacing:'2px', marginBottom: '6px', display: 'flex', justifyContent: 'space-between'}}>
                           <span>▸ ENCRYPTION_VAULT</span>
                           <span>{bank.length}/{vaultSize}</span>
                         </div>
@@ -1167,9 +1193,9 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         </div>
 
         <div className="rl-map-content" style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',padding:'14px 18px 12px',gap:'10px'}}>
-          <div style={{position:'relative',flex:1,background:`radial-gradient(circle at 50% 50%, ${sectorFaction.color}0a 0%, rgba(4,2,10,0.9) 70%)`,backdropFilter:'blur(8px)',border:`1px solid ${sectorFaction.color}33`,display:'flex',flexDirection:'column',overflow:'visible',minHeight:0}}>
+          <div className="map-network" style={{position:'relative',flex:1,background:`radial-gradient(circle at 50% 50%, ${sectorFaction.color}0a 0%, rgba(4,2,10,0.9) 70%)`,backdropFilter:'blur(8px)',border:`1px solid ${sectorFaction.color}33`,display:'flex',flexDirection:'column',overflow:'visible',minHeight:0}}>
             <Corners color={sectorFaction.color} size={8}/>
-            <div className="mono" style={{fontSize:'0.7rem',color:'rgba(255,255,255,0.4)',letterSpacing:'4px',padding:'15px 25px 0',flexShrink:0}}>
+            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',letterSpacing:'4px',padding:'15px 25px 0',flexShrink:0}}>
               ▸ SEKTOR {sector} // NODE {node}/7 // {sectorFaction.name} NETZWERK
             </div>
 
@@ -1186,7 +1212,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                   {layout.map((column, colIdx) => (
                     <div key={colIdx} style={{
                       display: 'flex', flexDirection: 'row',
-                      justifyContent: 'center', gap: '16px',
+                      justifyContent: 'center', gap: '10px',
                       width: '100%', position: 'relative', zIndex: 10,
                     }}>
                       {/* Horizontale Verbindungslinie zwischen Spalten (vertikaler Connector) */}
@@ -1316,7 +1342,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             borderLeft:`4px solid ${isCoop ? 'var(--ep)' : 'var(--apex-pink)'}`,
             display:'flex', alignItems:'center', justifyContent:'space-between', gap:'20px',
           }}>
-            <div className="mono" style={{fontSize:'0.7rem',color:'rgba(255,255,255,0.22)',letterSpacing:'2px',whiteSpace:'nowrap',flexShrink:0}}>
+            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.22)',letterSpacing:'2px',whiteSpace:'nowrap',flexShrink:0}}>
               ▸ {isCoop ? 'CO-OP ABSTIMMUNG' : 'PFAD WÄHLEN'}
             </div>
 
@@ -1325,7 +1351,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 {/* ICH VOTE STATUS */}
                 <div style={{ display:'flex',alignItems:'center',gap:'10px',padding:'8px 16px', background: myVote ? `rgba(0,229,255,0.1)` : 'transparent', border:`1px solid ${myVote ? 'var(--win)' : 'rgba(255,255,255,0.09)'}`, borderRadius:'4px',transition:'all 0.35s' }}>
                   <div style={{width:'8px',height:'8px',borderRadius:'50%',background:myVote?'var(--win)':'rgba(255,255,255,0.15)',boxShadow:myVote?`0 0 10px var(--win)`:'none',transition:'all 0.35s',flexShrink:0}}/>
-                  <span className="mono" style={{fontSize:'0.65rem',color:myVote?'var(--win)':'rgba(255,255,255,0.28)',letterSpacing:'1px',whiteSpace:'nowrap'}}>
+                  <span className="mono" style={{fontSize:'0.75rem',color:myVote?'var(--win)':'rgba(255,255,255,0.28)',letterSpacing:'1px',whiteSpace:'nowrap'}}>
                     ICH — {myVote ? 'VOTE ✓' : 'WARTE...'}
                   </span>
                 </div>
@@ -1348,7 +1374,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                         boxShadow: vActive ? `0 0 10px var(--ep)` : 'none', 
                         flexShrink:0 
                       }}/>
-                      <span className="mono" style={{ fontSize:'0.6rem', color: vActive ? '#fff' : 'rgba(255,255,255,0.2)', letterSpacing:'1px', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
+                      <span className="mono" style={{ fontSize:'0.75rem', color: vActive ? '#fff' : 'rgba(255,255,255,0.2)', letterSpacing:'1px', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>
                         {vActive ? pVote.username.toUpperCase() : `WARTE AUF P${i+2}...`}
                       </span>
                     </div>
@@ -1356,13 +1382,13 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 })}
 
                   {myVote && derivedPartnerVotes.length === (squadSize - 1) && (
-                  <div className="mono" style={{fontSize:'0.65rem',color:'var(--apex-pink)',letterSpacing:'2px',animation:'pulse 0.8s infinite'}}>
+                  <div className="mono" style={{fontSize:'0.75rem',color:'var(--apex-pink)',letterSpacing:'2px',animation:'pulse 0.8s infinite'}}>
                     ▸ RESOLVING...
                   </div>
                 )}
               </div>
             ) : (
-              <div className="mono" style={{fontSize:'0.7rem',color:'rgba(255,255,255,0.18)',letterSpacing:'1px'}}>
+              <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.18)',letterSpacing:'1px'}}>
                 {/* MOBILE OPTIMIZATION START */}
                 {isMobile ? 'Tap auf aktiven Node für Details' : 'Hover für Details · Klick zum Eintreten'}
                 {/* MOBILE OPTIMIZATION END */}
@@ -1385,7 +1411,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         else if (sector === 2) diff = isBoss ? 3 : isElite ? 3 : 2;
         else if (sector === 3) diff = isBoss ? 4 : isElite ? 4 : 3;
         else diff = 4;
-        const threatName = ['','TRAINEE','OPERATIVE','EXECUTIVE','ARCHITECT'][diff];
+        const threatName = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'][diff];
         return (
           <>
             <div
@@ -1405,10 +1431,10 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <div style={{ width: '40px', height: '4px', background: 'rgba(255,255,255,0.2)', borderRadius: '2px', margin: '0 auto 16px' }} />
               {/* Node Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <div style={{ fontFamily: "'Rajdhani',sans-serif", fontWeight: 900, fontSize: '1.5rem', color: bInfo.color, letterSpacing: '2px', textShadow: `0 0 12px ${bInfo.glow}` }}>
+                <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900, fontSize: '1.5rem', color: bInfo.color, letterSpacing: '2px', textShadow: `0 0 12px ${bInfo.glow}` }}>
                   {bInfo.icon} {bInfo.label}
                 </div>
-                <div className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)' }}>N{n}/7</div>
+                <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)' }}>N{n}/7</div>
               </div>
               <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.45)', marginBottom: '14px', letterSpacing: '1px', lineHeight: 1.5 }}>
                 {bottomSheetNode.target}
@@ -1417,7 +1443,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 <>
                   <div style={{ fontSize: '0.9rem', color: '#ccc', lineHeight: 1.45, marginBottom: '14px' }}>{bEvData.desc}</div>
                   <div style={{ padding: '10px 14px', background: `${bInfo.color}14`, borderLeft: `2px solid ${bInfo.color}`, display: 'flex', gap: '10px', alignItems: 'center', marginBottom: '16px' }}>
-                    <span className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.3)' }}>EFFEKT:</span>
+                    <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)' }}>EFFEKT:</span>
                     <span className="mono" style={{ fontSize: '0.85rem', color: bInfo.color, fontWeight: 700 }}>{bEvData.reward}</span>
                   </div>
                 </>
@@ -1425,7 +1451,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
                   {[['THREAT', threatName], ['NODE', `${n}/7`]].map(([l, v]) => (
                     <div key={l} style={{ padding: '8px 10px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                      <div className="mono" style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.22)', letterSpacing: '1px' }}>{l}</div>
+                      <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.22)', letterSpacing: '1px' }}>{l}</div>
                       <div className="mono" style={{ fontSize: '0.85rem', color: bInfo.color, fontWeight: 700, marginTop: '4px' }}>{v}</div>
                     </div>
                   ))}
@@ -1435,13 +1461,13 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button
                   onClick={() => setBottomSheetNode(null)}
-                  style={{ flex: 1, padding: '14px', background: 'transparent', border: '1px solid #444', color: '#888', fontFamily: "'Roboto Mono',monospace", fontSize: '0.8rem', cursor: 'pointer', borderRadius: '6px' }}
+                  style={{ flex: 1, padding: '14px', background: 'transparent', border: '1px solid #444', color: '#888', fontFamily: "'IBM Plex Mono',monospace", fontSize: '0.8rem', cursor: 'pointer', borderRadius: '6px' }}
                 >
                   ABBRECHEN
                 </button>
                 <button
                   onClick={handleBottomSheetConfirm}
-                  style={{ flex: 2, padding: '14px', background: `${bInfo.color}22`, border: `2px solid ${bInfo.color}`, color: bInfo.color, fontFamily: "'Roboto Mono',monospace", fontSize: '0.85rem', fontWeight: 900, letterSpacing: '2px', cursor: 'pointer', borderRadius: '6px', textShadow: `0 0 10px ${bInfo.color}` }}
+                  style={{ flex: 2, padding: '14px', background: `${bInfo.color}22`, border: `2px solid ${bInfo.color}`, color: bInfo.color, fontFamily: "'IBM Plex Mono',monospace", fontSize: '0.85rem', fontWeight: 900, letterSpacing: '2px', cursor: 'pointer', borderRadius: '6px', textShadow: `0 0 10px ${bInfo.color}` }}
                 >
                   EINTRETEN ▸
                 </button>
@@ -1496,7 +1522,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                const safeUsername = username && username !== 'AGENT' ? username : `Player_${Math.floor(Math.random()*1000)}`;
                const msg = { type: 'NODE_READY', username: safeUsername, epoch: voteEpoch };
                if (broadcast) broadcast(msg);
-               else if (conn) conn.send(msg);
+               else sendNetworkMessage(conn, msg, username);
              }
           }}
           credits={credits}
@@ -1504,6 +1530,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           partnerFunding={partnerFunding}
           conn={conn}
           sectorFaction={sectorFaction}
+          username={username}
         />
       )}
     </div>

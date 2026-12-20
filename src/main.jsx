@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './ui/tokens.css'
+import './ui/system.css'
 import App from './App.jsx'
 
 // GHOST NODE DESKTOP BOOT: Verhindert Standard-Browser-Aktionen

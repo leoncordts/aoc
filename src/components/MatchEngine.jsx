@@ -2,18 +2,60 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Card, { CAT_CONFIG, getRarityClass, getFactionIcon } from './Card';
 import cardsData from '../data/cards.json'; // NEU: Import für den Random-Pool
-import { getAIBestMove, getSarcasticNews, getAIDefenseAction, getAIAttackAction, getFactionBuffs } from '../logic/gameLogic';
+import {
+  ACTION_COSTS,
+  advanceCrisisState,
+  MAX_ENERGY,
+  RECOVER_TOTAL_ENERGY,
+  STARTING_ENERGY,
+  TACTIC_RECYCLE_COST,
+  calculateCombatValue,
+  collectPassiveBuffs,
+  createCrisisPlan,
+  getActionCost,
+  getAIBestMove,
+  getSarcasticNews,
+  getAIDefenseAction,
+  getAIAttackAction,
+  getEnergyAfterPhase,
+  getTacticBonus,
+  getTacticCost,
+  getTacticStat,
+  isCrisisVolatile,
+  resolveClashDamage,
+} from '../logic/gameLogic';
+import { createSeededRandom } from '../logic/random';
 import { playSound } from '../logic/audio';
+import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
+import { getTermDefinition } from '../logic/gameTerms';
+import RichGameText from '../ui/RichGameText';
+import './MatchEngineEditorial.css';
 
 
-function shuffle(array) {
+function shuffle(array, random) {
+  if (typeof random !== 'function') throw new Error('Combat shuffle requires a seeded random source.');
   const a = [...array];
   for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+function getActiveFactionIds(deck) {
+  const counts = {};
+  (deck || []).forEach(card => {
+    if (!card?.faction || card.type === 'effect') return;
+    const factions = Array.isArray(card.faction)
+      ? card.faction
+      : (typeof card.faction === 'string' ? card.faction.split(',').map(faction => faction.trim()) : [card.faction]);
+    factions.forEach(faction => {
+      const factionId = String(faction).trim().toUpperCase();
+      counts[factionId] = (counts[factionId] || 0) + 1;
+    });
+  });
+  return Object.keys(counts).filter(faction => counts[faction] >= 3);
 }
 
 // Maps a card to its thematic rarity color
@@ -27,23 +69,18 @@ function getRarityColor(card) {
   return '#2a2a3a';
 }
 
-const normalizeStat = (s) => {
-  const raw = (s || '').toLowerCase().trim();
-  const map = { 'tech-hebel': 'tech', 'finanzmacht': 'finance', 'schattenmacht': 'kingmaking', 'schatten': 'kingmaking', 'systemrisiko': 'system', 'legitimität': 'legitimacy' };
-  return map[raw] || raw;
-};
-
 const CRISIS_EVENTS = [
-  { id: 'HYPERINFLATION', name: 'HYPERINFLATION', desc: 'Finanzmacht fällt auf 0.' },
-  { id: 'BLACKOUT', name: 'GLOBALER BLACKOUT', desc: 'Tech-Hebel fällt auf 0.' },
-  { id: 'NUCLEAR_WAR', name: 'NUKLEARER SCHLAGABTAUSCH', desc: 'Arsenal verursacht 1.5x Schaden.' },
-  { id: 'ANARCHY', name: 'GLOBALE ANARCHIE', desc: 'Erosion verursacht 1.5x Schaden.' },
-  { id: 'NWO', name: 'NEUE WELTORDNUNG', desc: 'Schattenmacht verursacht 1.5x Schaden.' }
+  { id: 'TECH_SURGE', name: 'BLACKOUT CASCADE', stat: 'tech', desc: 'TECH ist für 2 Clashes volatil: Schaden ×1,5.' },
+  { id: 'CAPITAL_RUN', name: 'LIQUIDITÄTSSCHOCK', stat: 'capital', desc: 'KAPITAL ist für 2 Clashes volatil: Schaden ×1,5.' },
+  { id: 'INFLUENCE_WAR', name: 'NARRATIVKRIEG', stat: 'influence', desc: 'EINFLUSS ist für 2 Clashes volatil: Schaden ×1,5.' },
+  { id: 'SHADOW_LEAK', name: 'SCHATTENLECK', stat: 'intrigue', desc: 'INTRIGE ist für 2 Clashes volatil: Schaden ×1,5.' },
+  { id: 'SYSTEM_FRACTURE', name: 'SYSTEMBRUCH', stat: 'sabotage', desc: 'SABOTAGE ist für 2 Clashes volatil: Schaden ×1,5.' },
+  { id: 'ESCALATION', name: 'ESKALATION', stat: 'force', desc: 'GEWALT ist für 2 Clashes volatil: Schaden ×1,5.' },
 ];
 
 const formatActionName = (act) => {
   if (!act) return '';
-  if (act === 'std') return 'STANDARD';
+  if (act === 'std') return 'ANGREIFEN';
   if (act === 'allin') return 'ALL-IN';
   return act.toUpperCase();
 };
@@ -89,66 +126,64 @@ function DrawPile({ charCount, effCount }) {
 
 // ── Tooltip-Helper ────────────────────────────────────────────────────────
 /* MOBILE OPTIMIZATION START */
-// Auf Desktop: positionsgebundener Tooltip am Cursor
-// Auf Mobile: fixiertes Bottom-Sheet-Overlay
 function TT({ lines, mousePos, isMobile, onClose }) {
   if (isMobile) {
-    // Mobile Bottom Sheet
-    return (
-      <>
-        {/* Backdrop zum Schließen via Tap ins Leere */}
-        <div
-          className="mobile-tooltip-backdrop"
-          onClick={onClose}
-        />
-        <div className="mobile-tooltip-sheet">
-          <div className="tt-handle" />
-          {lines.filter(Boolean).map((l, i) => (
-            <div key={i} className="tt-line">{l}</div>
-          ))}
-        </div>
-      </>
-    );
+    // Tooltips auf Mobile komplett deaktiviert zugunsten der globalen Long-Press Mechanik
+    return null;
   }
 
   // Desktop: original Tooltip-Verhalten
   if (!mousePos) return null;
   return (
-    <div style={{
-      position: 'fixed',
-      left: mousePos.x > window.innerWidth / 2 ? mousePos.x - 260 : mousePos.x + 20,
-      top: mousePos.y + 15,
-      zIndex: 24999,
-      background: 'rgba(10,10,15,0.95)',
-      backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
-      border: '1px solid var(--win)', borderLeft: '2px solid var(--eff-col)',
-      padding: '8px 14px', borderRadius: '6px',
-      whiteSpace: 'nowrap', pointerEvents: 'none',
-      boxShadow: '0 5px 25px rgba(0,0,0,0.8), 0 0 15px rgba(0,229,255,0.2)',
+    <div className="combat-tooltip" style={{
+      '--tooltip-x': `${mousePos.x > window.innerWidth / 2 ? mousePos.x - 260 : mousePos.x + 20}px`,
+      '--tooltip-y': `${mousePos.y + 15}px`,
     }}>
       {lines.map((l, i) => (
-        <div key={i} className="mono" style={{ fontSize: '0.65rem', color: 'var(--win)', letterSpacing: '1px', lineHeight: 1.6 }}>{l}</div>
+        <div key={i}><RichGameText>{l}</RichGameText></div>
       ))}
     </div>
   );
 }
+
+function CombatActionHint({ id, rows = [], note = '' }) {
+  return (
+    <span id={id} className="combat-action-hint" role="tooltip">
+      {rows.length > 0 && (
+        <span className="combat-action-hint__rows">
+          {rows.map(([label, value]) => (
+            <span className="combat-action-hint__row" key={label}>
+              <span>{label}</span>
+              <strong>{value}</strong>
+            </span>
+          ))}
+        </span>
+      )}
+      {note && <span className="combat-action-hint__note">{note}</span>}
+    </span>
+  );
+}
+const termLines = id => {
+  const term = getTermDefinition(id);
+  return term ? [term.label.toUpperCase(), term.summary, term.mechanic].filter(Boolean) : [];
+};
 /* MOBILE OPTIMIZATION END */
 
-export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 100, initialAHP = 100, isRoguelike = false, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT' }) {
+export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT' }) {
   const netSend = (data) => {
       if (typeof broadcast === 'function') broadcast(data);
-      else if (conn) conn.send(data);
+      else sendNetworkMessage(conn, data, username);
   };
 
+  const [resolvedMatchSeed] = useState(() => matchSeed ?? `${Date.now()}-${username}`);
   // Shuffle ONCE, then split — avoids duplicates across hand/deck (Bug #011)
-  const _sc = React.useRef(shuffle([...(Array.isArray(playerChars) ? playerChars : [])])).current;
-  const _se = React.useRef(shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])])).current;
+  const [_sc] = useState(() => shuffle([...(Array.isArray(playerChars) ? playerChars : [])], createSeededRandom(resolvedMatchSeed, 'player-cards')));
+  const [_se] = useState(() => shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])], createSeededRandom(resolvedMatchSeed, 'player-tactics')));
 
   const [lastAttackStat, setLastAttackStat] = useState(null);
   const [lastAIAttackStat, setLastAIAttackStat] = useState(null);
   const [pHP, setPHP] = useState(initialPHP);
-  // FIX: Im Co-Op skaliert die Boss-HP mit der Squad-Größe
-  const [aHP, setAHP] = useState(isCoop ? initialAHP * squadSize : initialAHP);
+  const [aHP, setAHP] = useState(initialAHP);
   
   // FIX (Bug #2 & #3): "Latest Ref"-Pattern – verhindert TDZ durch Forward-Reference
   // UND Stale-Closure, wenn der Effect vor der Funktionsdefinition feuert.
@@ -156,7 +191,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const applyClashAckRef  = React.useRef(null);
 
   // FIX: Verhindert Stale-Closures während der 500ms Pause
-  const hpRefs = React.useRef({ p: initialPHP, a: isCoop ? initialAHP * squadSize : initialAHP });
+  const hpRefs = React.useRef({ p: initialPHP, a: initialAHP });
   useEffect(() => { hpRefs.current = { p: pHP, a: aHP }; }, [pHP, aHP]);
   
   // FIX: Fängt Schaden auf, der über das Netzwerk ankommt, bevor der Screen offen ist
@@ -172,14 +207,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   });
   const matchStatsRef = React.useRef(matchStats);
   useEffect(() => { matchStatsRef.current = matchStats; }, [matchStats]);
+  const [combatLog, setCombatLog] = useState([]);
+  const [combatLogOpen, setCombatLogOpen] = useState(false);
 
-  const startEpBonus = augments.filter(a => a.type === 'ep_start').reduce((sum, a) => sum + a.val, 0);
-  const sectorEpBonus = sectorFaction?.id === 'SHADOW' ? 3 : 0;
-  const [pEP, setPEP] = useState(((isOnline && isCoop) ? 20 : 10) + startEpBonus + sectorEpBonus); 
-  const [aEP, setAEP] = useState(10);
+  const startEpBonus = fairDuel ? 0 : augments.filter(a => a.type === 'ep_start').reduce((sum, a) => sum + a.val, 0);
+  const sectorEpBonus = !fairDuel && sectorFaction?.id === 'SHADOW' ? 2 : 0;
+  const [pEP, setPEP] = useState(Math.min(MAX_ENERGY, STARTING_ENERGY + startEpBonus + sectorEpBonus));
+  const [aEP, setAEP] = useState(STARTING_ENERGY);
   
   const [crisisRisk, setCrisisRisk] = useState(0);
-  const [crisisLevel, setCrisisLevel] = useState(0);
+  const [crisisTriggered, setCrisisTriggered] = useState(false);
 
   // NEU: Garantiert synchrone Werte für den Host DESYNC_FIX (muss NACH pEP und crisisRisk stehen!)
   const syncRefs = React.useRef({ pEP, crisisRisk });
@@ -227,6 +264,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   /* MOBILE OPTIMIZATION END */
 
   const [activeCrisis, setActiveCrisis] = useState(null);
+  const crisisPlan = useMemo(() => {
+    const plan = createCrisisPlan({ seed: resolvedMatchSeed, chance: crisisChance, enabled: isRoguelike && !fairDuel });
+    return { ...plan, event: CRISIS_EVENTS.find(event => event.stat === plan.stat) };
+  }, [resolvedMatchSeed, isRoguelike, fairDuel, crisisChance]);
   
   // FIX: Wenn es Co-Op ist, starten BEIDE Spieler in ihrem eigenen "Turn" gegen die KI!
   const [pTurn, setPTurn] = useState(() => {
@@ -246,11 +287,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   
   const [aiMemory, setAiMemory] = useState({ factions: [], apexSeen: false, highestGTI: 0 }); // Level 3 & 4 KI Gedächtnis
   const [aActiveIdx, setAActiveIdx] = useState(0); // KI Auswahl-Index
+  const aiMovePlannedRef = React.useRef(false);
   
   const [pEffHand, setPEffHand] = useState(_se.slice(0, 1));
   const [pEffDeck, setPEffDeck] = useState(_se.slice(1));
+  const [pEffDiscard, setPEffDiscard] = useState([]);
   const [aEffHand, setAEffHand] = useState([...(aiEffs || [])].slice(0, 1));
   const [aEffDeck, setAEffDeck] = useState([...(aiEffs || [])].slice(1));
+  const [aEffDiscard, setAEffDiscard] = useState([]);
   
   // NEU: Partner State für den War Room (Neural Link)
   const [partnerHand, setPartnerHand] = useState((partnerChars || []).slice(0, 3));
@@ -274,9 +318,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const [clashData, setClashData] = useState(null);
   const clashDataOpenRef = React.useRef(false);
   useEffect(() => { clashDataOpenRef.current = !!clashData; }, [clashData]);
-  // SYS_SCANNER: nur beim allerersten Clash pro Node anzeigen
-  const isFirstClashRef = React.useRef(true);
-  useEffect(() => { if (clashData) isFirstClashRef.current = false; }, [clashData]);
+  // SYS_SCANNER: Die Rundenzahl ist die stabile Quelle für "erster Clash".
   const [clashAnim, setClashAnim] = useState(false);
   const [showCrisisIntro, setShowCrisisIntro] = useState(null);
   const [justDrawnIdx, setJustDrawnIdx] = useState(null);
@@ -308,30 +350,18 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const [incomingCannonData, setIncomingCannonData] = useState(null); // Empfänger: Karte fliegt rein
   const [inspectedPartnerCard, setInspectedPartnerCard] = useState(null); // War Room Inspektor
 
-  // NEU: Fraktions-Synergien prüfen (Muss VOR den useEffects deklariert werden!)
-  const getActiveFactions = (deck) => {
-    const counts = {};
-    (deck || []).forEach(c => {
-       if (c && c.faction && c.type !== 'effect') {
-           const facs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : [c.faction]);
-           facs.forEach(f => {
-               const fac = f.trim().toUpperCase();
-               counts[fac] = (counts[fac] || 0) + 1;
-           });
-       }
-    });
-    return Object.keys(counts).filter(f => counts[f] >= 3);
-  };
-  const pActiveFactions = getActiveFactions(playerChars);
-  
-  // NEU: Augment Synergy Overrides hinzufügen
-  augments.forEach(a => {
-      if (a.type === 'synergy' && !pActiveFactions.includes(a.faction.toUpperCase())) {
-          pActiveFactions.push(a.faction.toUpperCase());
+  // Stable faction lists prevent effects from firing again just because this component rendered.
+  const pActiveFactions = useMemo(() => {
+    const activeFactions = getActiveFactionIds(playerChars);
+    augments.forEach(augment => {
+      const factionId = augment?.faction?.toUpperCase();
+      if (augment?.type === 'synergy' && factionId && !activeFactions.includes(factionId)) {
+        activeFactions.push(factionId);
       }
-  });
-  
-  const aActiveFactions = getActiveFactions(aiChars);
+    });
+    return activeFactions;
+  }, [playerChars, augments]);
+  const aActiveFactions = useMemo(() => getActiveFactionIds(aiChars), [aiChars]);
 
   // --- HOST DESYNC PROTECTION (SHARED POOL VERSION) ---
   // Sobald der Clash-Screen schließt (!clashData), sendet der Host die echten Werte.
@@ -353,6 +383,48 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const isPvPDefense = isOnline && !isCoop && !pTurn;
   const aiCard = (isPvPDefense && remoteActionData) ? remoteActionData.card : aHand[aActiveIdx];
 
+  const findCardById = (pool, id, fallbackPool) => {
+    const match = [...(pool || []), ...(fallbackPool || [])].find(card => String(card?.id ?? card?.name) === String(id));
+    return match ? { ...match, stats: match.stats ? { ...match.stats } : undefined } : null;
+  };
+  const hydrateWireAction = (data) => {
+    const remoteCards = isCoop ? partnerChars : aiChars;
+    const remoteEffects = isCoop ? partnerEffs : aiEffs;
+    const remoteCard = findCardById(remoteCards, data.cardId, cardsData.characters);
+    const remoteEffect = data.tacticId === null || data.tacticId === undefined
+      ? null
+      : findCardById(remoteEffects, data.tacticId, cardsData.effects);
+    const hydrated = {
+      ...data,
+      card: remoteCard,
+      effObj: remoteEffect,
+      activeFactions: getActiveFactionIds(remoteCards),
+      apexBuffs: collectPassiveBuffs(partnerHand),
+    };
+    if (data.localAI) {
+      const localAICard = findCardById(aiChars, data.localAI.cardId, cardsData.characters);
+      const localAIEffect = data.localAI.tacticId === null || data.localAI.tacticId === undefined
+        ? null
+        : findCardById(aiEffs, data.localAI.tacticId, cardsData.effects);
+      hydrated.localAI = {
+        ...data.localAI,
+        card: localAICard,
+        effObj: localAIEffect,
+        activeFactions: aActiveFactions,
+        apexBuffs: collectPassiveBuffs(aHand),
+      };
+    }
+    return hydrated;
+  };
+  const toWireAction = action => ({
+    action: action.action,
+    category: action.category,
+    cardId: action.cardId,
+    tacticId: action.tacticId,
+    username: action.username,
+    epoch: action.epoch,
+  });
+
    useEffect(() => {
     playSound('matchIntro');
     const t1 = setTimeout(() => setIntroPhase(1), 400);
@@ -365,7 +437,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (!isOnline || !inboxMessage) return;
       const handleData = (data) => {
           // EPOCH VALIDATION: Verhindert, dass alte Pakete den neuen Zug korrumpieren
-          if (['ACTION', 'ACTION_CANCEL', 'EP_SPENT', 'EP_GAIN'].includes(data.type) && data.epoch && data.epoch !== epochRef.current) {
+          if (['ACTION', 'ACTION_CANCEL', 'EP_SPENT', 'EP_GAIN', 'RECOVERY'].includes(data.type) && data.epoch && data.epoch !== epochRef.current) {
               console.warn(`[EPOCH MISMATCH] Ignoriere Paket ${data.type} (Local: ${epochRef.current}, Paket: ${data.epoch})`);
               return;
           }
@@ -387,22 +459,35 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           } else if (data.type === 'BARRIER_UNLOCK') {
               if (!isHost && data.epoch === epochRef.current) setSyncBarrier(false);
           } else if (data.type === 'ACTION') {
-              if (!pTurnRef.current && !isCoop) setCurK(data.category);
+              const hydratedAction = hydrateWireAction(data);
+              if (!hydratedAction.card) return;
+              if (!pTurnRef.current && !isCoop) setCurK(hydratedAction.category);
               
               if (isCoop) {
                   // Füge die Aktion zum Partner-Array hinzu (verhindert Duplikate und lässt Host beide Clients aufnehmen)
                   setPartnerActions(prev => {
-                      const pId = data._peerId || data.username;
+                      const pId = hydratedAction._peerId || hydratedAction.username;
                       const existing = prev.findIndex(a => (a._peerId || a.username) === pId);
                       if (existing > -1) {
                           const next = [...prev];
-                          next[existing] = data;
+                          next[existing] = hydratedAction;
                           return next;
                       }
-                      return [...prev, data];
+                      return [...prev, hydratedAction];
                   });
               } else {
-                  setRemoteActionData(data);
+                  setRemoteActionData(hydratedAction);
+              }
+          } else if (data.type === 'RECOVERY') {
+              if (!isCoop && !pTurnRef.current) {
+                  setAEP(data.energy);
+                  setPEP(previous => getEnergyAfterPhase({ energy: previous }));
+                  setPTurn(true);
+                  setMatchEpoch(data.nextEpoch);
+                  setCurK('');
+                  setRemoteActionData(null);
+                  setWaiting(false);
+                  playSound('upgrade');
               }
           } else if (data.type === 'ACTION_CANCEL') {
               if (isCoop) {
@@ -431,8 +516,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               if (isCoop) setPEP(prev => Math.max(0, prev - data.amount));
               else setAEP(prev => Math.max(0, prev - data.amount));
           } else if (data.type === 'EP_GAIN') {
-              if (isCoop) setPEP(prev => Math.min(25, prev + data.amount));
-              else setAEP(prev => Math.min(18, prev + data.amount));
+              if (isCoop) setPEP(prev => Math.min(MAX_ENERGY, prev + data.amount));
+              else setAEP(prev => Math.min(MAX_ENERGY, prev + data.amount));
           } else if (data.type === 'HP_LOST') {
               setPHP(prev => {
                   const nextHP = Math.max(0, prev - data.amount);
@@ -492,7 +577,6 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               hpRefs.current = { p: data.pHP, a: data.aHP };
               setCoopDmgBuffer({ p: 0, a: 0 }); // Hard-Reset
           } else if (data.type === 'COOP_MASTER_SNAPSHOT') {
-              } else if (data.type === 'COOP_MASTER_SNAPSHOT') {
           // CLIENT: Empfängt die absolute Wahrheit vom Host
           hpRefs.current.p = data.snapshot.newPHP;
           hpRefs.current.a = data.snapshot.newAHP;
@@ -636,13 +720,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   const rarity = getRarityClass(c.gti);
                   return rarity !== 'rarity-legendary'; 
               });
-              bonusCard = { ...pool[Math.floor(Math.random() * pool.length)], level: 1 };
+              const tradeRandom = createSeededRandom(resolvedMatchSeed, 'trade-bonus', matchStatsRef.current.turns, receivedCard.name);
+              bonusCard = { ...pool[Math.floor(tradeRandom() * pool.length)], level: 1 };
               
               // FIX: Erst 2.2s warten, damit die Level-Up Animation fast weg ist (keine Überlagerung)
               setTimeout(() => {
                   playSound('win');
                   setTradeBonusCard(bonusCard);
-                  setPDeck(prev => shuffle([...prev, bonusCard])); 
+                  setPDeck(prev => shuffle([...prev, bonusCard], createSeededRandom(resolvedMatchSeed, 'trade-bonus-deck', matchStatsRef.current.turns)));
                   setTimeout(() => setTradeBonusCard(null), 3500);
               }, 2200); 
           }
@@ -658,7 +743,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           setRemoteTradeReady(false);
           setHasTradedThisNode(true); // Sperrt den Tausch für den Rest dieses Kampfes
       }
-  }, [myTradeReady, remoteTradeReady, myTradeOffer, remoteTradeOffer, pHand, pDeck, pEffHand, pEffDeck, onTrade]);
+  }, [myTradeReady, remoteTradeReady, myTradeOffer, remoteTradeOffer, pHand, pDeck, pEffHand, pEffDeck, onTrade, resolvedMatchSeed]);
   useEffect(() => {
       if (isOnline && conn) {
           netSend({ type: 'HAND_SYNC', hand: pHand, effHand: pEffHand });
@@ -707,15 +792,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           const delay = allReady ? 100 : 10000; // 10 Sekunden Gnadenfrist für Lagger
 
           const timer = setTimeout(() => {
-              const riskHit = Math.random() * 100;
-              const crisisEv = Math.floor(Math.random() * CRISIS_EVENTS.length);
-              
               // SOUVERÄNER STATE: Host diktiert die nächste Runde und Epoch!
               const nextEpoch = epochRef.current + 1;
               const ackData = { 
                   type: 'CLASH_ACK', 
-                  riskHit, 
-                  crisisEv,
                   nextTurn: !pTurnRef.current,
                   epoch: nextEpoch
               };
@@ -741,26 +821,55 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
   useEffect(() => {
     // FIX: Im Co-Op Modus muss die KI ihren Zug lokal berechnen, da man gegen die KI spielt!
-    if ((!isOnline || isCoop) && !pTurn && aHand.length > 0) {
-      
-      // PHASE 2: AI TACTICS BUYBACK LOGIC
-      // BUYBACK: Wenn alles leer ist, kauft die KI den Pool für 10⚡ zurück
-      if (aEffHand.length === 0 && aEffDeck.length === 0 && aEP >= 10) {
-          setAEP(prev => prev - 10);
-          const freshEffs = shuffle([...(Array.isArray(aiEffs) ? aiEffs : [])]);
-          setAEffHand(freshEffs.slice(0, 1));
-          setAEffDeck(freshEffs.slice(1));
-          playSound('upgrade');
-      }
-
-      // KI bewertet ihre 3 Handkarten und wählt die beste Aktion
-      const maxAHP = isCoop ? initialAHP * 2 : initialAHP;
-      const move = getAIBestMove(aHand, aEffHand, activeCrisis, difficulty, aiMemory, aEP, lastAIAttackStat, aActiveFactions, pHP, aHP, maxAHP);
-      
-      setAActiveIdx(move.cardIndex);
-      setCurK(move.category);
+    const isLocalAITurn = (!isOnline || isCoop) && !pTurn && aHand.length > 0;
+    if (!isLocalAITurn) {
+      aiMovePlannedRef.current = false;
+      return;
     }
-  }, [pTurn, aHand, aEffHand, activeCrisis, difficulty, aiMemory, isOnline, aEP, lastAIAttackStat, aActiveFactions]);
+
+    // A move is chosen exactly once per enemy phase. Re-renders must never reveal
+    // several possible stats by cycling the highlight.
+    if (aiMovePlannedRef.current) return;
+      
+    // Leerer Taktikstapel: Ablage für 5 EP neu mischen. Erst mit dem aktualisierten
+    // Taktikblatt planen, damit der sichtbare Stat danach nicht noch einmal wechselt.
+    if (aEffHand.length === 0 && aEffDeck.length === 0 && aEffDiscard.length > 0 && aEP >= TACTIC_RECYCLE_COST) {
+      setAEP(prev => prev - TACTIC_RECYCLE_COST);
+      const freshEffs = shuffle(aEffDiscard, createSeededRandom(resolvedMatchSeed, 'ai-tactic-recycle', matchStatsRef.current.turns));
+      setAEffHand(freshEffs.slice(0, 1));
+      setAEffDeck(freshEffs.slice(1));
+      setAEffDiscard([]);
+      playSound('upgrade');
+      return;
+    }
+
+    // KI bewertet ihre 3 Handkarten und wählt reproduzierbar genau eine Aktion.
+    const maxAHP = initialAHP;
+    const moveRandom = createSeededRandom(
+      resolvedMatchSeed,
+      'ai-move',
+      matchStatsRef.current.turns,
+      lastAIAttackStat || 'none',
+    );
+    const move = getAIBestMove(
+      aHand,
+      aEffHand,
+      activeCrisis,
+      difficulty,
+      aiMemory,
+      aEP,
+      lastAIAttackStat,
+      aActiveFactions,
+      pHP,
+      aHP,
+      maxAHP,
+      moveRandom,
+    );
+
+    aiMovePlannedRef.current = true;
+    setAActiveIdx(move.cardIndex);
+    setCurK(move.category);
+  }, [pTurn, aHand, aEffHand, aEffDeck, aEffDiscard, activeCrisis, difficulty, aiMemory, isOnline, isCoop, aEP, lastAIAttackStat, aActiveFactions, pHP, aHP, initialAHP, resolvedMatchSeed]);
 
   useEffect(() => {
     if (clashData && !showCrisisIntro) {
@@ -795,12 +904,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (!myLockedAction) return;
       playSound('click');
       
-      // EP-Kosten berechnen und lokal erstatten
-      const dynCost = (myLockedAction.effObj && normalizeStat(myLockedAction.effObj.stat) === normalizeStat(myLockedAction.category)) ? myLockedAction.effObj.cost : 0;
-      const baseCost = myLockedAction.action === 'std' ? 2 : myLockedAction.action === 'allin' ? 8 : myLockedAction.action === 'konter' ? 6 : 0;
-      const totalCost = baseCost + dynCost;
+      const totalCost = myLockedAction.energyCost ?? getActionCost({
+        action: myLockedAction.action,
+        category: myLockedAction.category,
+        effect: myLockedAction.effObj,
+        sectorFaction,
+      });
       
-      setPEP(prev => Math.min((isOnline && isCoop) ? 25 : 18, prev + totalCost));
+      setPEP(prev => Math.min(MAX_ENERGY, prev + totalCost));
       
       // Rückerstattung & Storno ans Netzwerk funken
       if (isOnline && conn) {
@@ -873,36 +984,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   };
 
   const getApexBuffs = (hand, isPlayer) => {
-    const buffs = {};
-    (hand || []).forEach(c => {
-      if ((c?.type === 'apex' || c?.type === 'anomaly') && c.passiveBuff) {
-        const scaledVal = parseInt(c.passiveBuff.val || 0) + (parseInt(c.level || 1) - 1) * 2;
-        const stat = c.passiveBuff.stat;
-        if (!buffs[stat]) buffs[stat] = { val: 0, sources: [] };
-        if (!buffs[stat].sources) buffs[stat].sources = [];
-        
-        buffs[stat].val += scaledVal;
-        // Unterscheidung zwischen Anomaly und Apex für den Tooltip!
-        buffs[stat].sources.push({ val: scaledVal, name: c.type === 'anomaly' ? 'System Anomaly' : 'Apex Einheit' });
-      }
-    });
-    // System-Augments nur auf Spieler-Seite anwenden
-    if (isPlayer) {
-      augments.filter(a => a.type === 'stat').forEach(a => {
-        if (!buffs[a.stat]) buffs[a.stat] = { val: 0, sources: [] };
-        if (!buffs[a.stat].sources) buffs[a.stat].sources = [];
-        
-        buffs[a.stat].val += a.val;
-        buffs[a.stat].sources.push({ val: a.val, name: 'System-Augment' });
-      });
-    }
-    // Sektor Mutation (Hegemony verleiht +10 Legitimität global an ALLE)
-    if (sectorFaction?.id === 'HEGEMONY') {
-      if (!buffs['legitimacy']) buffs['legitimacy'] = { val: 0, sources: [] };
-      if (!buffs['legitimacy'].sources) buffs['legitimacy'].sources = [];
-      
-      buffs['legitimacy'].val += 10;
-      buffs['legitimacy'].sources.push({ val: 10, name: 'Sektor-Regel' });
+    const extras = isPlayer && !fairDuel ? augments : [];
+    const buffs = collectPassiveBuffs(hand, extras);
+    if (!fairDuel && sectorFaction?.id === 'HEGEMONY') {
+      const current = buffs.influence?.val || 0;
+      buffs.influence = {
+        val: Math.max(current, 5),
+        sources: [{ val: Math.max(current, 5), name: 'Sektor-Regel' }],
+      };
     }
     return buffs;
   };
@@ -938,125 +1027,77 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (isAttacker) setLastAttackStat(k);
       else setLastAIAttackStat(k);
 
-      const calcVal = (card, effObj, isRemote) => {
-           if (!card) return 0;
-           const statKey = k; 
+      const remotePassiveBuffs = (isOnline && !isCoop)
+        ? (enemyAction.apexBuffs || {})
+        : aApexBuffs;
+      const remoteActiveFactions = (isOnline && !isCoop)
+        ? (enemyAction.activeFactions || [])
+        : aActiveFactions;
 
-           // REPLACE
-           // 1. Basiswert (Direktes Objekt nutzen + Level-Bonus anwenden)
-           let v = parseInt(card[statKey] ?? card.stats?.[statKey] ?? 0) + ((parseInt(card.level || 1) - 1) * 2);
-
-           // 3. Apex / Anomaly Passiv-Buffs (Jetzt für beide Seiten!)
-           // FIX: Im 1v1 PvP liest der Host die vom Client mitgeschickten Buffs aus!
-           const sideApex = isRemote ? ((isOnline && !isCoop) ? (enemyAction.apexBuffs || {}) : aApexBuffs) : pApexBuffs;
-           const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-           if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-           
-           // 4. Faction Synergie (Übersetzungs-sicher & Anomaly-kompatibel)
-           // FIX: Fraktions-Buffs werden ebenfalls 1:1 vom Client übernommen.
-           const activeFacs = isRemote ? ((isOnline && !isCoop) ? (enemyAction.activeFactions || []) : aActiveFactions) : pActiveFactions;
-           const cardFacs = Array.isArray(card.faction) ? card.faction : (typeof card.faction === 'string' ? card.faction.split(',').map(s => s.trim()) : (card.faction ? [card.faction] : []));
-           
-           cardFacs.forEach(fac => {
-               const myFac = fac.trim().toUpperCase();
-               // WICHTIG: Karte bekommt den Buff nur, wenn sie selbst auch Teil der aktiven Fraktion ist!
-               if (activeFacs.includes(myFac)) {
-                   const allFacs = [...new Set(cardsData.characters.flatMap(c => Array.isArray(c.faction) ? c.faction : [c.faction]))];
-                   const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                   
-                   const fBuffs = getFactionBuffs(originalFac) || {};
-                   const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                   if (fKey) v += parseInt(fBuffs[fKey] || 0);
-               }
-           });
-
-           // 5. Taktik-Karten Buff (Prozentual skalierend!)
-           // Taktik-Berechnung Fix: Level-Bonus VOR Synergie-Verdopplung
-           if (effObj && normalizeStat(effObj.stat) === normalizeStat(statKey)) {
-               const effLvl = parseInt(effObj.level || 1);
-               // Basis-Prozent aus Sheet + Level-Bonus (z.B. 22% + 2% pro Level über 1)
-               let basePct = (Number(effObj.buffPercent) || 0) + (effLvl - 1) * 2;
-               
-               // Fix: Absolut robuster Namens-Check für Synergie
-               const safeCardName = (card.name || '').toLowerCase().trim();
-               const synList = Array.isArray(effObj.syn) ? effObj.syn : (effObj.syn ? [effObj.syn] : []);
-               const hasSyn = synList.some(name => {
-                   const cleanName = name.toString().toLowerCase().trim();
-                   return safeCardName.includes(cleanName) || cleanName.includes(safeCardName);
-               });
-               
-               // Synergy: Der Prozentwert aus dem Sheet wird verdoppelt (z.B. 15% -> 30%)
-               const finalPct = hasSyn ? (basePct * 2) : basePct;
-               
-               v += Math.floor(v * (finalPct / 100));
-           }
-
-           let mult = 1;
-           if (activeCrisis) {
-               if ((activeCrisis.id === 'HYPERINFLATION' && k === 'finance') || (activeCrisis.id === 'BLACKOUT' && k === 'tech')) v = 0;
-               else {
-                   if (activeCrisis.id === 'NUCLEAR_WAR' && k === 'arsenal') mult = 1.5;
-                   if (activeCrisis.id === 'ANARCHY' && k === 'erosion') mult = 1.5;
-                   if (activeCrisis.id === 'NWO' && k === 'kingmaking') mult = 1.5;
-               }
-           }
-           return Math.floor(v * mult);
-      };
-
-      const pV = calcVal(pCard, myLockedAction.effObj, false);
-      const aV = calcVal(aCard, enemyAction.effObj, true);
+      const pV = calculateCombatValue({
+        card: pCard,
+        category: k,
+        effect: myLockedAction.effObj,
+        activeFactions: pActiveFactions,
+        passiveBuffs: pApexBuffs,
+        activeCrisis,
+      });
+      const aV = calculateCombatValue({
+        card: aCard,
+        category: k,
+        effect: enemyAction.effObj,
+        activeFactions: remoteActiveFactions,
+        passiveBuffs: remotePassiveBuffs,
+        activeCrisis,
+      });
 
       const atkVal = isAttacker ? pV : aV;
       const defVal = isAttacker ? aV : pV;
 
-      let dmgP = 0, dmgA = 0, recoilP = 0, recoilA = 0;
-
-     // --- UNIFORM DAMAGE RESOLUTION ---
       const atkAct = isAttacker ? myLockedAction.action : enemyAction.action;
       const defAct = isAttacker ? enemyAction.action : myLockedAction.action;
-      let dmgOnDef = 0, dmgOnAtk = 0, aEPRefund = 0;
-      const diff = Math.max(0, atkVal - defVal);
-      const recoilDiff = Math.max(0, defVal - atkVal);
-
-      if (defAct === 'erholen') {
-        if (atkAct === 'konter') aEPRefund = 6;
-        else dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 2.0));
-      } else if (atkAct === 'erholen') {
-        dmgOnAtk = Math.floor(recoilDiff * 1.5);
-        if (defAct === 'konter') aEPRefund = 6;
-      } else if (defAct === 'konter') {
-        if (atkVal >= defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 4.0 : 1.5));
-        else dmgOnAtk = Math.floor(recoilDiff * (atkAct === 'allin' ? 5.0 : 2.0));
-      } else if (defAct === 'block') {
-        if (atkVal > defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 1.5));
-      }
+      const damage = resolveClashDamage({
+        attackerValue: atkVal,
+        defenderValue: defVal,
+        attackerAction: atkAct,
+        defenderAction: defAct,
+        damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
+      });
 
       // Rollen-Zuweisung: Wer ist P (Player) und wer ist A (AI/Partner)? 
-      if (isAttacker) {
-        dmgA = dmgOnDef; dmgP = dmgOnAtk;
-      } else {
-        dmgP = dmgOnDef; dmgA = dmgOnAtk;
-      }
-
-      // EP Refund Logik
-      if (aEPRefund > 0) {
-        if (isAttacker) {
-          if (isOnline && isCoop) netSend({ type: 'EP_GAIN', amount: aEPRefund });
-          else setAEP(prev => Math.min(18, prev + aEPRefund));
-        } else {
-          setPEP(prev => Math.min((isOnline && isCoop) ? 25 : 18, prev + aEPRefund));
-        }
-      }
-
-      const totalMyDmg = dmgP + recoilP;
-      const totalAiDmg = dmgA + recoilA;
+      const dmgP = isAttacker ? damage.damageToAttacker : damage.damageToDefender;
+      const dmgA = isAttacker ? damage.damageToDefender : damage.damageToAttacker;
+      const totalMyDmg = dmgP;
+      const totalAiDmg = dmgA;
+      const pSpent = myLockedAction.energyCost ?? getActionCost({
+        action: myLockedAction.action,
+        category: k,
+        effect: myLockedAction.effObj,
+        sectorFaction,
+      });
+      const aSpent = enemyAction.energyCost ?? getActionCost({
+        action: enemyAction.action,
+        category: k,
+        effect: enemyAction.effObj,
+        sectorFaction,
+      });
+      const newPlayerEnergy = getEnergyAfterPhase({
+        energy: myLockedAction.energyBefore ?? pEP,
+        spent: pSpent,
+        recovered: isAttacker && myLockedAction.action === 'erholen',
+      });
+      const newEnemyEnergy = getEnergyAfterPhase({
+        energy: enemyAction.energyBefore ?? (isOnline && !isCoop ? aEP + aSpent : aEP),
+        spent: aSpent,
+        recovered: !isAttacker && enemyAction.action === 'erholen',
+      });
 
       // Update Combat Stats
       setMatchStats(prev => ({
           ...prev,
           dmgDealt: prev.dmgDealt + totalAiDmg,
           dmgTaken: prev.dmgTaken + totalMyDmg,
-          turns: prev.turns + 1,
+          turns: prev.turns + (atkAct === 'erholen' ? 0 : 1),
           highestCrit: Math.max(prev.highestCrit || 0, totalAiDmg)
       }));
 
@@ -1077,56 +1118,6 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           });
       }
 
-     
-
-              // Helper, um Partner-Synergien mit dessen mitgelieferten Buffs zu berechnen
-              const calcMateVal = (c, eff, isAI, statKey) => {
-                  if (!c) return 0;
-                  let v = parseInt(c[statKey] ?? c.stats?.[statKey] ?? 0) + ((parseInt(c.level || 1) - 1) * 2);
-                  
-                  const sideApex = isAI ? (mateAction.localAI?.apexBuffs || {}) : (mateAction.apexBuffs || {});
-                  const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-                  if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-                  
-                  const activeFacs = isAI ? (mateAction.localAI?.activeFactions || []) : (mateAction.activeFactions || []);
-                  const cardFacs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : (c.faction ? [c.faction] : []));
-                  
-                  cardFacs.forEach(fac => {
-                      const myFac = fac.trim().toUpperCase();
-                      if (activeFacs.includes(myFac)) {
-                          const allFacs = [...new Set(cardsData.characters.flatMap(fc => Array.isArray(fc.faction) ? fc.faction : [fc.faction]))];
-                          const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                          const fBuffs = getFactionBuffs(originalFac) || {};
-                          const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                          if (fKey) v += parseInt(fBuffs[fKey] || 0);
-                      }
-                  });
-
-                  if (eff && normalizeStat(eff.stat) === normalizeStat(statKey)) {
-                      const effLvl = parseInt(eff.level || 1);
-                      let pct = parseInt(eff.buffPercent || 0) + (effLvl - 1) * 2;
-                      
-                      const safeCName = (c.name || '').toLowerCase();
-                      const hasSyn = Array.isArray(eff.syn) 
-                        ? eff.syn.some(n => safeCName.includes((n || '').toLowerCase())) 
-                        : safeCName.includes((eff.syn || '').toLowerCase());
-                        
-                      if (hasSyn) pct *= 2;
-                      v += Math.floor(v * (pct / 100));
-                  }
-                  
-                  let mult = 1;
-                  if (activeCrisis) {
-                      if ((activeCrisis.id === 'HYPERINFLATION' && statKey === 'finance') || (activeCrisis.id === 'BLACKOUT' && statKey === 'tech')) v = 0;
-                      else {
-                          if (activeCrisis.id === 'NUCLEAR_WAR' && statKey === 'arsenal') mult = 1.5;
-                          if (activeCrisis.id === 'ANARCHY' && statKey === 'erosion') mult = 1.5;
-                          if (activeCrisis.id === 'NWO' && statKey === 'kingmaking') mult = 1.5;
-                      }
-                  }
-                  return Math.floor(v * mult);
-              };
-
              if (isOnline && isCoop) {
           if (!isHost) return; // CLIENT wartet ausschließlich auf den Master-Snapshot
 
@@ -1138,85 +1129,41 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
           // Durchlaufe das Array aller Partner-Aktionen und berechne die Clashes
           const partnerResults = partnerActions.map(mateAction => {
-              let mV = 0, mAIV = 0, mDmgP = 0, mDmgA = 0;
               const mk = mateAction.category || k;
               const mCard = mateAction.card;
               const mAICard = mateAction.localAI?.card;
 
-              const calcMateVal = (c, eff, isAI, statKey) => {
-                  if (!c) return 0;
-                  let v = parseInt(c[statKey] ?? c.stats?.[statKey] ?? 0) + ((parseInt(c.level || 1) - 1) * 2);
-                  
-                  const sideApex = isAI ? (mateAction.localAI?.apexBuffs || {}) : (mateAction.apexBuffs || {});
-                  const apexKey = Object.keys(sideApex).find(key => normalizeStat(key) === normalizeStat(statKey));
-                  if (apexKey) v += parseInt(sideApex[apexKey].val || 0);
-                  
-                  const activeFacs = isAI ? (mateAction.localAI?.activeFactions || []) : (mateAction.activeFactions || []);
-                  const cardFacs = Array.isArray(c.faction) ? c.faction : (typeof c.faction === 'string' ? c.faction.split(',').map(s => s.trim()) : (c.faction ? [c.faction] : []));
-                  
-                  cardFacs.forEach(fac => {
-                      const myFac = fac.trim().toUpperCase();
-                      if (activeFacs.includes(myFac)) {
-                          const allFacs = [...new Set(cardsData.characters.flatMap(fc => Array.isArray(fc.faction) ? fc.faction : [fc.faction]))];
-                          const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                          const fBuffs = getFactionBuffs(originalFac) || {};
-                          const fKey = Object.keys(fBuffs).find(key => normalizeStat(key) === normalizeStat(statKey));
-                          if (fKey) v += parseInt(fBuffs[fKey] || 0);
-                      }
-                  });
-
-                  if (eff && normalizeStat(eff.stat) === normalizeStat(statKey)) {
-                      const effLvl = parseInt(eff.level || 1);
-                      let pct = parseInt(eff.buffPercent || 0) + (effLvl - 1) * 2;
-                      const safeCName = (c.name || '').toLowerCase().trim();
-                      const synList = Array.isArray(eff.syn) ? eff.syn : (eff.syn ? [eff.syn] : []);
-                      const hasSyn = synList.some(name => {
-                          const cleanName = name.toString().toLowerCase().trim();
-                          return safeCName.includes(cleanName) || cleanName.includes(safeCName);
-                      });
-                      
-                      const finalPct = hasSyn ? (pct * 2) : pct;
-                      v += Math.floor(v * (finalPct / 100));
-                  }
-                  
-                  let mult = 1;
-                  if (activeCrisis) {
-                      if ((activeCrisis.id === 'HYPERINFLATION' && statKey === 'finance') || (activeCrisis.id === 'BLACKOUT' && statKey === 'tech')) v = 0;
-                      else {
-                          if (activeCrisis.id === 'NUCLEAR_WAR' && statKey === 'arsenal') mult = 1.5;
-                          if (activeCrisis.id === 'ANARCHY' && statKey === 'erosion') mult = 1.5;
-                          if (activeCrisis.id === 'NWO' && statKey === 'kingmaking') mult = 1.5;
-                      }
-                  }
-                  return Math.floor(v * mult);
-              };
-
-              mV = calcMateVal(mCard, mateAction.effObj, false, mk);
-              mAIV = calcMateVal(mAICard, mateAction.localAI?.effObj, true, mk);
+              const mV = calculateCombatValue({
+                card: mCard,
+                category: mk,
+                effect: mateAction.effObj,
+                activeFactions: mateAction.activeFactions || [],
+                passiveBuffs: mateAction.apexBuffs || {},
+                activeCrisis,
+              });
+              const mAIV = calculateCombatValue({
+                card: mAICard,
+                category: mk,
+                effect: mateAction.localAI?.effObj,
+                activeFactions: mateAction.localAI?.activeFactions || [],
+                passiveBuffs: mateAction.localAI?.apexBuffs || {},
+                activeCrisis,
+              });
 
               const atkVal = pTurn ? mV : mAIV;
               const defVal = pTurn ? mAIV : mV;
               const atkAct = pTurn ? mateAction.action : mateAction.localAI?.action;
               const defAct = pTurn ? mateAction.localAI?.action : mateAction.action;
 
-              let dmgOnDef = 0, dmgOnAtk = 0;
-              if (defAct === 'erholen') {
-                  if (atkAct !== 'konter') dmgOnDef = Math.floor(Math.max(0, atkVal - defVal) * 1.5);
-              } else if (atkAct === 'erholen') {
-                  if (defAct !== 'konter') dmgOnAtk = Math.floor(Math.max(0, defVal - atkVal) * 1.5);
-              } else {
-                  const diff = Math.max(0, atkVal - defVal);
-                  const recoilDiff = Math.max(0, defVal - atkVal);
-                  if (defAct === 'konter') {
-                      if (atkVal >= defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 4.0 : 1.5));
-                      else dmgOnAtk = Math.floor(recoilDiff * (atkAct === 'allin' ? 5.0 : 2.0));
-                  } else {
-                      if (atkVal > defVal) dmgOnDef = Math.floor(diff * (atkAct === 'allin' ? 3.0 : 1.5));
-                  }
-              }
-
-              if (pTurn) { mDmgA = dmgOnDef; mDmgP = dmgOnAtk; } 
-              else       { mDmgP = dmgOnDef; mDmgA = dmgOnAtk; }
+              const partnerDamage = resolveClashDamage({
+                attackerValue: atkVal,
+                defenderValue: defVal,
+                attackerAction: atkAct,
+                defenderAction: defAct,
+                damageMultiplier: isCrisisVolatile(activeCrisis, mk) ? 1.5 : 1,
+              });
+              const mDmgP = pTurn ? partnerDamage.damageToAttacker : partnerDamage.damageToDefender;
+              const mDmgA = pTurn ? partnerDamage.damageToDefender : partnerDamage.damageToAttacker;
               
               totalMateDmgP += mDmgP;
               totalMateDmgA += mDmgA;
@@ -1243,8 +1190,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: oldP, oldAHP: oldA,
               newPHP: Math.max(0, oldP - totalMyDmg - totalMateDmgP),
               newAHP: Math.max(0, oldA - totalAiDmg - totalMateDmgA),
-              newPEP: Math.min((isOnline && isCoop) ? 25 : 18, pEP + 2), 
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP: newPlayerEnergy,
+              newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               partnerDmgP: totalMateDmgP, partnerDmgA: totalMateDmgA,
           };
@@ -1274,8 +1221,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: hpRefs.current.p, oldAHP: hpRefs.current.a,
               newPHP: Math.max(0, hpRefs.current.p - totalMyDmg),
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
-              newPEP: Math.min(isOnline ? 25 : 18, pEP + 2),
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP: newPlayerEnergy,
+              newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
@@ -1300,17 +1247,18 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               oldPHP: hpRefs.current.p, oldAHP: hpRefs.current.a,
               newPHP: Math.max(0, hpRefs.current.p - totalMyDmg),
               newAHP: Math.max(0, hpRefs.current.a - totalAiDmg),
-              newPEP: Math.min((isOnline && isCoop) ? 25 : 18, pEP + 2), 
-              newAEP: Math.max(0, Math.min(18, aEP - (enemyAction.action === 'allin' ? 8 : enemyAction.action === 'konter' ? 6 : enemyAction.action === 'std' ? 2 : 0) - (enemyAction.effObj ? enemyAction.effObj.cost : 0) + 2)),
+              newPEP: newPlayerEnergy,
+              newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg
           });
           return { p: 0, a: 0 };
       });
       setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
   };
-  // FIX (Bug #2): Ref nach jeder Definition synchron aktualisieren (Latest-Ref-Pattern).
-  // Refs sind von Reacts "No side effects during render"-Regel ausgenommen.
-  resolveClashRef.current = resolveClash;
+  // Callback erst nach dem Render aktualisieren, damit der Render selbst rein bleibt.
+  useEffect(() => {
+    resolveClashRef.current = resolveClash;
+  });
 
   const executeAction = (actionType) => {
     const k = actionType === 'erholen' ? (curK || 'tech') : curK;
@@ -1319,14 +1267,41 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     // FIX: Tooltip sofort beim Klick killen, damit er nicht im Clash-Screen hängen bleibt!
     setHoveredEl(null);
 
-    // Sektor Mutation: Tech Cartel (Taktiken billiger), Hegemony (All-In teurer)
-    let dynCost = (activeEffObj && (activeEffObj.stat || '').toLowerCase() === (k || '').toLowerCase()) ? activeEffObj.cost : 0;
-    if (sectorFaction?.id === 'TECH' && dynCost > 0) dynCost = Math.max(0, dynCost - 1);
-    
-    let baseCost = actionType === 'std' ? 2 : actionType === 'allin' ? 8 : actionType === 'konter' ? 6 : 0;
-    if (sectorFaction?.id === 'HEGEMONY' && actionType === 'allin') baseCost = 10;
-    
-    const totalCost = baseCost + dynCost;
+    const selectedEffect = actionType !== 'erholen' && getTacticStat(activeEffObj) === k ? activeEffObj : null;
+    const totalCost = getActionCost({
+      action: actionType,
+      category: k,
+      effect: selectedEffect,
+      sectorFaction,
+    });
+
+    // Erholen ist eine reine Rotationsphase: kein Verteidiger-Input, keine
+    // Taktik und kein Clash-Overlay. Der letzte Angriffs-Stat bleibt gesperrt.
+    if (actionType === 'erholen' && (!isOnline || !isCoop)) {
+        const nextHand = [...pHand];
+        nextHand.splice(activeIdx, 1);
+        let nextDeck = [...pDeck];
+        if (nextDeck.length === 0) {
+          nextDeck = shuffle(playerChars.filter(card => !nextHand.some(handCard => handCard?.name === card.name)), createSeededRandom(resolvedMatchSeed, 'recover-draw', matchStatsRef.current.turns));
+        }
+        while (nextDeck.length > 0 && nextHand.length < 3) nextHand.push(nextDeck.shift());
+        setPHand(nextHand);
+        setPDeck(nextDeck);
+        setActiveIdx(0);
+        setActiveEffObj(null);
+        const nextEnergy = getEnergyAfterPhase({ energy: pEP, recovered: true });
+        setPEP(nextEnergy);
+        setAEP(getEnergyAfterPhase({ energy: aEP }));
+        setPTurn(false);
+        setCurK('');
+        if (isOnline) {
+          const nextEpoch = epochRef.current + 1;
+          netSend({ type: 'RECOVERY', energy: nextEnergy, epoch: epochRef.current, nextEpoch });
+          setMatchEpoch(nextEpoch);
+        }
+        playSound('upgrade');
+        return;
+    }
 
     // ONLINE LOGIK (Nur für PvP oder echtes Co-Op)
     if (isOnline && (!isRoguelike || isCoop)) {
@@ -1334,8 +1309,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         setPEP(prev => Math.max(0, prev - totalCost));
         if (conn || broadcast) netSend({ type: 'EP_SPENT', amount: totalCost, epoch: epochRef.current });
 
-        const actData = { 
-            action: actionType, category: k, effObj: activeEffObj, card: activeCard,
+        const actData = {
+            action: actionType, category: k, effObj: selectedEffect, card: activeCard,
+            cardId: activeCard?.id || activeCard?.name, tacticId: selectedEffect?.id || selectedEffect?.name || null,
+            energyBefore: pEP, energyCost: totalCost,
             activeFactions: pActiveFactions || [], apexBuffs: pApexBuffs || {},
             username: username,
             epoch: epochRef.current
@@ -1345,98 +1322,79 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
         if (isCoop) {
           let aiActiveEffObj = null;
-          if (aEffHand[0] && normalizeStat(aEffHand[0].stat) === normalizeStat(k) && aEP >= (aEffHand[0].cost + 2)) {
+          if (actionType !== 'erholen' && aEffHand[0] && getTacticStat(aEffHand[0]) === k && aEP >= getActionCost({ action: pTurn ? 'block' : 'std', category: k, effect: aEffHand[0], sectorFaction })) {
               const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
-              if (Math.random() <= chance) aiActiveEffObj = aEffHand[0];
+              if (createSeededRandom(resolvedMatchSeed, 'coop-ai-tactic', matchStatsRef.current.turns)() <= chance) aiActiveEffObj = aEffHand[0];
           }
-          let aiAction = pTurn 
-              ? getAIDefenseAction({ aVal: (aiCard?.[k] ?? aiCard?.stats?.[k] ?? 0), pVal: (activeCard?.[k] ?? activeCard?.stats?.[k] ?? 0), aEP, difficulty, pHP, aHP, aiMemory })
-              : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP * squadSize });
-          
-          if (!pTurn) {
-              if (aiAction === 'allin' && aEP < 8) aiAction = 'std';
-              if (aiAction === 'std' && aEP < 2) aiAction = 'erholen';
-          } else {
-              if (aiAction === 'konter' && aEP < 6) aiAction = 'block';
-          }
+          const aiRandom = createSeededRandom(resolvedMatchSeed, 'coop-ai-action', matchStatsRef.current.turns);
+          const aiValue = calculateCombatValue({ card: aiCard, category: k, effect: aiActiveEffObj, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+          const playerValue = calculateCombatValue({ card: activeCard, category: k, effect: selectedEffect, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs });
+          let aiAction = actionType === 'erholen' ? 'block' : (pTurn
+              ? getAIDefenseAction({ aVal: aiValue, pVal: playerValue, aEP, difficulty, attackerAction: actionType, pHP, aHP, random: aiRandom })
+              : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom }));
+          if (aEP < ACTION_COSTS[aiAction]) aiAction = pTurn ? 'block' : (aEP >= ACTION_COSTS.std ? 'std' : 'erholen');
+          if (aiAction === 'erholen') aiActiveEffObj = null;
+          const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
           
           const aiDataToSync = { 
               action: aiAction, category: k, effObj: aiActiveEffObj, card: aiCard,
+              cardId: aiCard?.id || aiCard?.name, tacticId: aiActiveEffObj?.id || aiActiveEffObj?.name || null,
+              energyBefore: aEP, energyCost: aiEnergyCost,
               activeFactions: aActiveFactions || [], apexBuffs: aApexBuffs || {}
           };
           setLocalAIActionData(aiDataToSync);
-          netSend({ type: 'ACTION', ...actData, localAI: aiDataToSync });
+          netSend({ type: 'ACTION', ...toWireAction(actData), localAI: toWireAction(aiDataToSync) });
           return;
         }
 
-        netSend({ type: 'ACTION', ...actData });
+        netSend({ type: 'ACTION', ...toWireAction(actData) });
         return;
     }
     // Auch offline sofort abziehen für ein noch direkteres UI-Feedback
     setPEP(prev => Math.max(0, prev - totalCost));
 
-    // NEU: Echte KI Entscheidungen basierend auf gameLogic anstatt hardcoded "std"/"block"!
+    // KI verwendet dieselbe Wert- und Schadensberechnung wie die UI.
     let aiAction = 'std';
+    const aiRandom = createSeededRandom(resolvedMatchSeed, 'ai-action', matchStatsRef.current.turns, pTurn ? 'defense' : 'attack');
     if (pTurn) {
-        // Player greift an, KI verteidigt (inkl. Synergien gestackt)
-        const getBuff = (facs, card, key) => {
-            let totalBuff = 0;
-            const cardFacs = Array.isArray(card.faction) ? card.faction : (card.faction ? [card.faction] : []);
-            cardFacs.forEach(fac => {
-                const myFac = fac.trim().toUpperCase();
-                if (facs.includes(myFac)) {
-                    const allFacs = [...new Set(cardsData.characters.flatMap(c => Array.isArray(c.faction) ? c.faction : [c.faction]))];
-                    const originalFac = allFacs.find(f => (f||'').trim().toUpperCase() === myFac) || fac.trim();
-                    const b = getFactionBuffs(originalFac) || {};
-                    const map = { 'tech-hebel': 'tech', 'finanzmacht': 'finance', 'schattenmacht': 'kingmaking', 'schatten': 'kingmaking', 'systemrisiko': 'system', 'legitimität': 'legitimacy' };
-                    const norm = s => map[(s || '').toLowerCase().trim()] || (s || '').toLowerCase().trim();
-                    const bk = Object.keys(b).find(x => norm(x) === norm(key));
-                    if (bk) totalBuff += parseInt(b[bk] || 0);
-                }
-            });
-            return totalBuff;
-        };
-        
-        const aiDefenseVal = parseInt(aiCard[k] ?? aiCard.stats?.[k] ?? 0) + ((parseInt(aiCard.level || 1) - 1) * 2) + getBuff(aActiveFactions, aiCard, k);
-        const pAtkVal = parseInt(activeCard[k] ?? activeCard.stats?.[k] ?? 0) + ((parseInt(activeCard.level || 1) - 1) * 2) + getBuff(pActiveFactions, activeCard, k);
-        aiAction = getAIDefenseAction({ aVal: aiDefenseVal, pVal: pAtkVal, aEP: aEP, difficulty, pHP, aHP, aiMemory });
+        const aiDefenseVal = calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+        const pAtkVal = calculateCombatValue({ card: activeCard, category: k, effect: selectedEffect, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs });
+        aiAction = actionType === 'erholen' ? 'block' : getAIDefenseAction({ aVal: aiDefenseVal, pVal: pAtkVal, aEP, difficulty, attackerAction: actionType, pHP, aHP, random: aiRandom });
     } else {
-        // KI greift an — The Architect Bait!
-        if (difficulty === 4 && activeCrisis && aEP < 6 && ((activeCrisis.id === 'HYPERINFLATION' && k === 'finance') || (activeCrisis.id === 'BLACKOUT' && k === 'tech'))) {
-            aiAction = 'erholen';
-        } else {
-            aiAction = getAIAttackAction({ aEP: aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP });
-        }
+        aiAction = getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom });
     }
 
     // ── KI ANTI-CHEAT SYSTEM (SOLO) ──
     if (!pTurn) {
-        if (aiAction === 'allin' && aEP < 8) aiAction = 'std';
-        if (aiAction === 'std' && aEP < 2) aiAction = 'erholen';
+        if (aiAction === 'allin' && aEP < ACTION_COSTS.allin) aiAction = 'std';
+        if (aiAction === 'std' && aEP < ACTION_COSTS.std) aiAction = 'erholen';
     } else {
-        if (aiAction === 'konter' && aEP < 6) aiAction = 'block';
+        if (aiAction === 'konter' && aEP < ACTION_COSTS.konter) aiAction = 'block';
     }
 
     // FIX: Taktik-Karten Nutzung dynamisch an die Kosten der gewählten Aktion binden!
     let aiActiveEffObj = null;
-    const aiBaseCost = aiAction === 'allin' ? 8 : (aiAction === 'konter' ? 6 : (aiAction === 'std' ? 2 : 0));
+    const aiBaseCost = ACTION_COSTS[aiAction] || 0;
     
-    if (aEffHand[0] && normalizeStat(aEffHand[0].stat) === normalizeStat(k) && aiAction !== 'erholen') {
-        if (aEP >= (aEffHand[0].cost + aiBaseCost)) {
+    if (aEffHand[0] && getTacticStat(aEffHand[0]) === k && aiAction !== 'erholen') {
+        if (aEP >= (getTacticCost(aEffHand[0]) + aiBaseCost)) {
             // Level-basierte Taktik-Chance
             const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
-            if (Math.random() <= chance) {
+            if (createSeededRandom(resolvedMatchSeed, 'ai-tactic', matchStatsRef.current.turns)() <= chance) {
                 aiActiveEffObj = aEffHand[0];
             }
         }
     }
     
-    setMyLockedAction({ action: actionType, category: k, effObj: activeEffObj, card: activeCard });
+    const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
+    setMyLockedAction({ action: actionType, category: k, effObj: selectedEffect, card: activeCard, energyBefore: pEP, energyCost: totalCost });
     setRemoteActionData({ 
         action: aiAction, 
         category: k, 
         effObj: aiActiveEffObj,
-        card: aiCard 
+        card: aiCard,
+        energyBefore: aEP,
+        energyCost: aiEnergyCost,
     });
   };
 
@@ -1448,7 +1406,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           const usedIdx = nextEffHand.findIndex(e => e && e.name === clashData.pEffObj.name);
 
           if (usedIdx !== -1) {
-              nextEffHand.splice(usedIdx, 1); // Aus der Hand entfernen
+              const [usedEffect] = nextEffHand.splice(usedIdx, 1);
+              setPEffDiscard(prev => [...prev, usedEffect]);
               
               // Sofort die nächste Karte vom Anfang des Stapels ziehen (falls noch welche da sind)
               if (nextEffHand.length === 0 && nextEffDeck.length > 0) {
@@ -1461,11 +1420,24 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           }
       }
 
+      if ((!isOnline || isCoop) && clashData?.aEffObj) {
+          const usedIdx = aEffHand.findIndex(effect => effect?.name === clashData.aEffObj.name);
+          if (usedIdx !== -1) {
+              const nextEffHand = [...aEffHand];
+              const [usedEffect] = nextEffHand.splice(usedIdx, 1);
+              const nextEffDeck = [...aEffDeck];
+              if (nextEffHand.length === 0 && nextEffDeck.length > 0) nextEffHand.push(nextEffDeck.shift());
+              setAEffDiscard(prev => [...prev, usedEffect]);
+              setAEffHand(nextEffHand);
+              setAEffDeck(nextEffDeck);
+          }
+      }
+
       const nextHand = [...pHand]; nextHand.splice(activeIdx, 1);
       let currentDeck = [...pDeck];
       if (currentDeck.length === 0) {
           currentDeck = playerChars.filter(c => !nextHand.some(h => h && h.name === c.name));
-          if (!isOnline) currentDeck = shuffle(currentDeck);
+          if (!isOnline) currentDeck = shuffle(currentDeck, createSeededRandom(resolvedMatchSeed, 'player-card-recycle', matchStatsRef.current.turns));
       }
 
       // OVERDRAW-LOOP: Zieht Karten nach bis exakt 3 — nie mehr.
@@ -1493,7 +1465,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (currentAiDeck.length === 0) {
           // Friedhof recyceln, falls Deck leer
           const availableAiChars = aiChars.filter(c => !nextAHand.some(h => h && h.name === c.name));
-          currentAiDeck = isOnline ? [...availableAiChars] : shuffle(availableAiChars);
+          currentAiDeck = isOnline
+            ? [...availableAiChars]
+            : shuffle(availableAiChars, createSeededRandom(resolvedMatchSeed, 'ai-card-recycle', matchStatsRef.current.turns));
       }
       
       while (currentAiDeck.length > 0 && nextAHand.length < 3) {
@@ -1540,50 +1514,52 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       
       setTradeCooldown(prev => Math.max(0, prev - 1)); // NEU: Cooldown reduzieren
 
-      let nextActiveCrisis = activeCrisis ? { ...activeCrisis } : null;      if (nextActiveCrisis) {
-          nextActiveCrisis.turnsLeft -= 1;
-          if (nextActiveCrisis.turnsLeft <= 0) nextActiveCrisis = null;
-          setActiveCrisis(nextActiveCrisis);
-          const increment = crisisLevel === 0 ? 5 : (crisisLevel === 1 ? 10 : 20);
-          setCrisisRisk(Math.min(100, crisisRisk + increment));
-      } else {
-          // FIX: KRISE DARF NUR BEIM HOST BERECHNET WERDEN
-          // Wir erzwingen in Online-Matches den Wert vom Host (data.riskHit).
-          const roll = (isOnline && data && data.riskHit !== undefined) ? data.riskHit : Math.random() * 100;
-          
-          if (roll < crisisRisk) {
-              const evIdx = (isOnline && data && data.crisisEv !== undefined) ? data.crisisEv : Math.floor(Math.random() * CRISIS_EVENTS.length);
-              const randomEvent = CRISIS_EVENTS[evIdx];
-              
-              // GHOST MODULE: CRISIS ANCHOR - Verkürzt Krisen um 1 Runde
-              const hasAnchor = (augments || []).some(a => a.type === 'crisis_anchor');
-              const maxT = hasAnchor ? 5 : 6;
-              const newCrisis = { ...randomEvent, turnsLeft: maxT, maxTurns: maxT };
-              setActiveCrisis(newCrisis); 
-              setCrisisRisk(0); 
-              setCrisisLevel(crisisLevel + 1);
-
-              setShowCrisisIntro(newCrisis); 
-              playSound('crisis');
-              setTimeout(() => setShowCrisisIntro(null), 2500);
-          } else {
-              const increment = crisisLevel === 0 ? 5 : (crisisLevel === 1 ? 10 : 20);
-              setCrisisRisk(Math.min(100, crisisRisk + increment));
-          }
+      const phaseWasRecovery = (pTurnRef.current ? clashData?.pAct : clashData?.aAct) === 'ERHOLEN';
+      const nextCrisisState = advanceCrisisState({
+        activeCrisis,
+        plan: crisisPlan,
+        triggered: crisisTriggered,
+        completedClashes: matchStatsRef.current.turns,
+        phaseWasRecovery,
+      });
+      const nextActiveCrisis = nextCrisisState.activeCrisis
+        ? { ...crisisPlan.event, ...nextCrisisState.activeCrisis }
+        : null;
+      setActiveCrisis(nextActiveCrisis);
+      setCrisisTriggered(nextCrisisState.triggered);
+      const hasCrisisAnchor = !fairDuel && (augments || []).some(augment => augment.type === 'crisis_anchor');
+      setCrisisRisk(nextCrisisState.activeCrisis || hasCrisisAnchor ? nextCrisisState.progress : 0);
+      if (nextCrisisState.started) {
+          setShowCrisisIntro(nextActiveCrisis);
+          playSound('crisis');
+          setTimeout(() => setShowCrisisIntro(null), 1800);
       }
   };
-  // FIX (Bug #3): Ref nach Definition aktualisieren (Latest-Ref-Pattern).
-  applyClashAckRef.current = applyClashAck;
+  useEffect(() => {
+    applyClashAckRef.current = applyClashAck;
+  });
 
   const confirmClash = () => {
     playSound('click');
     setHoveredEl(null); // Sicherstellen, dass Tooltips beim Klicken verschwinden
     setCoopDmgBuffer({ p: 0, a: 0 }); // Hard-Reset des Puffers beim Schließen
 
+    setCombatLog(previous => [...previous.slice(-11), {
+      clash: Math.max(1, matchStatsRef.current.turns),
+      stat: clashData.categoryKey,
+      playerValue: clashData.pV,
+      enemyValue: clashData.aV,
+      playerAction: clashData.pAct,
+      enemyAction: clashData.aAct,
+      damageToPlayer: clashData.dmgP,
+      damageToEnemy: clashData.dmgA,
+      volatile: isCrisisVolatile(activeCrisis, clashData.categoryKey),
+    }]);
+
     let finalPHP = clashData.newPHP;
     let finalAHP = clashData.newAHP;
 
-    const epLimit = (isOnline && isCoop) ? 25 : 18;
+    const epLimit = MAX_ENERGY;
     setPHP(finalPHP); 
     setAHP(finalAHP); 
     
@@ -1660,15 +1636,29 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     }
   };
 
-  let dynEffCost = (activeEffObj && normalizeStat(activeEffObj.stat) === normalizeStat(curK)) ? activeEffObj.cost : 0;
-  if (sectorFaction?.id === 'TECH' && dynEffCost > 0) dynEffCost = Math.max(0, dynEffCost - 1);
-  
-  const allInBase = sectorFaction?.id === 'HEGEMONY' ? 10 : 8;
+  const actionCosts = {
+    std: getActionCost({ action: 'std', category: curK, effect: activeEffObj, sectorFaction }),
+    allin: getActionCost({ action: 'allin', category: curK, effect: activeEffObj, sectorFaction }),
+    block: getActionCost({ action: 'block', category: curK, effect: activeEffObj, sectorFaction }),
+    konter: getActionCost({ action: 'konter', category: curK, effect: activeEffObj, sectorFaction }),
+  };
 
-  const canStd = curK && pEP >= (2 + dynEffCost);
-  const canAllIn = curK && pEP >= (allInBase + dynEffCost);
-  const canBlock = curK && pEP >= dynEffCost;
-  const canKonter = curK && pEP >= (6 + dynEffCost);
+  const incomingAction = (!pTurn && curK && activeCard && aiCard)
+    ? (remoteActionData?.action || getAIAttackAction({
+      aEP,
+      difficulty,
+      pEP,
+      pHP,
+      aHP,
+      maxAHP: initialAHP,
+      random: createSeededRandom(resolvedMatchSeed, 'ai-action', matchStats.turns, 'attack'),
+    }))
+    : null;
+
+  const canStd = curK && pEP >= actionCosts.std;
+  const canAllIn = curK && pEP >= actionCosts.allin;
+  const canBlock = curK && pEP >= actionCosts.block;
+  const canKonter = curK && pEP >= actionCosts.konter;
   
   // FIX: Im Co-Op Modus (gegen KI) darf man SOFORT blocken, man muss nicht auf Remote-Daten warten!
   const canDefend = (!isOnline || isCoop) ? true : (remoteActionData !== null);
@@ -1701,17 +1691,22 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   }, [activeEffOnCard, activeCard]);
 
  const handleReloadTactics = () => {
-    if (pEP < 8 || waiting) return; // SPERRE: Keine 8 Energie mehr abziehen im Wartezustand!
+    if (pEP < TACTIC_RECYCLE_COST || waiting || pEffHand.length > 0 || pEffDeck.length > 0 || pEffDiscard.length === 0) return;
     playSound('upgrade');
-    setPEP(prev => prev - 8);
-    if (isOnline && conn) netSend({ type: 'EP_SPENT', amount: 8 });
-    const freshEffs = shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])]);
+    setPEP(prev => prev - TACTIC_RECYCLE_COST);
+    if (isOnline && conn) netSend({ type: 'EP_SPENT', amount: TACTIC_RECYCLE_COST });
+    const freshEffs = shuffle(pEffDiscard, createSeededRandom(resolvedMatchSeed, 'player-tactic-recycle', matchStatsRef.current.turns));
     setPEffHand(freshEffs.slice(0, 1));
     setPEffDeck(freshEffs.slice(1));
+    setPEffDiscard([]);
   };
 
  return (
-    <div id="game-ui" className="screen active" onMouseMove={(e) => {
+    <div
+      id="game-ui"
+      className={`screen active match-center-stage ${clashData ? 'has-clash' : ''}`}
+      data-turn={pTurn ? 'player' : 'enemy'}
+      onMouseMove={(e) => {
         // PERFORMANCE BOOST: requestAnimationFrame verhindert React Re-Render Überlastung
         window.requestAnimationFrame(() => {
             const uiElement = document.getElementById('game-ui');
@@ -1722,17 +1717,17 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       
       {/* ── SEKTOR BINARY RAIN ── */}
       {isRoguelike && sectorFaction && (
-        <div style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden', opacity: 0.35 }}>
+        <div className="match-sector-atmosphere" style={{ position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden', opacity: 0.35 }}>
           <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle at 50% 50%, ${sectorFaction.color}0a 0%, transparent 80%)` }} />
           {[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14].map(i=>(
             <div key={i} className="binary-rain-col" style={{
               left:`${2+i*7}%`,
-              '--dur':`${8+Math.random()*5}s`,
-              '--delay':`${Math.random()*2}s`,
+              '--dur':`${8+((i*37)%50)/10}s`,
+              '--delay':`${((i*29)%20)/10}s`,
               color: sectorFaction.color,
               textShadow: `0 0 8px ${sectorFaction.color}`
             }}>
-              {Array.from({length:20},()=>Math.random()>.5?'1':'0').join('\n')}
+              {Array.from({length:20},(_, bitIndex) => ((i * 17 + bitIndex * 13) % 7) > 2 ? '1' : '0').join('\n')}
             </div>
           ))}
         </div>
@@ -1838,117 +1833,66 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         }
         .module-icon-mini {
           font-size: 1rem; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
-          background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.3); border-radius: 3px; cursor: help; transition: all 0.2s;
+          background: rgba(0,229,255,0.08); border: 1px solid rgba(0,229,255,0.3); border-radius: 3px; cursor: help; transition: all 0.2s;fd
         }
 
-        /* ── KORREKTES LAYOUT VERHALTEN (Volle Breite) ── */
-        .cockpit-layout {
-          flex: 1 !important;
-          width: 100% !important; 
-          display: flex !important;
-          justify-content: center !important;
-          align-items: center !important;
-          position: relative !important;
-          padding: 20px !important;
-          min-height: 0 !important;
+        /* ── DESKTOP ONLY: KORREKTES LAYOUT VERHALTEN (Volle Breite) ── */
+        @media (min-width: 769px) {
+          .cockpit-layout {
+            flex: 1 !important; width: 100% !important; display: flex !important;
+            justify-content: center !important; align-items: center !important;
+            position: relative !important; padding: 20px !important; min-height: 0 !important;
+          }
+          .cockpit-arena-column {
+            display: flex !important; flex-direction: column !important;
+            align-items: center !important; justify-content: center !important;
+            position: relative !important; z-index: 10 !important;
+            width: 100% !important; max-width: 1000px !important;
+          }
+          .arena-card-wrapper {
+            width: 550px !important; height: 770px !important; flex-shrink: 0 !important;
+            z-index: 10 !important; filter: drop-shadow(0 20px 60px rgba(0,0,0,0.9)) !important;
+          }
+          .hand-hub {
+            gap: 35px !important; margin-top: 45px !important; display: flex !important;
+            justify-content: center !important; align-items: center !important;
+          }
+          .hand-card-wrapper {
+            width: 225px !important; height: 315px !important; flex-shrink: 0 !important;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+          }
+          .hp-row { width: 100% !important; max-width: 1250px !important; margin: 0 auto 35px auto !important; }
+          .hp-bar-pod { flex: 1 !important; }
+          .hp-label { margin-bottom: 12px !important; font-size: 1.4rem !important; font-weight: bold !important; letter-spacing: 2px !important; }
+          .hp-val { font-size: 2.2rem !important; }
+          .hp-bar-bg {
+            height: 36px !important; border-radius: 12px !important; background: rgba(0,0,0,0.8) !important;
+            border: 2px solid rgba(255,255,255,0.15) !important; box-shadow: inset 0 0 20px rgba(0,0,0,0.9) !important; overflow: hidden !important;
+          }
+          .cockpit-draw-column {
+            position: absolute !important; left: 20px !important; top: 50% !important;
+            transform: translateY(-50%) scale(1.25) !important; transform-origin: center left !important;
+            width: 140px !important; z-index: 5 !important;
+          }
+          .cockpit-action-column {
+            position: absolute !important; right: -150px !important; top: 50% !important;
+            transform: translateY(-50%) scale(1.35) !important; transform-origin: center right !important;
+            width: 280px !important; z-index: 100 !important;
+          }
+          .arena-side-bars { transform: scale(1.25) !important; }
+          .left-bars { transform-origin: center right !important; margin-right: 50px !important; }
+          .right-bars { transform-origin: center left !important; margin-left: 50px !important; }
+          .squad-status-container {
+            width: 300px !important; position: absolute !important; top: 80px !important; left: 20px !important; z-index: 20 !important;
+          }
         }
 
-        /* Arena Anker */
-        .cockpit-arena-column {
-          display: flex !important;
-          flex-direction: column !important;
-          align-items: center !important;
-          justify-content: center !important;
-          position: relative !important; 
-          z-index: 10 !important;
-          width: 100% !important;
-          max-width: 1000px !important; /* Erhöht für 25% mehr Platz */
-        }
-
-        /* +25% MASSIVE HAUPTKARTE */
-        .arena-card-wrapper { 
-          width: 550px !important; 
-          height: 770px !important;
-          flex-shrink: 0 !important;
-          z-index: 10 !important;
-          filter: drop-shadow(0 20px 60px rgba(0,0,0,0.9)) !important;
-        }
-
-        /* +25% MASSIVE HANDKARTEN */
-        .hand-hub { 
-          gap: 35px !important; 
-          margin-top: 45px !important;
-          display: flex !important;
-          justify-content: center !important;
-          align-items: center !important;
-        }
-
-        .hand-card-wrapper { 
-          width: 225px !important; 
-          height: 315px !important; 
-          flex-shrink: 0 !important;
-          transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
-        }
-
-        /* ── EXTREM DICKE HP LEISTEN (+25% & weiter außen) ── */
-        .hp-row { width: 100% !important; max-width: 1250px !important; margin: 0 auto 35px auto !important; }
-        .hp-bar-pod { flex: 1 !important; }
-        .hp-label { margin-bottom: 12px !important; font-size: 1.4rem !important; font-weight: bold !important; letter-spacing: 2px !important; }
-        .hp-val { font-size: 2.2rem !important; }
-        .hp-bar-bg { 
-          height: 36px !important; /* Deutlich dicker */
-          border-radius: 12px !important; 
-          background: rgba(0,0,0,0.8) !important; 
-          border: 2px solid rgba(255,255,255,0.15) !important; 
-          box-shadow: inset 0 0 20px rgba(0,0,0,0.9) !important; 
-          overflow: hidden !important; 
-        }
-
-        /* DECK-SPALTE NACH LINKS VERBANNEN (Weiter an den Rand) */
-        .cockpit-draw-column {
-          position: absolute !important;
-          left: 20px !important;
-          top: 50% !important;
-          transform: translateY(-50%) scale(1.25) !important;
-          transform-origin: center left !important;
-          width: 140px !important;
-          z-index: 5 !important;
-        }
-
-        /* AKTIONEN-SPALTE NACH RECHTS VERBANNEN (Weiter an den Rand & Z-Index fix) */
-        .cockpit-action-column {
-          position: absolute !important;
-          right: -150px !important;
-          top: 50% !important;
-          transform: translateY(-50%) scale(1.35) !important;
-          transform-origin: center right !important;
-          width: 280px !important;
-          z-index: 100 !important;
-
-        /* EP & KRISE SIDEBARS (Weiter von der Karte weg) */
-        .arena-side-bars {
-          transform: scale(1.25) !important;
-        }
-        .left-bars { transform-origin: center right !important; margin-right: 50px !important; }
-        .right-bars { transform-origin: center left !important; margin-left: 50px !important; }
-
-        /* SQUAD MONITOR ÜBERLAGERND */
-        .squad-status-container { 
-          width: 300px !important; /* Größer */
-          position: absolute !important;
-          top: 80px !important;
-          left: 20px !important;
-          z-index: 20 !important;
-        }
-
-        /* RESPONSIVE SCALING (Springt erst bei kleineren Bildschirmen ein) */
-        @media (max-width: 1600px) {
+        /* RESPONSIVE SCALING DESKTOP */
+        @media (min-width: 769px) and (max-width: 1600px) {
           .cockpit-action-column { right: 20px !important; transform: translateY(-50%) scale(1.1) !important; }
           .cockpit-draw-column { left: 20px !important; transform: translateY(-50%) scale(1.1) !important; }
         }
-
-        /* Fallback auf normale 100% Werte, wenn Monitor < 1050px Höhe */
-        @media (max-height: 1050px) {
+        @media (min-width: 769px) and (max-height: 1050px) {
           .arena-card-wrapper { width: 440px !important; height: 616px !important; }
           .hand-card-wrapper { width: 180px !important; height: 252px !important; }
           .hp-bar-bg { height: 26px !important; }
@@ -1956,14 +1900,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           .cockpit-draw-column { transform: translateY(-50%) scale(1) !important; }
           .arena-side-bars { transform: scale(1) !important; }
         }
-
-        @media (max-height: 850px) {
+        @media (min-width: 769px) and (max-height: 850px) {
           .arena-card-wrapper { width: 360px !important; height: 504px !important; }
           .hand-card-wrapper { width: 140px !important; height: 196px !important; }
           .hp-bar-bg { height: 20px !important; }
           .cockpit-action-column { transform: translateY(-50%) scale(0.9) !important; }
           .cockpit-draw-column { transform: translateY(-50%) scale(0.9) !important; }
         }
+
+        /* ── MOBILE WIRD JETZT ZENTRAL ÜBER DIE INDEX.CSS GESTEUERT ── */
       `}</style>
 
       {showMatchIntro && (
@@ -1983,17 +1928,17 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 transform: introPhase >= 1 ? 'translateY(0) scale(1)' : 'translateY(-30px) scale(0.85)',
                 opacity: introPhase >= 1 ? 1 : 0,
                 transition: 'transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275), opacity 0.4s',
-                fontFamily: 'monospace', letterSpacing: '12px',
+                fontFamily: "'IBM Plex Mono', monospace", letterSpacing: '12px',
                 fontSize: '0.9rem', color: 'var(--ep)', textTransform: 'uppercase',
               }}>
               {isOnline ? '// P2P NETWORK MATCH //' 
                 : isRoguelike && contextLabel 
                   ? `// ${contextLabel} //`
-                  : `// THREAT LEVEL ${difficulty} — ${['','TRAINEE','OPERATIVE','EXECUTIVE','ARCHITECT'][difficulty]} //`}
+                  : `// THREAT LEVEL ${difficulty} — ${['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'][difficulty]} //`}
               </div>
 
               <div style={{
-                fontFamily: 'monospace', fontWeight: '900', fontSize: 'clamp(2.8rem, 8vw, 5rem)',
+                fontFamily: "'IBM Plex Mono', monospace", fontWeight: '900', fontSize: 'clamp(2.8rem, 8vw, 5rem)',
                 letterSpacing: '6px', textTransform: 'uppercase', textAlign: 'center',
                 color: '#fff',
                 textShadow: '0 0 30px var(--ep), 0 0 60px rgba(0,229,255,0.3)',
@@ -2006,7 +1951,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               </div>
 
               <div style={{
-                fontFamily: 'monospace', fontSize: '1.1rem', letterSpacing: '8px',
+                fontFamily: "'IBM Plex Mono', monospace", fontSize: '1.1rem', letterSpacing: '8px',
                 color: isOnline ? 'var(--ep)' : ['','var(--win)','var(--ep)','var(--r-epi)','var(--lose)'][difficulty],
                 textShadow: `0 0 15px currentColor`,
                 transform: introPhase >= 1 ? 'translateY(0)' : 'translateY(20px)',
@@ -2025,18 +1970,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       {/* Das alte, störende Vollbild-Overlay wurde entfernt! */}
 
-      <div className="top-bar">
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <div className="game-title-small" style={{ marginRight: '20px' }}>ARCHITECTS OF CHAOS {isOnline ? (isCoop ? '[CO-OP]' : '[1v1 PVP]') : ''}</div>
+      <div className="top-bar match-top-bar">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'flex-start', width: isMobile ? '100%' : 'auto' }}>
+          <div className="game-title-small" style={{ marginRight: isMobile ? '0' : '20px', fontSize: isMobile ? '0.9rem' : undefined }}>
+            AOC {isOnline ? (isCoop ? '[CO-OP]' : '[PVP]') : ''}
+          </div>
           
           {/* GHOST MODULE HUD TRAY */}
           {(augments && augments.length > 0) && (
-            <div className="module-tray">
+            <div className="module-tray" style={isMobile ? { padding: '2px 8px', marginRight: 0 } : {}}>
               {augments.map(mod => (
                 <div 
                   key={mod.id} 
                   className={`module-icon-mini ${mod.type === 'synergy' ? 'syn-mod' : ''}`} 
                   title={`${mod.name}: ${mod.desc}`}
+                  style={isMobile ? { width: '20px', height: '20px', fontSize: '0.75rem' } : {}}
                 >
                   {mod.icon || (mod.type === 'synergy' ? (getFactionIcon(mod.faction) || '🔗') : '📦')}
                 </div>
@@ -2044,12 +1992,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             </div>
           )}
         </div>
-        
-        <div id="turn-ind" className={pTurn ? 'turn-player' : 'turn-ai'}>{pTurn ? "▶ DEIN ZUG" : "⚠ GEGNER GREIFT AN"}</div>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+
+        <div key={pTurn ? 'player-turn' : 'enemy-turn'} id="turn-ind" className={pTurn ? 'turn-player' : 'turn-ai'}>
+          {pTurn ? 'DEIN ZUG' : 'GEGNER GREIFT AN'}
+        </div>
+
+        <div className="match-top-bar-controls" style={{ display: 'flex', gap: '10px', alignItems: 'center', width: isMobile ? '100%' : 'auto' }}>
           
           {/* ── SEKTOR REGEL BANNER (Als Gegenstück zum Modul-Tray rechts) ── */}
-          {sectorFaction && (
+          {sectorFaction && !isMobile && (
             <div style={{
               display: 'flex', gap: '10px', alignItems: 'center',
               padding: '5px 15px', background: 'rgba(0,0,0,0.6)',
@@ -2057,24 +2008,50 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               boxShadow: `inset 0 0 10px rgba(0,0,0,0.5), 0 0 10px ${sectorFaction.color}15`,
               marginRight: '10px'
             }}>
-              <div className="mono" style={{ fontSize: '0.65rem', color: sectorFaction.color, letterSpacing: '2px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
+              <div className="mono" title={sectorFaction.rule} style={{ fontSize: '0.75rem', color: sectorFaction.color, letterSpacing: '2px', fontWeight: 'bold', whiteSpace: 'nowrap' }}>
                 {sectorFaction.name}
-              </div>
-              <div style={{ width: '1px', height: '14px', background: 'rgba(255,255,255,0.2)' }} />
-              <div className="mono" style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.7)', letterSpacing: '1px', whiteSpace: 'nowrap' }}>
-                {sectorFaction.rule}
               </div>
             </div>
           )}
 
-          <div className="mono" style={{ alignSelf: 'center', opacity: 0.6, fontSize: '0.8rem' }}>
-            {isRoguelike && contextLabel ? contextLabel : `LVL ${difficulty} Threat`}
-          </div>
-          <button className="btn-info" onClick={onShowRules}>RULES</button>
-          <button className="btn-info" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 10px' }}><Settings size={14} /></button>
-          <button className="btn-back" onClick={handleAbort}>ABORT</button>
+          {!isMobile && (
+            <div className="mono" style={{ alignSelf: 'center', opacity: 0.6, fontSize: '0.8rem' }}>
+              {isRoguelike && contextLabel ? contextLabel : `LVL ${difficulty} Threat`}
+            </div>
+          )}
+          <button className="btn-info" onClick={onShowRules}>REGELN</button>
+          <button className="btn-info" onClick={() => setCombatLogOpen(open => !open)}>
+            LOG {combatLog.length}
+          </button>
+          <button className="btn-info" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '0 10px' }}><Settings size={14} /></button>
+          <button className="btn-back" onClick={handleAbort}>VERLASSEN</button>
         </div>
       </div>
+
+      {combatLogOpen && (
+        <div style={{
+          position: 'fixed', top: isMobile ? '108px' : '72px', right: isMobile ? '10px' : '28px',
+          zIndex: 1200, width: isMobile ? 'calc(100vw - 20px)' : '390px', maxHeight: '55vh', overflowY: 'auto',
+          padding: '14px', background: 'rgba(8,8,8,0.97)', border: '1px solid rgba(255,255,255,0.2)',
+          boxShadow: '0 18px 55px rgba(0,0,0,0.75)'
+        }}>
+          <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px', fontSize: '0.75rem', letterSpacing: '2px' }}>
+            <span>KAMPFPROTOKOLL</span>
+            <button className="btn-info" onClick={() => setCombatLogOpen(false)}>×</button>
+          </div>
+          {combatLog.length === 0 ? (
+            <div className="mono" style={{ opacity: 0.45, fontSize: '0.75rem' }}>NOCH KEINE CLASHES</div>
+          ) : [...combatLog].reverse().map(entry => (
+            <div key={entry.clash} className="mono" style={{ padding: '9px 0', borderTop: '1px solid rgba(255,255,255,0.08)', fontSize: '0.75rem', lineHeight: 1.6 }}>
+              <div style={{ color: 'var(--ep)', letterSpacing: '1px' }}>
+                #{entry.clash} {String(entry.stat).toUpperCase()}{entry.volatile ? ' · VOLATIL ×1,5' : ''}
+              </div>
+              <div>{entry.playerAction} {entry.playerValue} : {entry.enemyValue} {entry.enemyAction}</div>
+              <div style={{ opacity: 0.65 }}>DU −{entry.damageToPlayer} · GEGNER −{entry.damageToEnemy}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* ── HUD LINKS: War Room & Squad Monitor (Side-by-Side) ── */}
       {/* MOBILE OPTIMIZATION START: Mobile Sidebar Toggles (nur sichtbar auf Mobile) */}
@@ -2122,7 +2099,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           }}>
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <div className="mono" style={{ color: 'var(--ep)', letterSpacing: '2px', fontSize: '0.7rem', textShadow: '0 0 8px var(--ep)' }}>
+            <div className="mono" style={{ color: 'var(--ep)', letterSpacing: '2px', fontSize: '0.75rem', textShadow: '0 0 8px var(--ep)' }}>
               [NEURAL LINK: PARTNER]
             </div>
             {inspectedPartnerCard && (
@@ -2207,7 +2184,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
               {/* Karten-Name + Typ Label */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <div className="mono" style={{ fontSize: '0.58rem', color: getRarityColor(inspectedPartnerCard), letterSpacing: '2px', fontWeight: 700 }}>
+                <div className="mono" style={{ fontSize: '0.75rem', color: getRarityColor(inspectedPartnerCard), letterSpacing: '2px', fontWeight: 700 }}>
                   {inspectedPartnerCard.name?.toUpperCase()}
                 </div>
               </div>
@@ -2226,16 +2203,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
               {/* Level + Fraktion Badge */}
               <div style={{ display: 'flex', gap: '6px', marginTop: '7px', flexWrap: 'wrap' }}>
-                <div className="mono" style={{ fontSize: '0.52rem', color: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', padding: '2px 7px', borderRadius: '3px' }}>
+                <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', padding: '2px 7px', borderRadius: '3px' }}>
                   LVL {inspectedPartnerCard.level || 1}
                 </div>
                 {inspectedPartnerCard.faction && (
-                  <div className="mono" style={{ fontSize: '0.52rem', color: getRarityColor(inspectedPartnerCard), background: `${getRarityColor(inspectedPartnerCard)}14`, border: `1px solid ${getRarityColor(inspectedPartnerCard)}44`, padding: '2px 7px', borderRadius: '3px' }}>
+                  <div className="mono" style={{ fontSize: '0.75rem', color: getRarityColor(inspectedPartnerCard), background: `${getRarityColor(inspectedPartnerCard)}14`, border: `1px solid ${getRarityColor(inspectedPartnerCard)}44`, padding: '2px 7px', borderRadius: '3px' }}>
                     {inspectedPartnerCard.faction.toUpperCase()}
                   </div>
                 )}
                 {inspectedPartnerCard.type && inspectedPartnerCard.type !== 'std' && (
-                  <div className="mono" style={{ fontSize: '0.52rem', color: '#bc13fe', background: 'rgba(188,19,254,0.08)', border: '1px solid rgba(188,19,254,0.3)', padding: '2px 7px', borderRadius: '3px' }}>
+                  <div className="mono" style={{ fontSize: '0.75rem', color: '#bc13fe', background: 'rgba(188,19,254,0.08)', border: '1px solid rgba(188,19,254,0.3)', padding: '2px 7px', borderRadius: '3px' }}>
                     {inspectedPartnerCard.type.toUpperCase()}
                   </div>
                 )}
@@ -2262,7 +2239,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               100% { transform: translate(35vw, 35vh) scale(0.8) rotate(10deg); opacity: 0; z-index: 100; filter: brightness(1) drop-shadow(none); }
             }
           `}</style>
-          <div style={{
+          <div className="clash-resolution-header" style={{
             marginTop: '15px',
             display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '15px',
             background: 'rgba(5,5,10,0.85)', padding: '15px', borderRadius: '8px',
@@ -2271,13 +2248,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             pointerEvents: 'auto'
           }}>
              <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center', marginBottom: '-5px' }}>
-               <div className="mono" style={{ fontSize: '0.65rem', color: 'var(--ep)', letterSpacing: '2px' }}>▸ CO-OP TRANSFER</div>
+               <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--ep)', letterSpacing: '2px' }}>▸ CO-OP TRANSFER</div>
                {hasTradedThisNode ? (
-                 <div className="mono" style={{ fontSize: '0.6rem', color: '#888', background: 'rgba(255,255,255,0.1)', padding: '2px 6px', borderRadius: '3px', border: '1px solid #555' }}>
+                 <div className="mono" style={{ fontSize: '0.75rem', color: '#888', background: 'rgba(255,255,255,0.1)', padding: '2px 6px', borderRadius: '3px', border: '1px solid #555' }}>
                    LIMIT ERREICHT
                  </div>
                ) : tradeCooldown > 0 ? (
-                 <div className="mono" style={{ fontSize: '0.6rem', color: 'var(--lose)', background: 'rgba(255,0,50,0.1)', padding: '2px 6px', borderRadius: '3px', border: '1px solid var(--lose)' }}>
+                 <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--lose)', background: 'rgba(255,0,50,0.1)', padding: '2px 6px', borderRadius: '3px', border: '1px solid var(--lose)' }}>
                    COOLDOWN: {tradeCooldown}
                  </div>
                ) : null}
@@ -2285,7 +2262,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
              
              {/* Mein Angebot */}
              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '100%' }}>
-                <span className="mono" style={{ fontSize: '0.55rem', color: 'var(--win)' }}>DEIN ANGEBOT (AKTIVE KARTE)</span>
+                <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--win)' }}>DEIN ANGEBOT (AKTIVE KARTE)</span>
                 <div style={{ 
                     width: '90px', height: '126px', border: '1px dashed var(--win)', borderRadius: '4px', position: 'relative',
                     animation: tradeAnimPhase === 'offering' ? 'flyInFromHand 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' : 
@@ -2308,17 +2285,17 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '100%' }}>
                 <span style={{ fontSize: '1.5rem', color: (myTradeReady && remoteTradeReady) ? 'var(--win)' : '#555', transition: '0.3s' }}>⇅</span>
                 {myTradeOffer && remoteTradeOffer ? (
-                   <button onClick={handleAcceptTrade} disabled={myTradeReady || tradeAnimPhase === 'resolving'} className="menu-btn btn-primary" style={{ padding: '8px', fontSize: '0.55rem', margin: '5px 0 0 0', opacity: (myTradeReady || tradeAnimPhase === 'resolving') ? 0.5 : 1, width: '100%' }}>
+                   <button onClick={handleAcceptTrade} disabled={myTradeReady || tradeAnimPhase === 'resolving'} className="menu-btn btn-primary" style={{ padding: '8px', fontSize: '0.75rem', margin: '5px 0 0 0', opacity: (myTradeReady || tradeAnimPhase === 'resolving') ? 0.5 : 1, width: '100%' }}>
                       {(myTradeReady || tradeAnimPhase === 'resolving') ? 'WARTE AUF PARTNER' : 'TAUSCH AKZEPTIEREN'}
                    </button>
                 ) : (
-                   <span className="mono" style={{ fontSize: '0.5rem', color: '#888', textAlign: 'center', marginTop: '5px' }}>BEIDE AGENTEN<br/>MÜSSEN ANBIETEN</span>
+                   <span className="mono" style={{ fontSize: '0.75rem', color: '#888', textAlign: 'center', marginTop: '5px' }}>BEIDE AGENTEN<br/>MÜSSEN ANBIETEN</span>
                 )}
              </div>
 
              {/* Partner Angebot */}
              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', width: '100%', marginTop: '5px' }}>
-                <span className="mono" style={{ fontSize: '0.55rem', color: '#bc13fe' }}>PARTNER ANGEBOT</span>
+                <span className="mono" style={{ fontSize: '0.75rem', color: '#bc13fe' }}>PARTNER ANGEBOT</span>
                 <div style={{ 
                     width: '90px', height: '126px', border: '1px dashed #bc13fe', borderRadius: '4px', position: 'relative', overflow: 'hidden',
                     animation: tradeAnimPhase === 'receiving_offer' ? 'flyInFromPartner 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)' : 
@@ -2346,7 +2323,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             className="mono" 
             onClick={() => setIsSquadOpen(!isSquadOpen)}
             style={{ 
-              fontSize: '0.65rem', color: isSquadOpen ? 'var(--win)' : 'rgba(255,255,255,0.6)', 
+              fontSize: '0.75rem', color: isSquadOpen ? 'var(--win)' : 'rgba(255,255,255,0.6)',
               letterSpacing: '2px', textAlign: 'center', 
               borderBottom: isSquadOpen ? '1px solid rgba(0,229,255,0.3)' : '1px solid rgba(255,255,255,0.1)', 
               cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -2382,7 +2359,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '22px', flexShrink: 0 }}>
                       {c?.gti != null && c?.type !== 'effect' && c?.buff === undefined ? (
                         <>
-                          <div className="mono" style={{ fontSize: '0.55rem', color: getRarityColor(c), letterSpacing: '1px', lineHeight: 1, opacity: 0.6 }}>GTI</div>
+                          <div className="mono" style={{ fontSize: '0.75rem', color: getRarityColor(c), letterSpacing: '1px', lineHeight: 1, opacity: 0.6 }}>GTI</div>
                           <div className="mono" style={{ fontSize: '0.85rem', fontWeight: 700, color: getRarityColor(c), lineHeight: 1, textShadow: `0 0 6px ${getRarityColor(c)}` }}>{c.gti}</div>
                         </>
                       ) : (
@@ -2397,11 +2374,11 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                       </div>
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: c ? '#fff' : '#444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: c ? '#fff' : '#444', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {c ? c.name.toUpperCase() : '--- LEERER SLOT ---'}
                       </div>
                     </div>
-                    {c && <div className="mono" style={{ fontSize: '0.6rem', color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}>L{c.level || 1}</div>}
+                    {c && <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', flexShrink: 0 }}>L{c.level || 1}</div>}
                   </div>
                 );
               })}
@@ -2414,7 +2391,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       {/* MOBILE OPTIMIZATION START: Mobile Overlay Panels für Squad Monitor & War Room */}
       {isMobile && isRoguelike && (
         <div className={"mobile-squad-overlay " + (isSquadMobileOpen ? 'open' : '')}>
-          <div className="mono" style={{ fontSize: '0.65rem', color: 'var(--win)', letterSpacing: '2px', marginBottom: '15px', borderBottom: '1px solid rgba(0,229,255,0.3)', paddingBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--win)', letterSpacing: '2px', marginBottom: '15px', borderBottom: '1px solid rgba(0,229,255,0.3)', paddingBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>SQUAD ({playerChars.length}/6)</span>
             <button onClick={() => setIsSquadMobileOpen(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', fontSize: '1rem', cursor: 'pointer' }}>x</button>
           </div>
@@ -2424,10 +2401,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               const factions = c && c.faction ? (Array.isArray(c.faction) ? c.faction : [c.faction]) : [];
               return (
                 <div key={"msq-" + i} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.08)', borderLeft: "4px solid " + (c ? getRarityColor(c) : '#222') }}>
-                  <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '0.9rem', fontWeight: 700, color: c ? '#fff' : '#444', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.9rem', fontWeight: 700, color: c ? '#fff' : '#444', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {c ? c.name.toUpperCase() : '--- LEERER SLOT ---'}
                   </div>
-                  {c && <div className="mono" style={{ fontSize: '0.6rem', color: getRarityColor(c), flexShrink: 0 }}>GTI {c.gti}</div>}
+                  {c && <div className="mono" style={{ fontSize: '0.75rem', color: getRarityColor(c), flexShrink: 0 }}>GTI {c.gti}</div>}
                   {factions[0] && <div style={{ fontSize: '0.9rem' }}>{getFactionIcon(factions[0])}</div>}
                 </div>
               );
@@ -2438,7 +2415,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       {isMobile && isOnline && isCoop && partnerHand.length > 0 && (
         <div className={"mobile-warroom-overlay " + (isWarRoomMobileOpen ? 'open' : '')}>
-          <div className="mono" style={{ fontSize: '0.65rem', color: 'var(--ep)', letterSpacing: '2px', marginBottom: '15px', borderBottom: '1px solid rgba(255,215,0,0.3)', paddingBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', textShadow: '0 0 8px var(--ep)' }}>
+          <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--ep)', letterSpacing: '2px', marginBottom: '15px', borderBottom: '1px solid rgba(255,215,0,0.3)', paddingBottom: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', textShadow: '0 0 8px var(--ep)' }}>
             <span>[NEURAL LINK: PARTNER]</span>
             <button onClick={() => setIsWarRoomMobileOpen(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', fontSize: '1rem', cursor: 'pointer' }}>x</button>
           </div>
@@ -2469,7 +2446,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 <span style={{ color: isCoop ? 'var(--ep)' : 'inherit', textShadow: isCoop ? '0 0 8px var(--ep)' : 'none', fontWeight: isCoop ? '900' : 'normal', letterSpacing: isCoop ? '2px' : '0' }}>
                   {isCoop ? 'TEAM HP' : 'DU'}
                 </span>
-                <span className="mono hp-val" style={{ color: isCoop ? 'var(--ep)' : 'var(--win)' }}>{Math.floor(pHP)}</span>
+                <span key={`player-hp-${Math.floor(pHP)}`} className="mono hp-val hp-value-change" style={{ color: isCoop ? 'var(--ep)' : 'var(--win)' }}>{Math.floor(pHP)}</span>
               </div>
               <div className="hp-bar-bg">
                 <div className={`hp-bar-fill ${isCoop ? 'ep-bg' : 'win-bg'}`} style={{ width: `${(pHP / initialPHP) * 100}%` }} />
@@ -2478,17 +2455,17 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             <div className="hp-divider" />
             <div className="hp-bar-pod">
               <div className="hp-label">
-                <span className="mono hp-val" style={{ color: 'var(--lose)' }}>{Math.floor(aHP)}</span>
+                <span key={`enemy-hp-${Math.floor(aHP)}`} className="mono hp-val hp-value-change" style={{ color: 'var(--lose)' }}>{Math.floor(aHP)}</span>
                 <span>GEGNER</span>
               </div>
               <div className="hp-bar-bg">
-                <div className="hp-bar-fill lose-bg" style={{ width: `${(aHP / (isCoop ? initialAHP * 2 : initialAHP)) * 100}%` }} />
+                <div className="hp-bar-fill lose-bg" style={{ width: `${(aHP / initialAHP) * 100}%` }} />
               </div>
             </div>
           </div>
           
           {/* GHOST MODULE: SYS_SCANNER UI — nur beim ersten Clash pro Node */}
-          {(augments || []).some(a => a.type === 'scanner') && isFirstClashRef.current && aHand.length > 0 && !clashData && (
+          {(augments || []).some(a => a.type === 'scanner') && matchStats.turns === 0 && aHand.length > 0 && !clashData && (
             <div style={{
               position: 'absolute', top: '100px', left: '-260px', width: '250px', zIndex: 15,
               padding: '10px 16px',
@@ -2511,20 +2488,20 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div className="mono" style={{ fontSize: '0.9rem', color: '#00e5ff', textShadow: '0 0 10px rgba(0,229,255,0.8)' }}>◬</div>
-                  <div className="mono" style={{ fontSize: '0.5rem', color: 'rgba(0,229,255,0.55)', letterSpacing: '3px' }}>SYS_SCANNER // GEGNER-HAND ENTSCHLÜSSELT</div>
+                  <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(0,229,255,0.55)', letterSpacing: '3px' }}>SYS_SCANNER // GEGNER-HAND ENTSCHLÜSSELT</div>
                 </div>
-                <div className="mono" style={{ fontSize: '0.48rem', color: '#000', background: '#00e5ff', padding: '2px 7px', letterSpacing: '1px', flexShrink: 0 }}>EINMALIG</div>
+                <div className="mono" style={{ fontSize: '0.75rem', color: '#000', background: '#00e5ff', padding: '2px 7px', letterSpacing: '1px', flexShrink: 0 }}>EINMALIG</div>
               </div>
 
               {/* 3 Karten */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                 {aHand.slice(0, 3).map((card, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '5px 10px', background: 'rgba(0,229,255,0.05)', border: '1px solid rgba(0,229,255,0.1)' }}>
-                    <div className="mono" style={{ fontSize: '0.55rem', color: 'rgba(0,229,255,0.4)', width: '14px', flexShrink: 0 }}>0{i + 1}</div>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '0.9rem', fontWeight: 700, color: '#fff', letterSpacing: '1px', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(0,229,255,0.4)', width: '14px', flexShrink: 0 }}>0{i + 1}</div>
+                    <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '0.9rem', fontWeight: 700, color: '#fff', letterSpacing: '1px', flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {card?.name.toUpperCase()}
                     </div>
-                    <div className="mono" style={{ fontSize: '0.48rem', color: 'rgba(0,229,255,0.35)', flexShrink: 0 }}>GTI {card?.gti ?? '—'}</div>
+                    <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(0,229,255,0.35)', flexShrink: 0 }}>GTI {card?.gti ?? '—'}</div>
                   </div>
                 ))}
               </div>
@@ -2548,8 +2525,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     `Verbleibend: ${activeCrisis.turnsLeft} Runden`
                   ]} />
                 )}
-                <span className="cr-name" style={{ fontSize: '0.6rem', textAlign: 'center' }}>
-                  ⚠️ {activeCrisis.name} ⚠️
+                <span className="cr-name" style={{ fontSize: '0.75rem', textAlign: 'center' }}>
+                  KRISE · {activeCrisis.name} · {activeCrisis.turnsLeft}
                 </span>
               </div>
             </div>
@@ -2563,15 +2540,25 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 onMouseLeave={() => handleTTLeave()}
                 onClick={() => handleTTTap('ep')}
               >
-                <div className="v-bar-label">⚡</div>
-                <div className="vertical-bar-container">
-                  <div className="v-bar-fill ep-bg" style={{ height: `${(pEP / ((isOnline && isCoop) ? 25 : 18)) * 100}%` }}></div>
+                <div className="v-bar-label">ENERGIE</div>
+                <div className="energy-pips" aria-label={`${pEP} von ${MAX_ENERGY} Energie`}>
+                  {Array.from({ length: MAX_ENERGY }, (_, index) => (
+                    <span
+                      key={index}
+                      className={`energy-pip ${index < pEP ? 'is-filled' : ''}`}
+                      style={{ '--pip-delay': `${index * 24}ms` }}
+                    />
+                  ))}
                 </div>
-                <div className="v-bar-val">{pEP}</div>
+                <div key={`energy-${pEP}`} className="v-bar-val energy-value-change">{pEP}</div>
               </div>
             </div>
 
-            <div className="arena-card-wrapper">
+            <div
+              key={activeCard?.id || activeCard?.name || activeIdx}
+              className="arena-card-wrapper"
+              data-selected-stat={curK || ''}
+            >
               <Card 
                 card={activeCard} 
                 context="game" 
@@ -2581,14 +2568,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 curCategory={curK} 
                 isPlayerTurn={pTurn} 
                 onStatClick={handleStatClick} 
-                highlightSynergyStat={isSynergyAvailable ? activeEffOnCard.stat : null}
+                highlightSynergyStat={isSynergyAvailable ? getTacticStat(activeEffOnCard) : null}
                 lightGyro={true}
                 lockedStat={pTurn ? lastAttackStat : null}
                 activeFactions={pActiveFactions}
               />
             </div>
 
-            <div className="arena-side-bars right-bars">
+            {activeCrisis && <div className="arena-side-bars right-bars">
               <div className="bar-pod" style={{ '--accent': activeCrisis ? 'var(--lose)' : 'var(--crisis)', position: 'relative', cursor: 'help' }}
                 onMouseEnter={() => handleTTEnter('crisis')}
                 onMouseLeave={() => handleTTLeave()}
@@ -2606,15 +2593,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 <div className="v-bar-val" style={{ 
                   color: activeCrisis ? 'var(--lose)' : '', 
                   background: 'transparent',
-                  fontSize: activeCrisis ? '0.65rem' : '',
+                  fontSize: activeCrisis ? '0.75rem' : '',
                   fontWeight: activeCrisis ? 'bold' : '',
                   textShadow: activeCrisis ? '0 0 10px var(--lose)' : 'none',
                   boxShadow: 'none'
                 }}>
-                  {activeCrisis ? `${activeCrisis.turnsLeft} R` : `${crisisRisk}%`}
+                  {`${activeCrisis.turnsLeft}`}
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* HANDKARTEN UNTER DER ARENA */}
@@ -2628,6 +2615,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     key={i}
                     className={`hand-card-wrapper ${isActive ? 'active' : ''} ${justDrawnIdx === i ? 'card-just-drawn' : ''}`}
                     onClick={() => { playSound('click'); setActiveIdx(i); }}
+                    aria-label={`${c.name}${isActive ? ', ausgewählt' : ', auswählen'}`}
                   >
                     <div style={{ width: '100%', height: '100%' }}>
                       <Card card={c} context="hand" activeFactions={pActiveFactions} />
@@ -2657,118 +2645,113 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               ) : (
                 <div className="empty-tactic-slot" style={{ flexDirection: 'column', gap: '8px' }}>
                   <span className="mono">LEER</span>
-                  {pEffDeck.length === 0 && (
+                  {pEffHand.length === 0 && pEffDeck.length === 0 && pEffDiscard.length > 0 && (
                     <button 
                       onClick={handleReloadTactics}
-                      disabled={pEP < 8}
-                      style={{ background: 'transparent', border: '1px solid var(--eff-col)', color: 'var(--eff-col)', fontSize: '0.55rem', padding: '4px 6px', cursor: pEP >= 8 ? 'pointer' : 'not-allowed', opacity: pEP >= 8 ? 1 : 0.4, borderRadius: '4px', zIndex: 10, letterSpacing: '1px', fontWeight: 'bold' }}
+                      disabled={pEP < TACTIC_RECYCLE_COST}
+                      style={{ background: 'transparent', border: '1px solid var(--eff-col)', color: 'var(--eff-col)', fontSize: '0.75rem', padding: '4px 6px', cursor: pEP >= TACTIC_RECYCLE_COST ? 'pointer' : 'not-allowed', opacity: pEP >= TACTIC_RECYCLE_COST ? 1 : 0.4, borderRadius: '4px', zIndex: 10, letterSpacing: '1px', fontWeight: 'bold' }}
                     >
-                      RELOAD (-8⚡)
+                      MISCHEN (-{TACTIC_RECYCLE_COST}⚡)
                     </button>
                   )}
                 </div>
               )}
 
-              {/* Micro Tactic Deck Display */}
-              <div className="tactic-deck-display">
-                {pEffDeck.slice(0, 4).map((eff, i) => (
-                  <div key={`eff-deck-${i}`} className="micro-card-wrapper">
-                    <div className="micro-card-scale">
-                      <Card card={eff} context="hand" />
-                    </div>
-                  </div>
-                ))}
-                {pEffDeck.length > 4 && (
-                  <div className="mono" style={{ fontSize: '0.45rem', color: 'var(--eff-col)', alignSelf: 'center' }}>
-                    +{pEffDeck.length - 4}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
-          {/* #010 Deck counter */}
-          <div className="mono" style={{textAlign:'center',padding:'4px 0',fontSize:'0.6rem',color:'rgba(255,255,255,0.28)',letterSpacing:'2px',borderTop:'1px solid rgba(255,255,255,0.04)',marginTop:'4px'}}>
-            DECK: {pDeck.length} · TAKTIKEN: {pEffDeck.length}
+          <div className="mono match-deck-meta">
+            DECK: {pDeck.length} · TAKTIKEN: {pEffDeck.length} · ABLAGE: {pEffDiscard.length}
           </div>
         </div>
 
         <div className="cockpit-action-column">
           <div className="action-container">
+            {!myLockedAction && (!curK || !pTurn) && (
+              <div className="match-action-kicker">
+                {!curK
+                  ? 'STAT AUF KARTE WÄHLEN'
+                  : `${formatActionName(incomingAction)} ABWEHREN`}
+              </div>
+            )}
             {syncBarrier ? (
-               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '15px', padding: '20px', textAlign: 'center', background: 'rgba(188, 19, 254, 0.05)', border: '1px solid rgba(188, 19, 254, 0.3)', borderRadius: '8px', position: 'relative', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: '#bc13fe', animation: 'pulse 1.5s infinite' }} />
-                  <div className="mono" style={{ color: '#bc13fe', fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: '2px', animation: 'pulse 1s infinite', textShadow: '0 0 15px rgba(188,19,254,0.6)' }}>
-                     [ SYNCING NEURAL BRIDGE ]
-                  </div>
-                  <div className="mono" style={{ color: '#aaa', fontSize: '0.75rem', letterSpacing: '2px' }}>
-                     ALIGNING SQUAD STATE...
-                  </div>
+               <div className="match-wait-state">
+                  <div className="match-wait-state__pulse" />
+                  <div className="mono">TEAM WIRD SYNCHRONISIERT</div>
                </div>
             ) : myLockedAction ? (
-               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '15px', padding: '20px', textAlign: 'center', background: 'rgba(0, 229, 255, 0.05)', border: '1px solid rgba(0, 229, 255, 0.2)', borderRadius: '8px', position: 'relative', overflow: 'hidden' }}>
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: 'var(--win)', animation: 'pulse 1.5s infinite' }} />
-                  
-                  <div className="mono" style={{ color: 'var(--win)', fontSize: '1rem', fontWeight: 'bold', letterSpacing: '2px' }}>
-                     [ACTION LOCKED]
-                  </div>
-                  
-                  <div className="mono" style={{ color: '#aaa', fontSize: '0.85rem', letterSpacing: '1px', background: 'rgba(0,0,0,0.5)', padding: '6px 12px', borderRadius: '4px', borderLeft: '2px solid var(--win)' }}>
-                     {formatActionName(myLockedAction.action)} // {myLockedAction.category.toUpperCase()}
-                  </div>
+               <div className="match-wait-state is-locked">
+                  <div className="match-wait-state__check">✓</div>
+                  <div className="mono">{formatActionName(myLockedAction.action)}</div>
+                  <div className="match-wait-state__meta">{myLockedAction.category.toUpperCase()}</div>
 
                   {(isOnline && (isCoop ? (partnerActions.length < squadSize - 1) : !remoteActionData)) ? (
                      <button 
                         onClick={handleCancelAction} 
-                        className="menu-btn" 
-                        style={{ marginTop: '10px', padding: '8px 24px', background: 'rgba(255,0,80,0.1)', borderColor: 'var(--lose)', color: 'var(--lose)', fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '2px', transition: 'all 0.2s', boxShadow: '0 0 10px rgba(255,0,80,0.2)' }}
+                        className="match-cancel-action"
                      >
-                        ✕ ABBRECHEN
+                        ÄNDERN
                      </button>
                   ) : (
-                     <div className="mono" style={{ color: 'var(--ep)', fontSize: '0.8rem', marginTop: '10px', animation: 'pulse 1s infinite', textShadow: '0 0 10px var(--ep)' }}>
-                        {isOnline ? 'SYNCING CLASH...' : 'SYSTEM CALCULATING...'}
+                     <div className="match-wait-state__meta is-waiting">
+                        {isOnline ? 'WARTE AUF GEGNER' : 'WIRD BERECHNET'}
                      </div>
                   )}
                </div>
             ) : pTurn ? (
               <>
-                {/* MOBILE OPTIMIZATION START: Dual-Mode Tooltip (Hover Desktop, Tap Mobile) */}
-                <div style={{ position: 'relative' }} onMouseEnter={() => handleTTEnter('erholen')} onMouseLeave={() => handleTTLeave()} onClick={() => handleTTTap('erholen')}>
-                  <button className="btn-act" onClick={(e) => { e.stopPropagation(); executeAction('erholen'); }}>
+                <div className="combat-action-option combat-action-option--recover">
+                  <button className="btn-act btn-recover" aria-describedby="combat-action-hint-recover" onClick={(e) => { e.stopPropagation(); executeAction('erholen'); }}>
                     <span className="act-title">ERHOLEN</span>
-                    <span className="act-cost">+2⚡</span>
+                    <span className="act-cost">+{RECOVER_TOTAL_ENERGY}⚡</span>
                   </button>
+                  <CombatActionHint
+                    id="combat-action-hint-recover"
+                    note="Tauscht deine aktive Karte. Kein Angriff; du erhältst Energie."
+                  />
                 </div>
-                <div style={{ position: 'relative' }} onMouseEnter={() => handleTTEnter('std')} onMouseLeave={() => handleTTLeave()} onClick={() => handleTTTap('std')}>
-                  <button className="btn-act btn-primary" style={{ opacity: canStd ? 1 : 0.4 }} onClick={(e) => { e.stopPropagation(); canStd && executeAction('std'); }}>
-                    <span className="act-title">STANDARD</span>
-                    <span className="act-cost">-{2 + dynEffCost}⚡</span>
+                <div className="combat-action-option combat-action-option--attack">
+                  <button className="btn-act btn-primary" aria-describedby="combat-action-hint-attack" disabled={!canStd} onClick={(e) => { e.stopPropagation(); canStd && executeAction('std'); }}>
+                    <span className="act-title">ANGREIFEN</span>
+                    <span className="act-cost">-{actionCosts.std}⚡</span>
                   </button>
+                  <CombatActionHint
+                    id="combat-action-hint-attack"
+                    note="Verlässlicher Angriff mit moderatem Schaden und geringerem Risiko."
+                  />
                 </div>
-                <div style={{ position: 'relative' }} onMouseEnter={() => handleTTEnter('allin')} onMouseLeave={() => handleTTLeave()} onClick={() => handleTTTap('allin')}>
-                  <button className="btn-act btn-danger" style={{ opacity: canAllIn ? 1 : 0.4 }} onClick={(e) => { e.stopPropagation(); canAllIn && executeAction('allin'); }}>
+                <div className="combat-action-option combat-action-option--allin">
+                  <button className="btn-act btn-danger" aria-describedby="combat-action-hint-allin" disabled={!canAllIn} onClick={(e) => { e.stopPropagation(); canAllIn && executeAction('allin'); }}>
                     <span className="act-title">ALL-IN</span>
-                    <span className="act-cost">-{allInBase + dynEffCost}⚡</span>
+                    <span className="act-cost">-{actionCosts.allin}⚡</span>
                   </button>
+                  <CombatActionHint
+                    id="combat-action-hint-allin"
+                    note="Starker Angriff. Ein erfolgreicher Konter trifft dich besonders hart."
+                  />
                 </div>
-                {/* MOBILE OPTIMIZATION END */}
               </>
             ) : (
               <>
-                {/* MOBILE OPTIMIZATION START: Dual-Mode Tooltip für Verteidigung */}
-                <div style={{ position: 'relative' }} onMouseEnter={() => handleTTEnter('block')} onMouseLeave={() => handleTTLeave()} onClick={() => handleTTTap('block')}>
-                  <button className="btn-act btn-primary" style={{ opacity: canBlock && canDefend ? 1 : 0.4 }} onClick={(e) => { e.stopPropagation(); canBlock && canDefend && executeAction('block'); }}>
+                <div className="combat-action-option combat-action-option--block">
+                  <button className="btn-act btn-primary" aria-describedby="combat-action-hint-block" disabled={!(canBlock && canDefend)} onClick={(e) => { e.stopPropagation(); canBlock && canDefend && executeAction('block'); }}>
                     <span className="act-title">BLOCKEN</span>
-                    <span className="act-cost">-{dynEffCost}⚡</span>
+                    <span className="act-cost">{actionCosts.block === 0 ? '0' : `-${actionCosts.block}`}⚡</span>
                   </button>
+                  <CombatActionHint
+                    id="combat-action-hint-block"
+                    note="Sichere Abwehr. Du nimmst den Angriff auf, ohne einen Konter zu riskieren."
+                  />
                 </div>
-                <div style={{ position: 'relative' }} onMouseEnter={() => handleTTEnter('konter')} onMouseLeave={() => handleTTLeave()} onClick={() => handleTTTap('konter')}>
-                  <button className="btn-act btn-danger" style={{ opacity: canKonter && canDefend ? 1 : 0.4 }} onClick={(e) => { e.stopPropagation(); canKonter && canDefend && executeAction('konter'); }}>
+                <div className="combat-action-option combat-action-option--counter">
+                  <button className="btn-act btn-danger" aria-describedby="combat-action-hint-counter" disabled={!(canKonter && canDefend)} onClick={(e) => { e.stopPropagation(); canKonter && canDefend && executeAction('konter'); }}>
                     <span className="act-title">KONTER</span>
-                    <span className="act-cost">-{6 + dynEffCost}⚡</span>
+                    <span className="act-cost">-{actionCosts.konter}⚡</span>
                   </button>
+                  <CombatActionHint
+                    id="combat-action-hint-counter"
+                    note="Riskante Abwehr. Ist dein Wert mindestens gleich hoch, wird der Gegner getroffen."
+                  />
                 </div>
-                {/* MOBILE OPTIMIZATION END */}
               </>
             )}
           </div>
@@ -2941,8 +2924,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             <div style={{ position:'absolute', bottom:-2, left:-2, width:20, height:20, borderBottom:'4px solid var(--lose)', borderLeft:'4px solid var(--lose)' }} />
             <div style={{ position:'absolute', bottom:-2, right:-2, width:20, height:20, borderBottom:'4px solid var(--lose)', borderRight:'4px solid var(--lose)' }} />
 
-            <div className="rajdhani" style={{ fontSize: '3.5rem', fontWeight: 900, color: '#fff', letterSpacing: '8px', textShadow: '0 0 20px var(--lose), 0 0 40px var(--lose)', margin: '0 0 10px 0', lineHeight: 1.1 }}>
-              ⚠ SYSTEM COLLAPSE ⚠
+            <div className="display" style={{ fontSize: '3.5rem', fontWeight: 900, color: '#fff', letterSpacing: '8px', textShadow: '0 0 20px var(--lose), 0 0 40px var(--lose)', margin: '0 0 10px 0', lineHeight: 1.1 }}>
+              SYSTEM COLLAPSE
             </div>
             <div className="mono" style={{ fontSize: '1.5rem', color: 'var(--lose)', letterSpacing: '4px', marginBottom: '40px', fontWeight: 'bold' }}>
               {showCrisisIntro.name}
@@ -2963,28 +2946,34 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       )}
 
       {clashData && !showCrisisIntro && (
-        <div className="clash-resolution-screen" style={{
+        <div
+          className={`clash-resolution-screen ${clashAnim ? 'is-resolving' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clash-Ergebnis"
+          style={{
           position: 'fixed', inset: 0, zIndex: 25000,
           background: 'rgba(3,1,10,0.97)',
           display: 'flex', flexDirection: 'column',
-          fontFamily: "'Roboto Mono', monospace",
+          fontFamily: "'IBM Plex Mono', monospace",
           overflow: 'hidden'
         }}>
 
           {/* ── RULES & SETTINGS — oben rechts ── */}
-          <div style={{ position: 'absolute', top: '14px', right: '18px', zIndex: 200, display: 'flex', gap: '10px' }}>
-            <button
-              onClick={onShowRules}
+          {!isMobile && (
+            <div style={{ position: 'absolute', top: '14px', right: '18px', zIndex: 200, display: 'flex', gap: '10px' }}>
+              <button
+                onClick={onShowRules}
               style={{
                 background: 'rgba(0,0,0,0.8)', border: '1px solid #444',
                 color: '#666', padding: '5px 14px',
-                fontFamily: "'Roboto Mono', monospace",
-                fontSize: '0.6rem', letterSpacing: '2px', cursor: 'pointer',
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer',
                 transition: 'color 0.2s, border-color 0.2s',
               }}
               onMouseEnter={e => { e.currentTarget.style.color='#ccc'; e.currentTarget.style.borderColor='#888'; }}
               onMouseLeave={e => { e.currentTarget.style.color='#666'; e.currentTarget.style.borderColor='#444'; }}
-            >RULES</button>
+            >REGELN</button>
             <button
               onClick={onShowSettings}
               style={{
@@ -2996,7 +2985,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               onMouseEnter={e => { e.currentTarget.style.color='#ccc'; e.currentTarget.style.borderColor='#888'; }}
               onMouseLeave={e => { e.currentTarget.style.color='#666'; e.currentTarget.style.borderColor='#444'; }}
             ><Settings size={14} /></button>
-          </div>
+            </div>
+          )}
 
           {/* ── HEADER: Titel + breite HP-Leisten ── */}
           <div style={{
@@ -3005,12 +2995,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             borderBottom: '1px solid rgba(255,255,255,0.05)',
           }}>
             <div style={{
-              fontFamily: "'Rajdhani',sans-serif", fontWeight: 900,
+              fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 900,
               fontSize: '0.75rem', letterSpacing: '10px',
               color: 'rgba(255,255,255,0.25)', textAlign: 'center',
               marginBottom: '14px',
             }}>
-              SYSTEM RESOLUTION
+              CLASH
             </div>
 
             {/* HP-Balken nebeneinander, je ~45% Breite */}
@@ -3028,7 +3018,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                         -{clashData.dmgP + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgP || 0), 0) || 0) : 0)}
                       </span>
                     )}
-                    <b className="mono" style={{
+                    <b className="mono clash-hp-value clash-hp-value--player" style={{
                       fontSize: '2rem', color: isCoop ? 'var(--ep)' : 'var(--win)',
                       textShadow: `0 0 20px ${isCoop ? 'var(--ep)' : 'var(--win)'}`,
                       letterSpacing: '2px', lineHeight: '1'
@@ -3037,16 +3027,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     </b>
                   </div>
                 </div>
-                <div style={{ height: '22px', background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', overflow: 'hidden', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.8)' }}>
+                <div className="clash-hp-track" style={{ height: '22px', background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', overflow: 'hidden', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.8)' }}>
                   <div style={{ display: 'flex', height: '100%', width: `${(clashData.oldPHP / initialPHP) * 100}%`, transition: 'width 0.25s linear' }}>
-                    <div style={{
+                    <div className="clash-hp-fill clash-hp-fill--player" style={{
                       height: '100%',
                       width: `${(clashAnim ? clashData.newPHP : clashData.oldPHP) / Math.max(1, clashData.oldPHP) * 100}%`,
                       background: isCoop ? 'var(--ep)' : 'var(--win)',
                       boxShadow: `0 0 15px ${isCoop ? 'var(--ep)' : 'var(--win)'}, inset 0 0 10px rgba(255,255,255,0.5)`,
                       transition: 'width 0.25s linear',
                     }}/>
-                    <div style={{
+                    <div className="clash-hp-damage" style={{
                       height: '100%',
                       width: `${(clashAnim ? clashData.dmgP : 0) / Math.max(1, clashData.oldPHP) * 100}%`,
                       background: 'var(--lose)',
@@ -3067,7 +3057,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   <div style={{ display: 'flex', gap: '15px', marginTop: '10px' }}>
                     {clashData.dmgP > 0 && (
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                        <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>YOU</span>
+                        <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>YOU</span>
                         <span className="mono" style={{ fontSize: '1.2rem', color: 'var(--lose)', fontWeight: 'bold', textShadow: '0 0 10px rgba(255,0,50,0.6)' }}>-{clashData.dmgP}</span>
                       </div>
                     )}
@@ -3075,7 +3065,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                       <React.Fragment key={`pdmg-${idx}`}>
                         <div style={{ width: '2px', background: 'rgba(255,255,255,0.1)' }} />
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                          <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>{p.username?.substring(0,6).toUpperCase() || `MATE ${idx+1}`}</span>
+                          <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>{p.username?.substring(0,6).toUpperCase() || `MATE ${idx+1}`}</span>
                           <span className="mono" style={{ fontSize: '1.2rem', color: idx === 0 ? '#bc13fe' : '#ffd700', fontWeight: 'bold', textShadow: `0 0 10px ${idx === 0 ? 'rgba(188,19,254,0.6)' : 'rgba(255,215,0,0.6)'}` }}>-{p.dmgP}</span>
                         </div>
                       </React.Fragment>
@@ -3098,21 +3088,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                         -{clashData.dmgA + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgA || 0), 0) || 0) : 0)}
                       </span>
                     )}
-                    <b className="mono" style={{ fontSize: '2rem', color: 'var(--lose)', textShadow: '0 0 20px var(--lose)', letterSpacing: '2px', lineHeight: '1' }}>
+                    <b className="mono clash-hp-value clash-hp-value--enemy" style={{ fontSize: '2rem', color: 'var(--lose)', textShadow: '0 0 20px var(--lose)', letterSpacing: '2px', lineHeight: '1' }}>
                       {Math.floor(clashAnim ? clashData.newAHP : clashData.oldAHP)}
                     </b>
                   </div>
                 </div>
-                <div style={{ height: '22px', background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', overflow: 'hidden', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.8)' }}>
-                  <div style={{ display: 'flex', height: '100%', width: `${(clashData.oldAHP / (isCoop ? initialAHP * squadSize : initialAHP)) * 100}%`, transition: 'width 0.25s linear' }}>
-                    <div style={{
+                <div className="clash-hp-track" style={{ height: '22px', background: 'rgba(0,0,0,0.6)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '6px', overflow: 'hidden', boxShadow: 'inset 0 0 10px rgba(0,0,0,0.8)' }}>
+                  <div style={{ display: 'flex', height: '100%', width: `${(clashData.oldAHP / initialAHP) * 100}%`, transition: 'width 0.25s linear' }}>
+                    <div className="clash-hp-fill clash-hp-fill--enemy" style={{
                       height: '100%',
                       width: `${(clashAnim ? clashData.newAHP : clashData.oldAHP) / Math.max(1, clashData.oldAHP) * 100}%`,
                       background: 'var(--lose)',
                       boxShadow: '0 0 15px var(--lose), inset 0 0 10px rgba(255,255,255,0.5)',
                       transition: 'width 0.25s linear',
                     }}/>
-                    <div style={{
+                    <div className="clash-hp-damage clash-hp-damage--enemy" style={{
                       height: '100%',
                       width: `${(clashAnim ? clashData.dmgA : 0) / Math.max(1, clashData.oldAHP) * 100}%`,
                       background: 'var(--win)',
@@ -3133,7 +3123,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   <div style={{ display: 'flex', gap: '15px', marginTop: '10px', justifyContent: 'flex-end' }}>
                     {clashData.dmgA > 0 && (
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                        <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>YOU</span>
+                        <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>YOU</span>
                         <span className="mono" style={{ fontSize: '1.2rem', color: 'var(--win)', fontWeight: 'bold', textShadow: '0 0 10px rgba(0,229,255,0.6)' }}>-{clashData.dmgA}</span>
                       </div>
                     )}
@@ -3141,7 +3131,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                       <React.Fragment key={`admg-${idx}`}>
                         <div style={{ width: '2px', background: 'rgba(255,255,255,0.1)' }} />
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
-                          <span style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>{p.username?.substring(0,6).toUpperCase() || `MATE ${idx+1}`}</span>
+                          <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '2px' }}>{p.username?.substring(0,6).toUpperCase() || `MATE ${idx+1}`}</span>
                           <span className="mono" style={{ fontSize: '1.2rem', color: idx === 0 ? '#bc13fe' : '#ffd700', fontWeight: 'bold', textShadow: `0 0 10px ${idx === 0 ? 'rgba(188,19,254,0.6)' : 'rgba(255,215,0,0.6)'}` }}>-{p.dmgA}</span>
                         </div>
                       </React.Fragment>
@@ -3155,7 +3145,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             {!isCoop && (
               <div className="mono" style={{
                 textAlign: 'center', marginTop: '9px',
-                fontSize: '0.48rem', color: 'rgba(255,255,255,0.18)', letterSpacing: '4px',
+                fontSize: '0.75rem', color: 'rgba(255,255,255,0.18)', letterSpacing: '4px',
               }}>
                 ▸ {CAT_CONFIG[clashData.categoryKey]?.name?.toUpperCase()}
               </div>
@@ -3163,11 +3153,11 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           </div>
 
           {/* ── KARTEN — DUAL CLASH ODER SINGLE CLASH ── */}
-          <div style={{
+          <div className="clash-stage" style={{
             flex: 1, display: 'flex', alignItems: 'center',
             maxHeight: '75vh',
-            justifyContent: 'center', gap: isCoop ? '0vw' : '8vw',
-            padding: '40px 0', position: 'relative', minHeight: 0, width: '100%'
+            justifyContent: 'center', gap: isMobile ? '10px' : (isCoop ? '0vw' : '8vw'),
+            padding: isMobile ? '10px 0' : '40px 0', position: 'relative', minHeight: 0, width: '100%'
           }}>
             {isCoop && clashData.partners ? (
               // 3-PLAYER UNIFIED SPLIT SCREEN (CO-OP)
@@ -3181,7 +3171,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     <div className="mono" style={{ background: 'rgba(0,229,255,0.08)', border: '1px solid rgba(0,229,255,0.3)', padding: '4px 24px', borderRadius: '4px', color: 'var(--win)', fontSize: '0.9rem', fontWeight: 900, letterSpacing: '4px', boxShadow: '0 0 20px rgba(0,229,255,0.1)', textShadow: '0 0 10px var(--win)', backdropFilter: 'blur(4px)' }}>
                       AGENT // DU
                     </div>
-                    <div className="mono" style={{ fontSize: '0.55rem', color: '#888', letterSpacing: '3px', marginTop: '6px', background: 'rgba(0,0,0,0.6)', padding: '3px 12px', borderRadius: '12px', border: '1px solid #333' }}>
+                    <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '3px', marginTop: '6px', background: 'rgba(0,0,0,0.6)', padding: '3px 12px', borderRadius: '12px', border: '1px solid #333' }}>
                       <span style={{ color: 'var(--win)' }}>{CAT_CONFIG[clashData.categoryKey]?.name?.toUpperCase()}</span>
                     </div>
                   </div>
@@ -3225,7 +3215,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                         <div className="mono" style={{ background: `${pColor}14`, border: `1px solid ${pColor}44`, padding: '4px 24px', borderRadius: '4px', color: pColor, fontSize: '0.9rem', fontWeight: 900, letterSpacing: '4px', boxShadow: `0 0 20px ${pColor}33`, textShadow: `0 0 10px ${pColor}`, backdropFilter: 'blur(4px)' }}>
                           {partner.username?.toUpperCase() || `MATE ${idx + 1}`}
                         </div>
-                        <div className="mono" style={{ fontSize: '0.55rem', color: '#888', letterSpacing: '3px', marginTop: '6px', background: 'rgba(0,0,0,0.6)', padding: '3px 12px', borderRadius: '12px', border: '1px solid #333' }}>
+                        <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '3px', marginTop: '6px', background: 'rgba(0,0,0,0.6)', padding: '3px 12px', borderRadius: '12px', border: '1px solid #333' }}>
                           <span style={{ color: pColor }}>{CAT_CONFIG[partner.k]?.name?.toUpperCase() || '???'}</span>
                         </div>
                     </div>
@@ -3233,7 +3223,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1vw' }}>
                        {/* Partner KI */}
                        <div style={{ position: 'relative', flexShrink: 0, width: '360px', height: '504px', zIndex: 5, transform: (partner.aiV >= partner.v) ? `scale(${mateScale})` : `scale(${mateLoseScale})`, transformOrigin: 'center right', filter: (partner.v > partner.aiV) ? 'grayscale(75%) opacity(0.5)' : 'none', transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
-                         <div className="mono" style={{ position: 'absolute', top: '-55px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, color: 'var(--lose)', fontSize: '0.7rem', fontWeight: 'bold', letterSpacing: '3px', background: 'rgba(255,0,50,0.1)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--lose)', whiteSpace: 'nowrap', boxShadow: '0 0 10px rgba(255,0,50,0.3)' }}>[ SYSTEM AI ]</div>
+                         <div className="mono" style={{ position: 'absolute', top: '-55px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, color: 'var(--lose)', fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '3px', background: 'rgba(255,0,50,0.1)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--lose)', whiteSpace: 'nowrap', boxShadow: '0 0 10px rgba(255,0,50,0.3)' }}>[ SYSTEM AI ]</div>
                          <div style={{ position: 'absolute', top: '-28px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: '#000', color: 'var(--ep)', padding: '5px 20px', border: `2px solid ${(partner.aiV >= partner.v) ? 'var(--lose)' : '#555'}`, fontWeight: 900, fontSize: '1rem', letterSpacing: '2px', boxShadow: (partner.aiV >= partner.v) ? '0 0 14px rgba(255,0,50,0.4)' : 'none', whiteSpace: 'nowrap' }}>{partner.aiAct || '???'}</div>
                          {partner.aiCard ? (
                            <Card card={partner.aiCard} context="game" isPlayerTurn={false} activeFactions={partner.aiActiveFactions || []} apexBuffs={partner.aiApexBuffs || {}} activeEffect={partner.aiEffObj} activeCrisis={activeCrisis} curCategory={partner.k} />
@@ -3252,7 +3242,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                        {/* Partner Karte */}
                        <div style={{ position: 'relative', flexShrink: 0, width: '360px', height: '504px', zIndex: 10, transform: (partner.v >= partner.aiV) ? `scale(${mateScale})` : `scale(${mateLoseScale})`, transformOrigin: 'center left', filter: (partner.aiV > partner.v) ? 'grayscale(75%) opacity(0.5)' : 'none', transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
-                         <div className="mono" style={{ position: 'absolute', top: '-55px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, color: pColor, fontSize: '0.7rem', fontWeight: 'bold', letterSpacing: '3px', background: `${pColor}1A`, padding: '2px 8px', borderRadius: '4px', border: `1px solid ${pColor}`, whiteSpace: 'nowrap', boxShadow: `0 0 10px ${pColor}44` }}>[ MATE ASSET ]</div>
+                         <div className="mono" style={{ position: 'absolute', top: '-55px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, color: pColor, fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '3px', background: `${pColor}1A`, padding: '2px 8px', borderRadius: '4px', border: `1px solid ${pColor}`, whiteSpace: 'nowrap', boxShadow: `0 0 10px ${pColor}44` }}>[ MATE ASSET ]</div>
                          <div style={{ position: 'absolute', top: '-28px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: '#000', color: 'var(--ep)', padding: '5px 20px', border: `2px solid ${(partner.v >= partner.aiV) ? pColor : '#555'}`, fontWeight: 900, fontSize: '1rem', letterSpacing: '2px', boxShadow: (partner.v >= partner.aiV) ? `0 0 14px ${pColor}88` : 'none', whiteSpace: 'nowrap' }}>{partner.act}</div>
                          <Card card={partner.card} context="game" isPlayerTurn={true} activeFactions={partner.activeFactions || []} apexBuffs={partner.apexBuffs || {}} activeEffect={partner.effObj} activeCrisis={activeCrisis} curCategory={partner.k} />
                          {clashAnim && (partner.dmgP > 0) && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{partner.dmgP}</div>}
@@ -3264,8 +3254,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             ) : (
               // ORIGINAL SINGLE PLAYER / PVP LAYOUT
               <>
-                <div style={{ 
-                    position: 'relative', flexShrink: 0, width: '440px', height: '616px',
+                <div className="clash-card clash-card--player" style={{
+                    position: 'relative', flexShrink: 0,
+                    width: isMobile ? '150px' : '440px',
+                    height: isMobile ? '210px' : '616px',
                     zIndex: localWins ? 10 : 1,
                     transform: localIsLoser ? 'scale(0.8)' : (localWins ? 'scale(1.05)' : 'scale(1.0)'),
                     transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
@@ -3273,12 +3265,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     pointerEvents: 'auto', overflow: 'visible'
                 }}>
                   <div style={{
-                    position: 'absolute', top: '-28px', left: '50%',
+                    position: 'absolute', top: isMobile ? '-15px' : '-28px', left: '50%',
                     transform: 'translateX(-50%)', zIndex: 30,
                     background: '#000', color: 'var(--ep)',
-                    padding: '5px 20px',
+                    padding: isMobile ? '2px 10px' : '5px 20px',
                     border: `2px solid ${localWins ? 'var(--win)' : '#555'}`,
-                    fontWeight: 900, fontSize: '1rem', letterSpacing: '2px',
+                    fontWeight: 900, fontSize: isMobile ? '0.75rem' : '1rem', letterSpacing: '2px',
                     boxShadow: localWins ? '0 0 14px rgba(0,229,255,0.4)' : 'none',
                     whiteSpace: 'nowrap', pointerEvents: 'none',
                   }}>
@@ -3295,36 +3287,34 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     lockedStat={null}
                     activeFactions={clashData.pActiveFactions || pActiveFactions}
                   />
-                  {clashAnim && clashData.dmgP > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: '6rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgP}</div>}
+                  {clashAnim && clashData.dmgP > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: isMobile ? '3rem' : '6rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgP}</div>}
                 </div>
 
                 {(() => {
                   const diff = Math.abs(clashData.pV - clashData.aV);
                   const maxDmg = Math.max(clashData.dmgP, clashData.dmgA);
-                  const rawMult = (diff > 0 && maxDmg > 0) ? (maxDmg / diff) : 0;
-                  const mult = rawMult > 0 ? (Math.round(rawMult * 2) / 2).toFixed(1) : 0;
                   
                   return (
-                    <div style={{
-                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px',
+                    <div className="clash-versus" style={{
+                      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: isMobile ? '5px' : '10px',
                       flexShrink: 0, zIndex: 5, userSelect: 'none'
                     }}>
                       <div className="mono" style={{
-                         fontSize: '3.5rem', fontWeight: 900, color: 'var(--win)',
+                         fontSize: isMobile ? '2rem' : '3.5rem', fontWeight: 900, color: 'var(--win)',
                          textShadow: '0 0 20px rgba(0,229,255,0.4)', 
                          opacity: (localWins || diff === 0) ? 1 : 0.4, lineHeight: 1
                       }}>
                         {clashData.pV}
                       </div>
 
-                      <div style={{
-                        fontSize: '1.2rem', fontStyle: 'italic', fontWeight: 900,
+                      <div className="clash-result-summary" style={{
+                        fontSize: isMobile ? '0.8rem' : '1.2rem', fontStyle: 'italic', fontWeight: 900,
                         color: 'rgba(120,120,160,0.4)', textShadow: '0 0 20px rgba(120,120,160,0.2)',
-                        margin: '5px 0'
+                        margin: isMobile ? '2px 0' : '5px 0'
                       }}>VS</div>
 
                       <div className="mono" style={{
-                         fontSize: '3.5rem', fontWeight: 900, color: 'var(--lose)',
+                         fontSize: isMobile ? '2rem' : '3.5rem', fontWeight: 900, color: 'var(--lose)',
                          textShadow: '0 0 20px rgba(255,0,50,0.4)', 
                          opacity: (remoteWins || diff === 0) ? 1 : 0.4, lineHeight: 1
                       }}>
@@ -3333,28 +3323,20 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                       
                       <div style={{
                          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
-                         marginTop: '15px', background: 'rgba(0,0,0,0.85)', padding: '12px 18px',
+                         marginTop: isMobile ? '8px' : '15px', background: 'rgba(0,0,0,0.85)', padding: isMobile ? '8px' : '12px 18px',
                          borderRadius: '8px', border: '1px solid rgba(255,255,255,0.1)',
                          boxShadow: '0 0 25px rgba(0,0,0,0.9), inset 0 0 10px rgba(255,255,255,0.05)'
                       }}>
-                        <div className="mono" style={{ fontSize: '0.85rem', color: '#aaa', letterSpacing: '2px' }}>
-                          DIFF: <span style={{ color: '#fff', fontWeight: 'bold' }}>{diff}</span>
-                        </div>
-                        {mult > 0 && (
-                          <>
-                            <div style={{ width: '100%', height: '1px', background: 'rgba(255,255,255,0.1)' }} />
-                            <div className="mono" style={{ fontSize: '0.85rem', color: '#bc13fe', letterSpacing: '2px', textShadow: '0 0 10px rgba(188,19,254,0.5)' }}>
-                              MULT: <span style={{ color: '#fff', fontWeight: 'bold' }}>x{mult}</span>
-                            </div>
-                          </>
-                        )}
+                        <div className="mono">{maxDmg > 0 ? `SCHADEN ${maxDmg}` : 'KEIN SCHADEN'}</div>
                       </div>
                     </div>
                   );
                 })()}
 
-                <div style={{ 
-                    position: 'relative', flexShrink: 0, width: '440px', height: '616px',
+                <div className="clash-card clash-card--enemy" style={{
+                    position: 'relative', flexShrink: 0,
+                    width: isMobile ? '150px' : '440px',
+                    height: isMobile ? '210px' : '616px',
                     zIndex: remoteWins ? 10 : 1,
                     transform: remoteIsLoser ? 'scale(0.8)' : (remoteWins ? 'scale(1.05)' : 'scale(1.0)'),
                     transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
@@ -3362,12 +3344,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     pointerEvents: 'auto', overflow: 'visible'
                 }}>
                   <div style={{
-                    position: 'absolute', top: '-28px', left: '50%',
+                    position: 'absolute', top: isMobile ? '-15px' : '-28px', left: '50%',
                     transform: 'translateX(-50%)', zIndex: 30,
                     background: '#000', color: 'var(--ep)',
-                    padding: '5px 20px',
+                    padding: isMobile ? '2px 10px' : '5px 20px',
                     border: `2px solid ${remoteWins ? 'var(--lose)' : '#555'}`,
-                    fontWeight: 900, fontSize: '1rem', letterSpacing: '2px',
+                    fontWeight: 900, fontSize: isMobile ? '0.75rem' : '1rem', letterSpacing: '2px',
                     boxShadow: remoteWins ? '0 0 14px rgba(255,0,50,0.4)' : 'none',
                     whiteSpace: 'nowrap', pointerEvents: 'none',
                   }}>
@@ -3384,30 +3366,31 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     lockedStat={null}
                     activeFactions={aActiveFactions}
                   />
-                  {clashAnim && clashData.dmgA > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: '6rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
+                  {clashAnim && clashData.dmgA > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: isMobile ? '3rem' : '6rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
                 </div>
               </>
             )}
           </div>
 
           {/* ── WEITER — unten zentriert, gepinnt ── */}
-          <div style={{
-            flexShrink: 0, padding: '20px 20px 28px',
-            display: 'flex', justifyContent: 'center', gap: '20px',
+          <div className="clash-resolution-footer" style={{
+            flexShrink: 0, padding: isMobile ? '10px' : '20px 20px 28px',
+            display: 'flex', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'center', gap: isMobile ? '10px' : '20px',
             background: 'transparent',
             position: 'relative', zIndex: 1000, pointerEvents: 'auto'
           }}>
             {/* NEU: Gegner-Deck im einheitlichen Polygon-Stil */}
             {clashData && (clashData.newPHP <= 0 || clashData.newAHP <= 0) && (
               <button
+                className="clash-footer-button clash-footer-button--deck"
                 onClick={() => { playSound('click'); setShowEnemyDeck(true); }}
                 style={{
                   position: 'relative', overflow: 'hidden',
-                  width: '420px', padding: '22px 0',
+                  width: isMobile ? '100%' : '420px', padding: isMobile ? '14px 0' : '22px 0',
                   background: 'linear-gradient(90deg, rgba(255,0,50,0.18) 0%, rgba(255,0,50,0.08) 100%)',
                   border: '2px solid var(--lose)',
                   color: '#fff',
-                  fontFamily: "'Roboto Mono', monospace",
+                  fontFamily: "'IBM Plex Mono', monospace",
                   fontSize: '1.15rem', fontWeight: 900, letterSpacing: '8px',
                   cursor: 'pointer',
                   boxShadow: '0 0 40px rgba(255,0,50,0.25), 0 0 80px rgba(255,0,50,0.1), inset 0 0 20px rgba(255,0,50,0.08)',
@@ -3423,21 +3406,22 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   animation: 'shimmer 2s ease-in-out infinite',
                   pointerEvents: 'none',
                 }} />
-                🔍 GEGNER DECK
+                GEGNER-DECK
               </button>
             )}
             {!isCoop && (
               <button
+                className="clash-footer-button clash-footer-button--continue"
                 onClick={!myClashConfirmed ? confirmClash : undefined}
                 style={{
                   position: 'relative', overflow: 'hidden',
-                  width: '420px', padding: '22px 0',
+                  width: isMobile ? '100%' : '420px', padding: isMobile ? '14px 0' : '22px 0',
                   background: myClashConfirmed
                     ? 'rgba(0,229,255,0.08)'
                     : 'linear-gradient(90deg, rgba(0,229,255,0.18) 0%, rgba(0,229,255,0.08) 100%)',
                   border: `2px solid ${myClashConfirmed ? 'rgba(0,229,255,0.35)' : 'var(--win)'}`,
                   color: myClashConfirmed ? 'rgba(0,229,255,0.5)' : '#fff',
-                  fontFamily: "'Roboto Mono', monospace",
+                  fontFamily: "'IBM Plex Mono', monospace",
                   fontSize: '1.15rem', fontWeight: 900, letterSpacing: '8px',
                   cursor: myClashConfirmed ? 'default' : 'pointer',
                   boxShadow: myClashConfirmed
@@ -3463,14 +3447,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     100% { transform: translateX(100%); }
                   }
                 `}</style>
-                {myClashConfirmed ? 'WARTE AUF GEGNER...' : 'WEITER ›'}
+                {myClashConfirmed ? 'WARTE AUF GEGNER' : 'WEITER'}
               </button>
             )}
             {isCoop && (
               <button
                 className="menu-btn btn-play modern-btn"
                 style={{
-                  minWidth: '280px', padding: '14px 48px',
+                  width: isMobile ? '100%' : 'auto', minWidth: isMobile ? '0' : '280px', padding: isMobile ? '14px 20px' : '14px 48px',
                   fontSize: '1rem', letterSpacing: '5px',
                   opacity: myClashConfirmed ? 0.6 : 1,
                   cursor: myClashConfirmed ? 'default' : 'pointer',
@@ -3493,62 +3477,60 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
          <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ '⚠️ SYSTEMKRISE AKTIV', activeCrisis.desc, `Verbleibend: ${activeCrisis.turnsLeft} Runden` ]} />
       )}
       {hoveredEl === 'ep' && (
-         <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={['+2⚡ Basisregeneration pro Runde', `Aktuell: ${pEP} / ${(isOnline && isCoop) ? 25 : 18}`]} />
+         <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[...termLines('resource.energy'), `Aktuell: ${pEP} / ${MAX_ENERGY}`]} />
       )}
       {hoveredEl === 'crisis' && (
          activeCrisis ? (
            <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `⚠️ ${activeCrisis.name}`, activeCrisis.desc, `Dauer: noch ${activeCrisis.turnsLeft} Runde(n)` ]} />
          ) : (
-           <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `+${crisisLevel === 0 ? 5 : crisisLevel === 1 ? 10 : 20}% Risiko pro Runde`, `Stufe ${crisisLevel + 1} von 3`, 'Kein aktives Ereignis' ]} />
+           <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ (augments || []).some(augment => augment.type === 'crisis_anchor') && crisisPlan.enabled && !crisisTriggered ? 'ANOMALIE-SIGNAL ERKANNT' : 'KEIN AKTIVES SIGNAL', 'Maximal eine Krise pro Match' ]} />
          )
       )}
       {hoveredEl === 'tactic' && pEffHand[0] && (
          <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[
-           `+${(pEffHand[0].buffPercent || 0) + ((pEffHand[0].level || 1) - 1) * 2}% ${CAT_CONFIG[pEffHand[0].stat]?.name?.toUpperCase()}`,
-           pEffHand[0].syn ? `SYN (x2): ${Array.isArray(pEffHand[0].syn) ? pEffHand[0].syn.join(', ') : pEffHand[0].syn}` : null
+           `+${getTacticBonus(pEffHand[0], activeCard)} ${CAT_CONFIG[getTacticStat(pEffHand[0])]?.name?.toUpperCase()}`,
+           pEffHand[0].syn ? `SIGNATUR +${pEffHand[0].synergyBonus || 6}: ${Array.isArray(pEffHand[0].syn) ? pEffHand[0].syn.join(', ') : pEffHand[0].syn}` : null
          ].filter(Boolean)} />
       )}
-      {hoveredEl === 'erholen' && <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ 'ERHOLEN (+2⚡)', 'Gefahr: Erleidet x2.0 (Std) oder x3.0 (All-In)' ]} />}
-      {hoveredEl === 'std' && <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `STANDARD (-${2 + dynEffCost}⚡)`, 'Sieg: x1.5 | vs Erholen: x2.0', 'Gekontert: Erleidet x2.0' ]} />}
-      {hoveredEl === 'allin' && <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `ALL-IN (-${allInBase + dynEffCost}⚡)`, 'Sieg: x3.0 (Block/Erh.) oder x4.0 (Konter)', 'Gekontert: Erleidet x5.0' ]} />}
-      {hoveredEl === 'block' && <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `BLOCKEN (-${dynEffCost}⚡)`, 'Erleidet: x1.5 (Std) oder x3.0 (All-In)' ]} />}
-      {hoveredEl === 'konter' && <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `KONTER (-${6 + dynEffCost}⚡)`, 'Erfolgreich: x2.0 (Std) oder x5.0 (All-In)', 'Durchbrochen: x1.5 (Std) oder x4.0 (All-In)', 'Gegen Erholen: 6⚡ Refund' ]} />}
       {/* MOBILE OPTIMIZATION END */}
 
       {/* ── GEGNER DECK MODAL ── */}
       {showEnemyDeck && (
-        <div className="glass-overlay active" style={{ zIndex: 30000, flexDirection: 'column', padding: '20px', background: 'rgba(5, 5, 8, 0.98)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setShowEnemyDeck(false)}>
-          <div className="game-title-small" style={{ color: 'var(--lose)', fontSize: '2.5rem', marginBottom: '20px', textShadow: '0 0 20px var(--lose)' }}>
+        <div id="enemy-deck-modal" className="glass-overlay active" style={{ zIndex: 30000, flexDirection: 'column', padding: '20px', background: 'rgba(5, 5, 8, 0.98)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setShowEnemyDeck(false)}>
+          <div className="display" style={{ color: 'var(--lose)', fontSize: 'clamp(1.8rem, 6vw, 2.5rem)', marginBottom: '10px', textShadow: '0 0 20px var(--lose)', fontWeight: 900, letterSpacing: '4px', textAlign: 'center' }}>
             {isOnline && !isCoop ? 'PARTNER DECK' : 'FEINDLICHES DECK'}
           </div>
-          <div className="mono" style={{ color: '#ccc', marginBottom: '30px', letterSpacing: '2px' }}>
+          <div className="mono" style={{ color: '#ccc', marginBottom: '20px', letterSpacing: '2px', fontSize: '0.8rem', textAlign: 'center' }}>
             INSPEKTION ABGESCHLOSSEN
           </div>
-          <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap', justifyContent: 'center', maxWidth: '1400px', overflowY: 'auto', paddingBottom: '20px' }} onClick={e => e.stopPropagation()}>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '15px', width: '100%', maxWidth: '800px', overflowY: 'auto', paddingBottom: '20px', justifyItems: 'center' }} onClick={e => e.stopPropagation()}>
              {((isOnline && !isCoop) ? partnerChars : aiChars).map((c, i) => (
-               <div key={`ed-c-${i}`} style={{ width: '180px', height: '252px', position: 'relative', border: '2px solid #333', borderRadius: '10px', overflow: 'hidden', background: '#000', transition: '0.2s' }} onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-5px)'} onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
-                 <div style={{ transform: 'scale(0.5)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                   <Card card={{...c, level: c.level || (isOnline && !isCoop ? 1 : difficulty)}} context="hand" />
+               <div key={`ed-c-${i}`} style={{ width: '100%', maxWidth: '180px', aspectRatio: '5/7', position: 'relative', border: '2px solid #333', borderRadius: '8px', overflow: 'hidden', background: '#000', transition: '0.2s' }}>
+                 <div style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>
+                   {/* context="lexicon" sorgt für eine skalierbare, saubere Vollansicht der Karte! */}
+                   <Card card={{...c, level: c.level || (isOnline && !isCoop ? 1 : difficulty)}} context="lexicon" />
                  </div>
                </div>
              ))}
              {((isOnline && !isCoop) ? partnerEffs : aiEffs).map((c, i) => (
-               <div key={`ed-e-${i}`} style={{ width: '180px', height: '252px', position: 'relative', border: '2px solid #333', borderRadius: '10px', overflow: 'hidden', background: '#000', transition: '0.2s' }} onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-5px)'} onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
-                 <div style={{ transform: 'scale(0.5)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                   <Card card={{...c, level: c.level || (isOnline && !isCoop ? 1 : difficulty)}} context="hand" />
+               <div key={`ed-e-${i}`} style={{ width: '100%', maxWidth: '180px', aspectRatio: '5/7', position: 'relative', border: '2px solid #333', borderRadius: '8px', overflow: 'hidden', background: '#000', transition: '0.2s' }}>
+                 <div style={{ width: '100%', height: '100%', pointerEvents: 'none' }}>
+                   <Card card={{...c, level: c.level || (isOnline && !isCoop ? 1 : difficulty)}} context="lexicon" />
                  </div>
                </div>
              ))}
           </div>
+
           <button
             onClick={() => { playSound('click'); setShowEnemyDeck(false); }}
             style={{
-              marginTop: '30px', position: 'relative', overflow: 'hidden',
-              width: '420px', padding: '22px 0',
+              marginTop: '20px', position: 'relative', overflow: 'hidden', flexShrink: 0,
+              width: '100%', maxWidth: '420px', padding: '16px 0',
               background: 'linear-gradient(90deg, rgba(255,0,50,0.18) 0%, rgba(255,0,50,0.08) 100%)',
               border: '2px solid var(--lose)',
               color: '#fff',
-              fontFamily: "'Roboto Mono', monospace",
+              fontFamily: "'IBM Plex Mono', monospace",
               fontSize: '1.15rem', fontWeight: 900, letterSpacing: '8px',
               cursor: 'pointer',
               boxShadow: '0 0 40px rgba(255,0,50,0.25), 0 0 80px rgba(255,0,50,0.1), inset 0 0 20px rgba(255,0,50,0.08)',
@@ -3557,7 +3539,6 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               clipPath: 'polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%)',
             }}
           >
-            {/* Roter Shimmer passend zum feindlichen Deck */}
             <div style={{
               position: 'absolute', inset: 0,
               background: 'linear-gradient(90deg, transparent 0%, rgba(255,0,50,0.12) 50%, transparent 100%)',

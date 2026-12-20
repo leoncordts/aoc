@@ -88,10 +88,10 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
   };
 
   return (
-    <div className="screen active" style={{ display: 'block', padding: '60px 30px 30px 30px', overflowY: 'auto' }}>
+    <div className="screen active overrides-screen" style={{ display: 'block', padding: '60px 30px 30px 30px', overflowY: 'auto' }}>
       
       {/* HUD STATUS BAR (Standard) */}
-      <div style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
+      <div className="legacy-global-hud" style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
         <div className="hud-status-module funds" onClick={() => { playSound('click'); if(onOpenShop) onOpenShop(); }} title="Shop öffnen" style={{ cursor: 'pointer', transition: '0.3s' }}>
           <span className="hud-label">CREDITS</span>
           <span className="hud-value">{credits ?? 0}</span>
@@ -108,8 +108,8 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
 
       <div className="top-bar" style={{ marginBottom: '30px', borderBottom: 'none' }}>
         <div>
-          <div className="game-title-small" style={{ color: 'var(--ep)' }}>ACHIEVEMENTS // OVERRIDES</div>
-          <div className="mono" style={{ fontSize: '0.65rem', color: '#888', letterSpacing: '2px', marginTop: '4px' }}>
+          <div className="game-title-small" style={{ color: 'var(--ep)' }}>ERFOLGE</div>
+          <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '2px', marginTop: '4px' }}>
             PERMANENTE SYSTEM-HACKS: {claimed.length} / {ACHIEVEMENTS.length} ENTSPERRT
           </div>
         </div>
@@ -129,7 +129,7 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
           const color = getCategoryColor(ach.category);
           
           return (
-            <div key={ach.id} style={{
+            <div key={ach.id} className="achievement-card" style={{
               display: 'flex', flexDirection: 'column',
               background: isUnlocked ? `${color}11` : 'rgba(10,10,15,0.6)',
               border: `1px solid ${isUnlocked ? color : canClaim ? 'var(--ep)' : '#333'}`,
@@ -143,17 +143,17 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
               {/* TOP: Title & Icon */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '1.8rem', filter: isUnlocked || canClaim ? `drop-shadow(0 0 8px ${color})` : 'none' }}>{ach.icon}</span>
+                  <span className="achievement-icon" style={{ fontSize: '1.8rem', filter: isUnlocked || canClaim ? `drop-shadow(0 0 8px ${color})` : 'none' }}>{ach.icon}</span>
                   <div>
-                    <div style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: '1.2rem', fontWeight: 900, color: isUnlocked || canClaim ? '#fff' : '#888', letterSpacing: '1px' }}>{ach.title}</div>
-                    <div className="mono" style={{ fontSize: '0.55rem', color: color, letterSpacing: '2px' }}>{ach.category.toUpperCase()} OVERRIDE</div>
+                    <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: '1.2rem', fontWeight: 900, color: isUnlocked || canClaim ? '#fff' : '#888', letterSpacing: '1px' }}>{ach.title}</div>
+                    <div className="mono" style={{ fontSize: '0.75rem', color: color, letterSpacing: '2px' }}>{ach.category.toUpperCase()} OVERRIDE</div>
                   </div>
                 </div>
                 {isUnlocked && (
-                  <div className="mono" style={{ color: 'var(--ep)', fontSize: '0.7rem', fontWeight: 900 }}>✓ UNLOCKED</div>
+                  <div className="mono" style={{ color: 'var(--ep)', fontSize: '0.75rem', fontWeight: 900 }}>UNLOCKED</div>
                 )}
                 {!isUnlocked && !canClaim && (
-                  <div className="mono" style={{ color: '#555', fontSize: '0.7rem' }}>🔒 LOCKED</div>
+                  <div className="mono" style={{ color: '#555', fontSize: '0.75rem' }}>LOCKED</div>
                 )}
               </div>
               
@@ -166,8 +166,8 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                 <div style={{ flex: 1, marginRight: '15px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
-                    <span className="mono" style={{ fontSize: '0.6rem', color: '#888' }}>PROGRESS</span>
-                    <span className="mono" style={{ fontSize: '0.6rem', color: isUnlocked || canClaim ? color : '#888' }}>{progress} / {ach.target}</span>
+                    <span className="mono" style={{ fontSize: '0.75rem', color: '#888' }}>PROGRESS</span>
+                    <span className="mono" style={{ fontSize: '0.75rem', color: isUnlocked || canClaim ? color : '#888' }}>{progress} / {ach.target}</span>
                   </div>
                   <div style={{ width: '100%', height: '4px', background: 'rgba(0,0,0,0.5)', borderRadius: '2px', overflow: 'hidden' }}>
                     <div style={{ height: '100%', width: `${(progress / ach.target) * 100}%`, background: isUnlocked ? color : canClaim ? 'var(--ep)' : '#555' }} />
@@ -176,13 +176,13 @@ export default function SystemOverrides({ metaStats, credits, username, onOpenSh
                 
                 {/* CLAIM STATUS / BUTTON */}
                 {isUnlocked ? (
-                  <div className="mono" style={{ fontSize: '0.85rem', color: 'var(--ep)', fontWeight: 900 }}>+{ach.reward} 💳</div>
+                  <div className="mono" style={{ fontSize: '0.85rem', color: 'var(--ep)', fontWeight: 900 }}>+{ach.reward} CR</div>
                 ) : canClaim ? (
                   <button className="btn-info" style={{ borderColor: 'var(--ep)', color: 'var(--ep)', padding: '6px 12px', fontSize: '0.75rem', fontWeight: 900 }} onClick={(e) => onClaim(ach, e)}>
                     CLAIM +{ach.reward}
                   </button>
                 ) : (
-                  <div className="mono" style={{ fontSize: '0.85rem', color: '#555', fontWeight: 900 }}>+{ach.reward} 💳</div>
+                  <div className="mono" style={{ fontSize: '0.85rem', color: '#555', fontWeight: 900 }}>+{ach.reward} CR</div>
                 )}
               </div>
 

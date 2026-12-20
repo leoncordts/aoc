@@ -1,29 +1,64 @@
-import React, { useState, useEffect, useRef } from 'react';
-import CyberBackground from './components/CyberBackground';
-import MatchEngine from './components/MatchEngine';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import Card, { getFactionIcon } from './components/Card';
-import Market from './components/Market';
-import Inventory from './components/Inventory';
-import Auth from './components/AuthScreen';
-import AvatarLab from './components/AvatarLab';
-import RoguelikeMap from './components/RoguelikeMap';
-import RoguelikeReward from './components/RoguelikeReward';
-import RoguelikeSquad from './components/Roguelikesquad';
-import Leaderboard from './components/Leaderboard';
-import GhostNodeMenu from './components/GhostNodeMenu';
 import SystemOverrides, { ACHIEVEMENTS } from './components/SystemOverrides';
 import GhostNetwork, { CyberAvatar } from './components/GhostNetwork'; // NEU
-import CyberCursor from './components/CyberCursor';
 import cardsData from './data/cards.json';
+import packageJson from '../package.json';
 import { playSound, playMusic, setSFXVolume, setMusicVolume } from './logic/audio';
 import { supabase } from './logic/supabase';
+import { createSeededRandom } from './logic/random';
+import {
+  advanceRoguelikeRun,
+  calculateRogueXp,
+  createRoguelikeRun,
+  getDailyRunIdentity,
+  getRogueEnemyHP,
+  getRogueLevel,
+  getRunMaxHP,
+  pickForRun,
+  ROGUE_UNLOCKS,
+  shuffleForRun,
+} from './logic/roguelikeEngine';
+import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
+import { getSmartImageName } from './logic/imageNames';
+import { getTacticCost } from './logic/combatEngine';
+import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
+import { getShellMode } from './logic/navigation';
+import { getOnboardingState, shouldStartPrologue, withOnboarding } from './logic/onboarding';
+import { useGameNavigation } from './hooks/useGameNavigation';
 import { Peer } from 'peerjs';
 import { Settings } from 'lucide-react';
-// FIX: Version wird jetzt sicher über Electron oder Fallback bezogen
-const APP_VERSION = window.electronAPI?.appVersion || "0.0.22";
+import GameShell from './components/GameShell';
+import NavigationHub from './components/NavigationHub';
+import RunSetupFlow from './components/RunSetupFlow';
+import RoguelikeSquad from './components/Roguelikesquad';
+import FirstRunPrologue from './components/FirstRunPrologue';
+import { HelpCenter, openGameHelp, resetGameHints } from './components/HelpSystem';
+import { Button, Dialog } from './ui';
+import UiGallery from './ui/UiGallery';
 
-function shuffle(array) {
-  return [...array].sort(() => Math.random() - 0.5);
+const Auth = lazy(() => import('./components/AuthScreen'));
+const AvatarLab = lazy(() => import('./components/AvatarLab'));
+const Inventory = lazy(() => import('./components/Inventory'));
+const Leaderboard = lazy(() => import('./components/Leaderboard'));
+const Market = lazy(() => import('./components/Market'));
+const MatchEngine = lazy(() => import('./components/MatchEngine'));
+const RoguelikeMap = lazy(() => import('./components/RoguelikeMap'));
+const RoguelikeReward = lazy(() => import('./components/RoguelikeReward'));
+
+function ScreenLoader() {
+  return <div className="screen active editorial-loader"><div>Modul wird geladen…</div></div>;
+}
+// Electron liefert seine Paketversion selbst; Web/Android nutzen dieselbe Quelle.
+const APP_VERSION = window.electronAPI?.appVersion || packageJson.version;
+
+function shuffle(array, random = Math.random) {
+  const result = [...array];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const target = Math.floor(random() * (index + 1));
+    [result[index], result[target]] = [result[target], result[index]];
+  }
+  return result;
 }
 
 // ── NEWS TICKER (AUSSERHALB DER APP DEFINIERT GEGEN RE-RENDERING) ──
@@ -112,8 +147,29 @@ const NewsTicker = React.memo(({ characters }) => {
 
 const defaultStarterChars = [...cardsData.characters].sort((a, b) => (a.gti || 0) - (b.gti || 0)).slice(0, 12);
 const defaultStarterEffs = cardsData.effects ? [...cardsData.effects].slice(0, 3) : [];
-const allFactions = [...new Set(cardsData.characters.map(c => c.faction))].sort();
-
+const canonicalCards = [...cardsData.characters, ...(cardsData.effects || [])];
+const canonicalById = new Map(canonicalCards.map(card => [String(card.id), card]));
+const canonicalByName = new Map(canonicalCards.map(card => [card.name, card]));
+const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
+  if (!savedCard) return null;
+  const baseCard = canonicalById.get(String(savedCard.id)) || canonicalByName.get(savedCard.name);
+  if (!baseCard) return savedCard;
+  return {
+    ...baseCard,
+    level: forceLevelOne ? 1 : (savedCard.level || 1),
+    isNew: savedCard.isNew || false,
+    sp: savedCard.sp || 0,
+  };
+};
+const rehydrateDeck = deck => ({
+  ...deck,
+  chars: (deck?.chars || []).map(card => rehydrateCard(card)).filter(Boolean),
+  effs: (deck?.effs || []).map(card => rehydrateCard(card)).filter(Boolean),
+});
+const allFactions = [...new Set(cardsData.characters.flatMap(c =>
+  Array.isArray(c.faction) ? c.faction : (c.faction ? [c.faction] : []),
+))].sort();
+const cardHasFaction = (card, faction) => (Array.isArray(card?.faction) ? card.faction : [card?.faction]).includes(faction);
 const MISSION_POOL = [
   { type: 'play', target: 3, desc: 'Absolviere 3 Matches', reward: 150 },
   { type: 'play', target: 8, desc: 'Absolviere 8 Matches', reward: 350 },
@@ -121,9 +177,9 @@ const MISSION_POOL = [
   { type: 'win', target: 2, desc: 'Gewinne 2 Matches', reward: 200 },
   { type: 'win', target: 5, desc: 'Gewinne 5 Matches', reward: 500 },
   { type: 'win', target: 10, desc: 'Dominanz: Gewinne 10 Matches', reward: 1000 },
-  { type: 'play_hard', target: 2, desc: 'Spiele 2x auf EXECUTIVE oder höher', reward: 250 },
-  { type: 'win_hard', target: 1, desc: 'Gewinne 1x auf EXECUTIVE oder höher', reward: 300 },
-  { type: 'win_hard', target: 3, desc: 'Gewinne 3x auf EXECUTIVE oder höher', reward: 800 },
+  { type: 'play_hard', target: 2, desc: 'Spiele 2x auf STRATEGIST oder höher', reward: 250 },
+  { type: 'win_hard', target: 1, desc: 'Gewinne 1x auf STRATEGIST oder höher', reward: 300 },
+  { type: 'win_hard', target: 3, desc: 'Gewinne 3x auf STRATEGIST oder höher', reward: 800 },
   { type: 'buy_pack', target: 2, desc: 'Öffne 2 beliebige Packs', reward: 100 },
   { type: 'buy_pack', target: 5, desc: 'Öffne 5 beliebige Packs', reward: 300 },
   { type: 'buy_pack', target: 10, desc: 'Kaufrausch: Öffne 10 Packs', reward: 700 },
@@ -156,16 +212,16 @@ const generateNewMissions = (oldIds = []) => {
 export const GHOST_MODULES = [
   { id: 'mod_scan', type: 'scanner', icon: '📟', name: 'SYS_SCANNER', desc: 'Scannt die nächste Signatur des Gegners.' },
   { id: 'mod_ep', type: 'ep_start', val: 2, icon: '🔋', name: 'EP-KONDENSATOR', desc: 'Starte jedes Match mit +2⚡ extra.' },
-  { id: 'mod_crisis', type: 'crisis_anchor', icon: '⚓', name: 'CRISIS ANCHOR', desc: 'Systemkrisen halten 1 Runde kürzer an.' },
-  { id: 'mod_siphon', type: 'data_siphon', icon: '💳', name: 'DATA SIPHON', desc: '+20% Credit-Gewinn nach jedem Node.' },
+  { id: 'mod_crisis', type: 'crisis_anchor', icon: '⚓', name: 'CRISIS ANCHOR', desc: 'Macht ein bevorstehendes Krisensignal sichtbar.' },
+  { id: 'mod_siphon', type: 'data_siphon', icon: 'CR', name: 'DATA SIPHON', desc: '+20% Credit-Gewinn nach jedem Node.' },
   { id: 'mod_vault', type: 'vault_expander', icon: '🏦', name: 'VAULT EXPANDER', desc: 'Erweitert den Encryption Vault um 1 Slot.' }
 ];
 
 export const SECTOR_FACTIONS = [
-  { id: 'TECH', name: 'TECH CARTEL', color: '#00e5ff', rule: 'Taktiken kosten -1⚡ / Krisenrisiko x1.5' },
+  { id: 'TECH', name: 'TECH CARTEL', color: '#00e5ff', rule: 'Taktiken kosten -1⚡' },
   { id: 'FINANCE', name: 'FINANCE ELITE', color: '#ffd700', rule: '+50% Credits / Heilung kostet Credits' },
-  { id: 'SHADOW', name: 'SHADOW POWER', color: '#00ff44', rule: 'Team startet mit +3 EP / Gegner kontern oft' },
-  { id: 'HEGEMONY', name: 'HEGEMONY', color: '#ffffff', rule: 'Alle Agenten +10 Legitimität / All-In kostet 10⚡' }
+  { id: 'SHADOW', name: 'SHADOW POWER', color: '#00ff44', rule: 'Start mit +2 EP / Gegner kontern oft' },
+  { id: 'HEGEMONY', name: 'HEGEMONY', color: '#ffffff', rule: '+5 Einfluss-Aura / All-In kostet +1⚡' }
 ];
 export const getSectorFaction = (sector, seed = 0) => {
    const r = Math.sin(sector * 13.37 + seed * 999) * 10000;
@@ -180,7 +236,7 @@ const DIFFICULTY_CONFIG = {
     reward: 100, 
     loseReward: 25, 
     lvl: 1, 
-    desc: "Einstiegs-Level. Die KI nutzt Karten auf Level 1 und wählt Kategorien rein nach den eigenen Werten, ohne deine Hand-Karten zu berücksichtigen." 
+    desc: "Wählt zufällig aus den drei stärksten legalen Zügen."
   },
   2: { 
     name: 'OPERATIVE', 
@@ -188,15 +244,15 @@ const DIFFICULTY_CONFIG = {
     reward: 250, 
     loseReward: 50, 
     lvl: 2, 
-    desc: "Fortgeschritten. Karten auf Level 2. Die KI erkennt jetzt aussichtslose Situationen (Differenz > 20) und wechselt defensiv in den sicheren Block." 
+    desc: "Optimiert den nächsten Clash nach Schaden und Energie."
   },
   3: { 
-    name: 'EXECUTIVE', 
+    name: 'STRATEGIST',
     color: 'var(--r-epi)', 
     reward: 500, 
     loseReward: 100, 
     lvl: 3, 
-    desc: "Gnadenlos. Karten auf Level 3. Die KI priorisiert Kategorien, die durch aktive Krisen verstärkt werden (z. B. Arsenal im Atomkrieg), und spart Energie für gezielte Angriffe." 
+    desc: "Plant zwei Clashes voraus und berücksichtigt Energie sowie Stat-Sperren."
   },
   4: { 
     name: 'ARCHITECT', 
@@ -204,7 +260,7 @@ const DIFFICULTY_CONFIG = {
     reward: 1000, 
     loseReward: 250, 
     lvl: 3, 
-    desc: "System-Gott. Scannt deine gesamte Hand und berechnet Hard-Counter inkl. Synergien. Nutzt totale Systemausfälle (Tech/Finanz) aktiv als Köder zur Regeneration." 
+    desc: "Plant zusätzlich Hand, Taktiken und Krisen – ohne versteckte Informationen."
   }
 };
 
@@ -450,7 +506,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
                           </div>
                           
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', textAlign: 'left' }}>
-                            <div className="mono" style={{ fontSize: '0.6rem', color: isSelected ? color : '#666', letterSpacing: '3px', marginBottom: '4px', transition: '0.2s' }}>
+                            <div className="mono" style={{ fontSize: '0.75rem', color: isSelected ? color : '#666', letterSpacing: '3px', marginBottom: '4px', transition: '0.2s' }}>
                               {isSelected ? 'UPLINK TARGET' : 'FACTION'}
                             </div>
                             <div className="mono" style={{ color: isSelected ? '#fff' : '#aaa', fontWeight: 900, fontSize: '1.1rem', letterSpacing: '1px', textShadow: isSelected ? '0 0 10px rgba(255,255,255,0.3)' : 'none' }}>
@@ -475,7 +531,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
                 background: isReady ? `linear-gradient(90deg, ${color}33 0%, ${color}11 100%)` : 'rgba(0,0,0,0.5)',
                 border: `2px solid ${isReady ? color : '#444'}`,
                 color: isReady ? '#fff' : '#666',
-                fontFamily: "'Roboto Mono', monospace",
+                fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '1.2rem', fontWeight: 900, letterSpacing: '8px',
                 cursor: isReady ? 'pointer' : 'not-allowed',
                 boxShadow: isReady ? `0 0 40px ${color}44, 0 0 80px ${color}22, inset 0 0 20px ${color}22` : 'none',
@@ -526,10 +582,15 @@ const InspectorModal = ({ card, onClose }) => {
 };
 
 export default function App() {
+  const avatarLabDirtyRef = useRef(false);
+  const handleAvatarDirtyChange = React.useCallback(dirty => { avatarLabDirtyRef.current = dirty; }, []);
+  const confirmRouteLeave = React.useCallback((currentRoute) => {
+    if (currentRoute?.area === 'arsenal' && currentRoute?.screen === 'agent' && !avatarLabDirtyRef.current) return true;
+    return window.confirm('Diese laufende Sequenz wirklich verlassen? Ungespeicherte Änderungen können verloren gehen.');
+  }, []);
+  const navigation = useGameNavigation({ confirmLeave: confirmRouteLeave });
+  const { currentView, setLegacyView: setCurrentView, openOverlay: navOpenOverlay, closeOverlay: navCloseOverlay } = navigation;
   /* MOBILE OPTIMIZATION START */
-  // Erkennt Touch-Geräte und blendet den CyberCursor aus
-  const [isTouchDevice, setIsTouchDevice] = useState(false);
-  
   // NEU: Echter Layout-State für Inline-Style Anpassungen auf dem Handy
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
   useEffect(() => {
@@ -538,41 +599,27 @@ export default function App() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  useEffect(() => {
-    const checkTouch = () => {
-      const isTouch = window.matchMedia('(pointer: coarse)').matches ||
-                      ('ontouchstart' in window) ||
-                      (navigator.maxTouchPoints > 0);
-      setIsTouchDevice(isTouch);
-    };
-    checkTouch();
-    const mq = window.matchMedia('(pointer: coarse)');
-    if (mq.addEventListener) mq.addEventListener('change', checkTouch);
-    return () => { if (mq.removeEventListener) mq.removeEventListener('change', checkTouch); };
-  }, []);
   /* MOBILE OPTIMIZATION END */
 
   // ── Auth / Cloud ──────────────────────────────────────────────────────────
   const [session,       setSession]       = useState(undefined);
   const [guestMode,     setGuestMode]     = useState(false);
   const cloudSyncReady                    = useRef(false);
+  const hadAuthenticatedSession           = useRef(false);
 
   // ── Roguelike States ──────────────────────────────────────────────────────
   const [avatarCard, setAvatarCard] = useState(() => {
     const saved = localStorage.getItem('aoc_avatar');
-    return saved ? JSON.parse(saved) : null;
+    return safeParseJSON(saved, null);
   });
   // NEU: Multi-Avatar Slots (Max 5)
   const [avatars, setAvatars] = useState(() => {
     const saved = localStorage.getItem('aoc_avatars');
-    return saved ? JSON.parse(saved) : [null, null, null, null, null];
+    return safeParseJSON(saved, [null, null, null, null, null]);
   });
   // NEU: Multi-Save System
   const [allRuns, setAllRuns] = useState(() => {
-    const saved = localStorage.getItem('aoc_all_runs');
-    if (saved) return JSON.parse(saved);
-    const legacy = localStorage.getItem('aoc_run');
-    return legacy ? { solo: JSON.parse(legacy) } : { solo: null };
+    return loadAllRuns();
   });
   const [runContext, _setRunContext] = useState('solo'); 
   const runContextRef = useRef('solo'); // FIX: Verhindert Closure-Traps in Netzwerk-Callbacks
@@ -580,6 +627,7 @@ export default function App() {
   const setRunContext = (ctx) => {
       runContextRef.current = ctx; // Speichert sofort, ohne auf Reacts Render-Zyklus zu warten
       _setRunContext(ctx);
+      localStorage.setItem('aoc_last_run_context', ctx);
   };
   
   // Magischer Trick: Das Spiel denkt, es gäbe nur einen Run, holt ihn sich aber dynamisch aus dem Wörterbuch!
@@ -594,12 +642,12 @@ export default function App() {
 
   const [rewardPacks, setRewardPacks] = useState(() => {
     const saved = localStorage.getItem('aoc_reward_packs');
-    return saved ? JSON.parse(saved) : [];
+    return safeParseJSON(saved, []);
   });
 
   const [ghostPresets, setGhostPresets] = useState(() => {
     const saved = localStorage.getItem('aoc_ghost_presets');
-    return saved ? JSON.parse(saved) : [];
+    return safeParseJSON(saved, []);
   });
 
   const makeStarterInventory = () => [
@@ -612,7 +660,27 @@ export default function App() {
       effs: defaultStarterEffs.map(c=>({...c,level:1,isNew:false})),
       isActive:true }
   ];
-  const [currentView, setCurrentView] = useState('menu');
+  const [menuBackdrop] = useState(() => {
+    const characters = cardsData.characters || [];
+    if (!characters.length) return null;
+
+    const previousName = sessionStorage.getItem('aoc_menu_backdrop');
+    let nextIndex = Math.floor(Math.random() * characters.length);
+    if (characters.length > 1 && characters[nextIndex]?.name === previousName) {
+      nextIndex = (nextIndex + 1 + Math.floor(Math.random() * (characters.length - 1))) % characters.length;
+    }
+
+    const nextCharacter = characters[nextIndex];
+    sessionStorage.setItem('aoc_menu_backdrop', nextCharacter.name);
+    return nextCharacter;
+  });
+  const [menuBackdropExt, setMenuBackdropExt] = useState('.png');
+  const menuBackdropSrc = menuBackdropExt === 'fallback'
+    ? `${import.meta.env.BASE_URL}photos/snowden.png`
+    : `${import.meta.env.BASE_URL}photos/${getSmartImageName(menuBackdrop?.name)}${menuBackdropExt}`;
+  const handleMenuBackdropError = () => setMenuBackdropExt(current => (
+    current === '.png' ? '.jpg' : current === '.jpg' ? '.jpeg' : 'fallback'
+  ));
   const [volSFX, setSFXVol] = useState(() => parseInt(localStorage.getItem('aoc_vol_sfx') || '70'));
   const [volMusic, setMusicVol] = useState(() => parseInt(localStorage.getItem('aoc_vol_music') || '40'));
 
@@ -626,14 +694,15 @@ export default function App() {
     localStorage.setItem('aoc_vol_music', volMusic.toString());
   }, [volMusic]);
   const [difficulty, setDifficulty] = useState(1);
-  const [showGlobalRules, setShowGlobalRules] = useState(false);
   const [floats, setFloats] = useState([]);
   const [showDifficultySelect, setShowDifficultySelect] = useState(false);
-  const [showMultiplayerOptions, setShowMultiplayerOptions] = useState(false); // NEU: Toggle für das Multiplayer-Menü
+  const [pendingRunConfig, setPendingRunConfig] = useState(null);
+  const runSetupStep = Math.max(1, Math.min(3, Number(navigation.route.params?.step) || 1));
+  const [runSetupSelection, setRunSetupSelection] = useState({ chars: [], effs: [] });
 
   // --- ADMIN BALANCING STATES (NORMAL GAMES) ---
-  const [normalPlayerHp, setNormalPlayerHp] = useState(500);
-  const [normalEnemyHp, setNormalEnemyHp] = useState(500);
+  const [normalPlayerHp, setNormalPlayerHp] = useState(120);
+  const [normalEnemyHp, setNormalEnemyHp] = useState(120);
 
   // Admin-Check für das Hauptmenü
   const username = (session?.user?.user_metadata?.username || '').toUpperCase();
@@ -646,21 +715,14 @@ export default function App() {
   const [inventory, setInventory] = useState(() => {
     const savedInv = localStorage.getItem('aoc_inventory');
     if (savedInv !== null) {
-      let parsedInv = JSON.parse(savedInv);
+      let parsedInv = safeParseJSON(savedInv, []);
+      if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
       
-      const allBaseCards = [...cardsData.characters, ...(cardsData.effects || [])];
-      parsedInv = parsedInv.map(savedCard => {
-        const baseCard = allBaseCards.find(c => c.name === savedCard.name);
-        if (baseCard) {
-          // FIX: level || 1 sichert ab, dass das Level beim Start nicht gelöscht wird!
-          return { ...baseCard, level: savedCard.level || 1, isNew: savedCard.isNew || false, sp: savedCard.sp || 0 };
-        }
-        return savedCard;
-      });
+      parsedInv = parsedInv.map(savedCard => rehydrateCard(savedCard)).filter(Boolean);
 
       const savedDecks = localStorage.getItem('aoc_decks');
       if (savedDecks) {
-        const parsedDecks = JSON.parse(savedDecks);
+        const parsedDecks = safeParseJSON(savedDecks, []);
         
         // FIX: Verwandle das Inventar in eine Map für perfekten Level-Vergleich
         const invMap = new Map(parsedInv.map(c => [c.name, c]));
@@ -671,7 +733,7 @@ export default function App() {
             
             // Wenn die Karte im Deck ein HÖHERES Level hat, überschreiben!
             if (!poolCard || (deckCard.level || 1) > (poolCard.level || 1)) {
-              invMap.set(deckCard.name, { ...deckCard, isNew: false });
+              invMap.set(deckCard.name, { ...rehydrateCard(deckCard), isNew: false });
             }
           });
         });
@@ -687,22 +749,27 @@ export default function App() {
   
   const [decks, setDecks] = useState(() => {
     const savedDecks = localStorage.getItem('aoc_decks');
-    if (savedDecks) return JSON.parse(savedDecks);
+    if (savedDecks) {
+      const parsedDecks = safeParseJSON(savedDecks, []);
+      if (Array.isArray(parsedDecks) && parsedDecks.length > 0) return parsedDecks.map(rehydrateDeck);
+    }
     return [{ id: 'deck-' + Date.now(), name: 'STARTER DECK', chars: defaultStarterChars.map(c => ({...c, level: 1, isNew: false})), effs: defaultStarterEffs.map(c => ({...c, level: 1, isNew: false})), isActive: true }];
   });
 
   const [stats, setStats] = useState(() => {
-    const s = JSON.parse(localStorage.getItem('aoc_stats') || '{"wins":0, "losses":0}');
+    const s = safeParseJSON(localStorage.getItem('aoc_stats'), { wins: 0, losses: 0 });
     return { packsOpened: 0, upgradesDone: 0, bossDefeats: 0, ...s };
   });
 
   const [metaStats, setMetaStats] = useState(() => {
     const saved = localStorage.getItem('aoc_meta_stats');
-    return saved ? JSON.parse(saved) : {};
+    return safeParseJSON(saved, {});
   });
+
+  const onboardingState = getOnboardingState(metaStats, { avatarCard, allRuns, stats });
   
   const [missions, setMissions] = useState(() => {
-    const saved = JSON.parse(localStorage.getItem('aoc_missions') || '[]');
+    const saved = safeParseJSON(localStorage.getItem('aoc_missions'), []);
     if (saved.length === 0 || !saved[0].baseId) return generateNewMissions();
     return saved;
   });
@@ -750,6 +817,11 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm }
   const [showDevMode, setShowDevMode] = useState(false); // NEU: Stealth Admin Panel
+  const openSettingsOverlay = React.useCallback(() => { navOpenOverlay('settings'); setShowSettings(true); }, [navOpenOverlay]);
+  const closeSettingsOverlay = React.useCallback(() => { navCloseOverlay('settings'); setShowSettings(false); }, [navCloseOverlay]);
+  const openNetworkOverlay = React.useCallback(() => { navOpenOverlay('network'); setIsSidebarOpen(true); }, [navOpenOverlay]);
+  const closeNetworkOverlay = React.useCallback(() => { navCloseOverlay('network'); setIsSidebarOpen(false); }, [navCloseOverlay]);
+  const closeConfirmDialog = React.useCallback(() => setConfirmDialog(null), [setConfirmDialog]);
 
   // ── GHOST LINK CHAT & TRANSMISSIONS ──
   const [chatMessages, setChatMessages] = useState([]);
@@ -785,7 +857,7 @@ export default function App() {
   const sendChatMessage = (text) => {
     if (!conn) return;
     const msg = { sender: username, text, timestamp: Date.now() };
-    conn.send({ type: 'CHAT_MESSAGE', payload: msg });
+    broadcast({ type: 'CHAT_MESSAGE', payload: msg });
     setChatMessages(prev => [...prev, msg]);
   };
   const [systemLogs, setSystemLogs] = useState(["[SYSTEM] Kern-Module initialisiert...", "[NETWORK] Ghost-Verschlüsselung aktiv."]);
@@ -841,13 +913,6 @@ export default function App() {
     return () => { supabase.removeChannel(hpSub); };
   }, []);
 
-  // 3. Sichere Update-Funktion für den Admin-Slider
-  const updateGlobalHp = async (newVal) => {
-    setBaseHp(newVal); // Lokales UI sofort aktualisieren
-    // FIX: upsert legt die Zeile automatisch an, falls sie noch nicht in der Datenbank existiert!
-    await supabase.from('game_settings').upsert({ id: 1, base_hp: newVal });
-  };
-
   // --- MULTIPLAYER STATE ---
   const [peer, setPeer] = useState(null);
   const peerRef = useRef(null);
@@ -880,6 +945,7 @@ export default function App() {
       const [lobbyClientReadies, setLobbyClientReadies] = useState(0); 
       const hostLobbyReadiesRef = useRef({}); // NEU: Bulletproof Dictionary für Ready-States pro Spieler!
       const [lobbySelectedMode, setLobbySelectedMode] = useState('pvp');
+      const [fairDuelMode, setFairDuelMode] = useState(true);
       const [incomingInvite, setIncomingInvite] = useState(null);
       const [pendingOutgoingInvite, setPendingOutgoingInvite] = useState(null);
       const [sentLobbyInvites, setSentLobbyInvites] = useState(new Set()); // NEU: Tracking für Direkt-Einladungen
@@ -918,6 +984,8 @@ export default function App() {
   const [roguelikeEventData, setRoguelikeEventData] = useState(null);
   const [rewardData, setRewardData] = useState(null);
   const activeDeck = decks.find(d => d.isActive) || decks[0];
+  const rogueProgress = getRogueLevel(metaStats.rogue_xp || 0);
+  const nextRogueUnlock = ROGUE_UNLOCKS.find(unlock => unlock.level > rogueProgress.level) || null;
 
   // --- GLOBAL SOUNDTRACK ENGINE ---
   useEffect(() => {
@@ -1013,7 +1081,7 @@ export default function App() {
     if (!conn || !isCoopMode || !roguelikeRun) return;
     
     // Eigene Karten sofort einmalig an den Neural Link des Partners senden
-    conn.send({ type: 'DECK_SYNC', chars: roguelikeRun.runDeck.chars, effs: roguelikeRun.runDeck.effs });
+    sendNetworkMessage(conn, { type: 'DECK_SYNC', chars: roguelikeRun.runDeck.chars, effs: roguelikeRun.runDeck.effs }, username);
     
     if (lobbyMode === 'host') {
             const beaconInterval = setInterval(() => {
@@ -1060,6 +1128,7 @@ export default function App() {
         const { data: { session: s } } = await supabase.auth.getSession();
         setSession(s ?? null);
         if (s) {
+          hadAuthenticatedSession.current = true;
           cloudSyncReady.current = false;
           await loadProfile(s.user);
         }
@@ -1070,11 +1139,14 @@ export default function App() {
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_, s) => {
         setSession(s ?? null);
         if (s) {
+          hadAuthenticatedSession.current = true;
           cloudSyncReady.current = false;
           loadProfile(s.user);
-        } else {
+        } else if (hadAuthenticatedSession.current) {
+          hadAuthenticatedSession.current = false;
           cloudSyncReady.current = false;
-          // LOGOUT: Lokale Daten auf Standard zurücksetzen, damit sie beim nächsten Login nicht leaken!
+          // Nur ein echter Logout leert Account-Daten. Das initiale SIGNED_OUT-
+          // Event darf bestehende lokale Gast-Spielstände nicht überschreiben.
           setCredits(500);
           setInventory(makeStarterInventory());
           setDecks(makeStarterDecks());
@@ -1270,6 +1342,16 @@ export default function App() {
   });
 
   const handleGuestLogin = ()=>{ cloudSyncReady.current=true; setGuestMode(true); };
+  const handleQuickStart = () => {
+    cloudSyncReady.current = true;
+    setGuestMode(true);
+    if (shouldStartPrologue({ metaStats, avatarCard, allRuns, stats })) {
+      setMetaStats(prev => withOnboarding(prev, { status: 'prologue', step: onboardingState.step }));
+      navigation.navigate({ area: 'play', screen: 'prologue' });
+      return;
+    }
+    navigation.navigate({ area: 'home', screen: 'main' });
+  };
   const handleLogout = async ()=>{
     playSound('click');
     if (window.confirm('Ausloggen? Fortschritt ist in der Cloud gespeichert.')) {
@@ -1280,7 +1362,7 @@ export default function App() {
   useEffect(() => {
     const handler = () => {
       setRoguelikeRun(null);
-      setCurrentView('ghostnodemenu');
+      setCurrentView('playhub');
     };
     window.addEventListener('abortRun', handler);
     return () => window.removeEventListener('abortRun', handler);
@@ -1328,32 +1410,34 @@ export default function App() {
       // 2. ESC = ZURÜCK / ABBRECHEN
       if (e.key === 'Escape') {
         // 1. Priorität: Overlays & Modals schließen
+        if (confirmDialog) { playSound('click'); setConfirmDialog(null); return; }
+        if (showSettings) { playSound('click'); closeSettingsOverlay(); return; }
+        if (isSidebarOpen) { playSound('click'); closeNetworkOverlay(); return; }
         if (lexiconInspectCard) { playSound('click'); setLexiconInspectCard(null); return; }
-        if (showGlobalRules) { playSound('click'); setShowGlobalRules(false); return; }
         if (pendingOutgoingInvite) { playSound('click'); disconnectPeer(); setPendingOutgoingInvite(null); return; }
 
            // 2. Priorität: Sub-Menü im Hauptmenü (Mission Starten) abbrechen
-        if (currentView === 'menu' && (showDifficultySelect || showMultiplayerOptions)) { 
+        if (currentView === 'menu' && showDifficultySelect) {
             playSound('click'); 
             setShowDifficultySelect(false); 
-            setShowMultiplayerOptions(false);
             return; 
         }
 
-        // 3. Priorität: Menüs, die ins Ghost Node Menu zurückgehen
-        const backToGhostViews = ['avatarlab', 'roguelikesquad', 'roguelikemap', 'roguelikefailed'];
-        if (backToGhostViews.includes(currentView)) {
+        // 3. Priorität: lokaler Schritt im geführten Run-Start
+        if (currentView === 'runsetup' && runSetupStep > 1) {
           playSound('click');
-          // GHOST LINK: Context bleibt coop, falls verbunden
-          setCurrentView('ghostnodemenu');
+          navigation.back();
           return;
         }
 
-        // 4. Priorität: Menüs, die ins Hauptmenü zurückgehen
-        const backToMenuViews = ['ghostnodemenu', 'inventory', 'market', 'missions', 'lexicon', 'overrides', 'leaderboard', 'stats', 'ghostnetwork', 'difficulty', 'multiplayer'];
-        if (backToMenuViews.includes(currentView)) {
+        if (currentView === 'avatarlab') {
+          window.dispatchEvent(new Event('aoc:avatar-back'));
+          return;
+        }
+
+        // 4. Priorität: zentraler Routen-Controller (identisch zum sichtbaren Zurück)
+        if (navigation.back()) {
           playSound('click');
-          setCurrentView('menu');
           return;
         }
       }
@@ -1361,47 +1445,83 @@ export default function App() {
 
     window.addEventListener('keydown', handleGlobalKeys);
     return () => window.removeEventListener('keydown', handleGlobalKeys);
-  }, [currentView, showDifficultySelect, showMultiplayerOptions, showGlobalRules, lexiconInspectCard, pendingOutgoingInvite, conn]);
+  }, [currentView, runSetupStep, showDifficultySelect, showSettings, isSidebarOpen, confirmDialog, lexiconInspectCard, pendingOutgoingInvite, conn, navigation, closeSettingsOverlay, closeNetworkOverlay]);
 
   const updateAvatar = (newAvatar) => { setAvatarCard(newAvatar); };
 
-  const generateAIDeck = (nodeObj, sector) => {
+  const handlePrologueProgress = step => {
+    setMetaStats(prev => withOnboarding(prev, { status: 'prologue', step }));
+  };
+
+  const handlePrologueComplete = codename => {
+    const starterAgent = {
+      id: 'avatar',
+      name: codename.trim().toUpperCase(),
+      faction: 'Tech Cartel',
+      type: 'std',
+      level: 1,
+      sp: 3,
+      gti: 51,
+      archetype: 'hacker',
+      customArt: './photos/avatars/avatar1.jpeg',
+      customColor: '#d9493f',
+      stats: { tech: 85, capital: 40, influence: 40, intrigue: 40, sabotage: 60, force: 40 },
+      balanceVersion: 3,
+    };
+    const starterChars = defaultStarterChars.slice(0, 5).map(card => ({ ...card, level: 1, isNew: false }));
+    const starterEffs = defaultStarterEffs.slice(0, 2).map(card => ({ ...card, level: 1, isNew: false }));
+    const starterRun = createRoguelikeRun({
+      chars: [starterAgent, ...starterChars],
+      effs: starterEffs,
+      maxHP: getRunMaxHP({ failsafeUnlocked: false }),
+      isCoop: false,
+      mode: 'standard',
+    });
+
+    setAvatarCard(starterAgent);
+    setAvatars(previous => {
+      const next = Array.isArray(previous) ? [...previous] : [null, null, null, null, null];
+      const target = next.findIndex(slot => !slot);
+      next[target >= 0 ? target : 0] = starterAgent;
+      return next;
+    });
+    setGhostPresets(previous => [
+      ...(previous || []).filter(preset => preset?.id !== 'starter-prologue'),
+      {
+        id: 'starter-prologue',
+        name: 'STARTER SQUAD',
+        chars: starterChars.map(card => card.name),
+        effs: starterEffs.map(card => card.name),
+      },
+    ]);
+    setRunContext('solo');
+    setAllRuns(previous => ({ ...previous, solo: starterRun }));
+    setMetaStats(prev => withOnboarding(prev, { status: 'complete', step: 3 }));
+    navigation.navigate({ area: 'run', screen: 'map' }, { replace: true });
+  };
+
+  const generateAIDeck = (nodeObj, sector, overrideSquadSize = null, variant = 0) => {
     const isBoss = nodeObj.type === 'boss';
     const isElite = nodeObj.type === 'elite';
     const nodeName = (nodeObj.name || "").toLowerCase();
-    
+    const random = createSeededRandom(roguelikeRun?.seed || 0, sector, nodeObj.id || nodeObj.name, 'ai-deck', variant);
+
     // 1. DYNAMISCHE SCHWIERIGKEIT BERECHNEN
     let diff = 1;
     if (sector === 1)      diff = isBoss ? 3 : (isElite ? 2 : 1);
     else if (sector === 2) diff = isBoss ? 3 : (isElite ? 3 : 2);
     else if (sector === 3) diff = isBoss ? 4 : (isElite ? 4 : 3);
     else diff = 4;
+    if ((roguelikeRun?.ascension || 0) > 0) diff = Math.min(4, diff + 1);
 
-    // 2. EXAKTE HP-SKALIERUNG (Co-Op = 2.5x Solo, gerundet auf 50)
-    const sIdx = Math.min(sector, 5) - 1;
-    let aHP = 0;
-
-    // Solo Basis-Werte:
-    // Boss:     [500, 650, 850, 1100, 1400]
-    // Elite:    [400, 500, 650, 850, 1100]
-    // Standard: [300, 350, 450, 600, 800]
-
-    if (isCoopMode) {
-        // Co-Op skaliert mit Faktor 1.25 (Wird von der Engine verdoppelt -> final 2.5x statt 5x)
-        if (isBoss)      aHP = [625, 825, 1075, 1375, 1750][sIdx];
-        else if (isElite) aHP = [500, 625, 825, 1075, 1375][sIdx];
-        else              aHP = [375, 450, 575, 750, 1000][sIdx];
-    } else {
-        if (isBoss)      aHP = [500, 650, 850, 1100, 1400][sIdx];
-        else if (isElite) aHP = [400, 500, 650, 850, 1100][sIdx];
-        else              aHP = [300, 350, 450, 600, 800][sIdx];
-    }
-
-    // ENDLESS MODE: Ab Sektor 6 skalieren HP um 25% pro Sektor
-    if (sector > 5) {
-        const endlessFactor = 1 + (sector - 5) * 0.25;
-        aHP = Math.round(aHP * endlessFactor);
-    }
+    // 2. V3 HP-KURVE; Co-op skaliert exakt einmal mit 1 + 0,8 je weiterem Spieler.
+    const effectiveSquadSize = overrideSquadSize !== null ? overrideSquadSize : squadSize;
+    const aHP = getRogueEnemyHP({
+      sector,
+      nodeType: isBoss ? 'boss' : isElite ? 'elite' : 'standard',
+      players: isCoopMode ? effectiveSquadSize : 1,
+      ascension: roguelikeRun?.ascension || 0,
+    });
 
     // 3. THEMATISCHES FACTION-MAPPING (Node-Name -> Deck-Strategie)
     const getFactionByNode = (name) => {
@@ -1424,7 +1544,9 @@ export default function App() {
     let pickedChars = [];
     let pickedEffs = [];
 
-    const validFactions = shuffle(allFactions).filter(f => charPool.filter(c => c.faction === f).length >= 3);
+    const validFactions = shuffle(allFactions, random).filter(f =>
+      charPool.filter(c => (Array.isArray(c.faction) ? c.faction : [c.faction]).includes(f)).length >= 3,
+    );
     const synFac = forcedFac || validFactions[0];
 
     // Helper für präzise GTI-Limits und Hardcap (max 450)
@@ -1444,8 +1566,10 @@ export default function App() {
             let currentGti = 0;
             
             // Versuche Fraktionen thematisch passend zu halten
-            let myPool = shuffle([...charPool]).sort((a, b) => {
-                if (diffLvl > 1 && a.faction === synFac && b.faction !== synFac) return -1;
+            let myPool = shuffle([...charPool], random).sort((a, b) => {
+                const aMatches = (Array.isArray(a.faction) ? a.faction : [a.faction]).includes(synFac);
+                const bMatches = (Array.isArray(b.faction) ? b.faction : [b.faction]).includes(synFac);
+                if (diffLvl > 1 && aMatches && !bMatches) return -1;
                 return 0;
             });
 
@@ -1482,7 +1606,7 @@ export default function App() {
         
         // Letzter Fallback, falls das Cap absolut unmöglich war
         if (result.length < 6) {
-            let fallback = shuffle(charPool).sort((a, b) => (a.gti || 0) - (b.gti || 0));
+            let fallback = shuffle(charPool, random).sort((a, b) => (a.gti || 0) - (b.gti || 0));
             while (result.length < 6) {
                 let c = fallback.shift();
                 if (!result.find(r => r.name === c.name)) result.push(c);
@@ -1496,28 +1620,84 @@ export default function App() {
     // Level und Effekte final zuweisen
     if (diff === 1) {
         pickedChars = pickedChars.map(c => ({ ...c, level: 1 }));
-        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex' && (e.cost || 0) <= 3)).slice(0, 1).map(e => ({...e, level: 1}));
+        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex' && getTacticCost(e) <= 2), random).slice(0, 1).map(e => ({...e, level: 1}));
     } 
     else if (diff === 2) {
-        pickedChars = pickedChars.map(c => ({ ...c, level: Math.random() > 0.4 ? 2 : 1 }));
-        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex')).slice(0, 2).map(e => ({...e, level: 1}));
+        pickedChars = pickedChars.map(c => ({ ...c, level: random() > 0.4 ? 2 : 1 }));
+        pickedEffs = shuffle(effPool.filter(e => e.type !== 'apex'), random).slice(0, 2).map(e => ({...e, level: 1}));
     } 
     else if (diff === 3) {
         pickedChars = pickedChars.map((c, i) => ({ ...c, level: i % 2 === 0 ? 3 : 2 }));
-        pickedEffs = shuffle(effPool).sort((a,b) => (b.buff||0) - (a.buff||0)).slice(0, 2).map(e => ({...e, level: 2}));
+        pickedEffs = shuffle(effPool, random).sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 2).map(e => ({...e, level: 2}));
     } 
     else {
         pickedChars = pickedChars.map(c => ({ ...c, level: 3 }));
-        pickedEffs = shuffle(effPool).sort((a,b) => (a.type==='apex'?-1:1)).slice(0, 2).map(e => ({...e, level: 3}));
+        pickedEffs = shuffle(effPool, random).sort((a,b) => (a.type==='apex'?-1:1)).slice(0, 2).map(e => ({...e, level: 3}));
     }
 
     return { 
-        aiChars: shuffle(pickedChars).map(c => ({ ...c, stats: c.stats ? { ...c.stats } : undefined })), 
+        aiChars: shuffle(pickedChars, random).map(c => ({ ...c, stats: c.stats ? { ...c.stats } : undefined })),
         aiEffs: pickedEffs, 
         difficulty: diff, 
         initialAHP: aHP, 
         node: nodeObj 
     };
+  };
+
+  const getInitialRunSelection = () => {
+    const uniqueCards = Object.values(inventory.reduce((byName, card) => {
+      if (!byName[card.name] || (card.level || 1) > (byName[card.name].level || 1)) byName[card.name] = card;
+      return byName;
+    }, {}));
+    const byName = new Map(uniqueCards.map(card => [card.name, card]));
+    const preset = [...ghostPresets].reverse().find(candidate => {
+      const chars = (candidate.chars || []).map(name => byName.get(name)).filter(Boolean).slice(0, 5);
+      const effs = (candidate.effs || []).map(name => byName.get(name)).filter(Boolean).slice(0, 2);
+      return chars.length === 5 && effs.length === 2 && chars.reduce((sum, card) => sum + (card.gti || 0), 0) <= 450;
+    });
+    if (!preset) return { chars: [], effs: [] };
+    return {
+      chars: preset.chars.map(name => byName.get(name)).filter(Boolean).slice(0, 5),
+      effs: preset.effs.map(name => byName.get(name)).filter(Boolean).slice(0, 2),
+    };
+  };
+
+  const beginSoloSetup = (config = null) => {
+    setRunContext('solo');
+    setIsCoopMode(false);
+    setLobbyMode('select');
+    setPendingRunConfig(config);
+    setRunSetupSelection(getInitialRunSelection());
+    navigation.navigate({ area: 'play', screen: 'solo-setup', params: { step: 1 } });
+  };
+
+  const beginCoopSetup = () => {
+    setPendingRunConfig({ mode: 'coop' });
+    setRunSetupSelection(getInitialRunSelection());
+    navigation.navigate({ area: 'play', screen: 'solo-setup', params: { step: 1 } });
+  };
+
+  const changeRunSetupStep = nextStep => {
+    const next = typeof nextStep === 'function' ? nextStep(runSetupStep) : nextStep;
+    const safeNext = Math.max(1, Math.min(3, Number(next) || 1));
+    if (safeNext < runSetupStep) {
+      navigation.back();
+      return;
+    }
+    navigation.navigate({
+      area: 'play',
+      screen: 'solo-setup',
+      params: { ...navigation.route.params, step: safeNext },
+      origin: navigation.route.origin,
+    }, { preserveOrigin: true });
+  };
+
+  const getPreferredActiveRun = () => {
+    const remembered = localStorage.getItem('aoc_last_run_context');
+    if (remembered && allRuns[remembered]) return { context: remembered, run: allRuns[remembered] };
+    if (allRuns.solo) return { context: 'solo', run: allRuns.solo };
+    const entry = Object.entries(allRuns).find(([, run]) => !!run);
+    return entry ? { context: entry[0], run: entry[1] } : null;
   };
 
   const startRoguelikeRunWithDeck = (selectedChars, selectedEffs) => {
@@ -1544,10 +1724,14 @@ export default function App() {
             let hostChars = [{ ...avatarCard }, ...JSON.parse(JSON.stringify(selectedChars))];
 
             // FIX: Co-Op Base skaliert jetzt mit SquadSize (500 HP pro Agent)
-            const teamHP = 500 * squadSize;
-            const baseRunInfo = { currentHP: teamHP, maxHP: teamHP, sector: 1, node: 1, seed: Math.random(), isCoop: true, bank: [], augments: [] };
-            
-            const hostRun = { ...baseRunInfo, runDeck: { chars: hostChars, effs: JSON.parse(JSON.stringify(selectedEffs)) } };
+            const teamHP = getRunMaxHP({ players: squadSize, failsafeUnlocked: rogueProgress.level >= 2 });
+            const hostRun = createRoguelikeRun({
+              chars: hostChars,
+              effs: selectedEffs,
+              maxHP: teamHP,
+              isCoop: true,
+            });
+            setPendingRunConfig(null);
             setRoguelikeRun(hostRun);
             
             // BULLETPROOF: Jedem Client anhand seiner Peer-ID exakt sein Deck senden!
@@ -1557,8 +1741,11 @@ export default function App() {
                     const clientPayload = hostSquadReadiesRef.current[c.peer];
                     if (clientPayload) {
                         const clientChars = [{ ...clientPayload.avatarCard }, ...JSON.parse(JSON.stringify(clientPayload.chars))];
-                        const clientRun = { ...baseRunInfo, runDeck: { chars: clientChars, effs: JSON.parse(JSON.stringify(clientPayload.effs)) } };
-                        c.send({ type: 'SYNC_RUN_STATE', run: clientRun });
+                        const clientRun = {
+                          ...hostRun,
+                          runDeck: { chars: clientChars, effs: structuredClone(clientPayload.effs) },
+                        };
+                        sendNetworkMessage(c, { type: 'SYNC_RUN_STATE', run: clientRun }, username);
                     }
                 }
             });
@@ -1577,23 +1764,23 @@ export default function App() {
     // DEEP CLONE: Isoliert die Run-Karten strikt vom globalen Inventar!
     let compiledChars = [{ ...avatarCard }, ...JSON.parse(JSON.stringify(selectedChars))];
     
-    const newRun = {
-      currentHP: 500, 
-      maxHP: 500, 
-      sector: 1, 
-      node: 1, 
-      seed: Math.random(),
-      isCoop: false, // Explizit auf false setzen für Solo
-      runDeck: { chars: compiledChars, effs: JSON.parse(JSON.stringify(selectedEffs)) },
-      bank: [],
-      augments: []
-    };
+    const newRun = createRoguelikeRun({
+      chars: compiledChars,
+      effs: selectedEffs,
+      maxHP: getRunMaxHP({ failsafeUnlocked: rogueProgress.level >= 2 }),
+      isCoop: false,
+      seed: pendingRunConfig?.seed,
+      mode: pendingRunConfig?.mode || 'standard',
+      dailyId: pendingRunConfig?.dailyId || null,
+      ascension: pendingRunConfig?.ascension || 0,
+    });
     
     // FIX: Explizit auf den Solo-Context umschalten, falls wir aus einer Co-Op Session kommen
     setRunContext('solo');
     setIsCoopMode(false); // FIX: Zwingend den globalen Co-Op Modus beenden, damit Singleplayer nicht blockiert!
     setLobbyMode('select');
     setRoguelikeRun(newRun);
+    setPendingRunConfig(null);
     setCurrentView('roguelikemap');
   };
 
@@ -1604,21 +1791,9 @@ export default function App() {
       setRoguelikeRun(prev => {
         if (!prev) return prev;
         const healAmount = Math.floor(prev.maxHP * 0.20);
-        let newHP = Math.min(prev.maxHP, prev.currentHP + healAmount);
-        let newNode = prev.node + 1;
-        let newSec = prev.sector;
-        let newSeed = prev.seed;
-        
-        if (newNode > 7) { 
-            newNode = 1; 
-            newSec++; 
-            newSeed = Math.random(); 
-            // NEU: Zusätzliche Heilung beim Sektor-Wechsel (Boss/Sektor-Ende)
-            const sectorHeal = Math.floor(prev.maxHP * 0.20);
-            newHP = Math.min(prev.maxHP, newHP + sectorHeal);
-            playSound('upgrade');
-        }
-        const nextRun = { ...prev, currentHP: newHP, node: newNode, sector: newSec, seed: newSeed };
+        const healedRun = { ...prev, currentHP: Math.min(prev.maxHP, prev.currentHP + healAmount) };
+        const { run: nextRun, sectorAdvanced } = advanceRoguelikeRun(healedRun);
+        if (sectorAdvanced) playSound('upgrade');
         
         // Cloud Sync direkt triggern, da wir den Event-Screen überspringen!
         saveToCloud({ active_run: { ...allRuns, [runContextRef.current]: nextRun } });
@@ -1635,9 +1810,8 @@ export default function App() {
   };
 
   const startRoguelikeRun = () => {
-    if (!avatarCard) { setCurrentView('avatarlab'); return; }
     if (roguelikeRun) { setCurrentView('roguelikemap'); return; } 
-    setCurrentView('roguelikesquad');
+    beginSoloSetup();
   };
 
   // FIX: Nimmt jetzt das nodeObj von der RoguelikeMap entgegen!
@@ -1652,9 +1826,9 @@ export default function App() {
         const fakeMatchData = { node: nodeObj, difficulty: 4, initialAHP: 500 };
         setRoguelikeMatchData(fakeMatchData);
         
-        // Co-Op Sync: Dem Partner mitteilen, dass er ebenfalls den Reward-Screen aufrufen soll
-        if (isCoopMode && lobbyMode === 'host' && conn) {
-            conn.send({ type: 'TRIGGER_FREE_ENCRYPTED', nodeObj });
+        // Co-Op Sync: Alle Clients mitteilen, dass sie ebenfalls den Reward-Screen aufrufen sollen
+        if (isCoopMode && lobbyMode === 'host') {
+            broadcast({ type: 'TRIGGER_FREE_ENCRYPTED', nodeObj });
         }
 
         setTimeout(() => {
@@ -1670,11 +1844,15 @@ export default function App() {
 
     if (isCoopMode && lobbyMode === 'host') {
         const hostAIData = generateAIDeck(nodeObj, roguelikeRun.sector);
-        const clientAIData = generateAIDeck(nodeObj, roguelikeRun.sector);
         setRoguelikeMatchData(hostAIData);
         setCurrentView('match');
-        // FIX: Broadcast zieht das ganze Squad in den Kampf!
-        if (conn) broadcast({ type: 'START_RL_MATCH', aiData: clientAIData });
+        // 3-PLAYER FIX: Each client receives its own unique AI deck to prevent identical encounters
+        hostConnsRef.current.forEach((c, index) => {
+            if (c && c.open) {
+                const clientAIData = generateAIDeck(nodeObj, roguelikeRun.sector, null, index + 1);
+                sendNetworkMessage(c, { type: 'START_RL_MATCH', aiData: clientAIData }, username);
+            }
+        });
         return;
     }
 
@@ -1727,8 +1905,12 @@ export default function App() {
     const node = roguelikeRun?.node || 1;
     const currentSector = roguelikeRun?.sector || 1;
     const isBoss = node >= 7 || roguelikeMatchData?.node?.type === 'boss';
+    const nodeType = roguelikeMatchData?.node?.type || (isBoss ? 'boss' : 'standard');
+    const isFinalBoss = isBoss && currentSector === 5;
     const currentScore = currentSector * 10 + node;
     const diff = roguelikeMatchData?.difficulty || 1;
+    let rogueXpGain = calculateRogueXp({ nodeType, sector: currentSector, won: isWin && !isAbort });
+    if ((roguelikeRun?.ascension || 0) > 0) rogueXpGain = Math.floor(rogueXpGain * 1.5);
 
     // Basis-Missionen für Ghost Node Matches anrechnen
     if (!isAbort) {
@@ -1741,20 +1923,29 @@ export default function App() {
     }
 
     // NEU: Achievements und Leaderboard Stats synchronisieren (Auch bei Niederlage!)
-    setMetaStats(prev => ({
-        ...prev,
-        total_wins: (prev.total_wins || 0) + (isWin && !isAbort ? 1 : 0),
-        total_losses: (prev.total_losses || 0) + (!isWin || isAbort ? 1 : 0),
-        gn_wins: (prev.gn_wins || 0) + (isWin && !isAbort ? 1 : 0),
-        total_damage_dealt: (prev.total_damage_dealt || 0) + (matchData?.dmgDealt || 0),
-        gn_damage_dealt: (prev.gn_damage_dealt || 0) + (matchData?.dmgDealt || 0),
-        total_damage_taken: (prev.total_damage_taken || 0) + (matchData?.dmgTaken || 0),
-        highest_crit: Math.max(prev.highest_crit || 0, matchData?.highestCrit || 0),
-        gn_highest_crit: Math.max(prev.gn_highest_crit || 0, matchData?.highestCrit || 0),
-        nodes_cleared_total: (prev.nodes_cleared_total || 0) + (isWin && !isAbort ? 1 : 0),
-        bosses_defeated: (prev.bosses_defeated || 0) + (isWin && !isAbort && isBoss ? 1 : 0),
-        furthest_run_score: Math.max(prev.furthest_run_score || 0, currentScore)
-    }));
+    setMetaStats(prev => {
+        const wonNode = isWin && !isAbort;
+        const nextStreak = wonNode ? (prev.current_run_streak || 0) + 1 : 0;
+        return {
+          ...prev,
+          total_wins: (prev.total_wins || 0) + (wonNode ? 1 : 0),
+          total_losses: (prev.total_losses || 0) + (!wonNode ? 1 : 0),
+          gn_wins: (prev.gn_wins || 0) + (wonNode ? 1 : 0),
+          total_damage_dealt: (prev.total_damage_dealt || 0) + (matchData?.dmgDealt || 0),
+          gn_damage_dealt: (prev.gn_damage_dealt || 0) + (matchData?.dmgDealt || 0),
+          total_damage_taken: (prev.total_damage_taken || 0) + (matchData?.dmgTaken || 0),
+          highest_crit: Math.max(prev.highest_crit || 0, matchData?.highestCrit || 0),
+          gn_highest_crit: Math.max(prev.gn_highest_crit || 0, matchData?.highestCrit || 0),
+          nodes_cleared_total: (prev.nodes_cleared_total || 0) + (wonNode ? 1 : 0),
+          bosses_defeated: (prev.bosses_defeated || 0) + (wonNode && isBoss ? 1 : 0),
+          furthest_run_score: Math.max(prev.furthest_run_score || 0, currentScore),
+          rogue_xp: (prev.rogue_xp || 0) + rogueXpGain,
+          current_run_streak: nextStreak,
+          best_run_streak: Math.max(prev.best_run_streak || 0, nextStreak),
+          rogue_runs_failed: (prev.rogue_runs_failed || 0) + (!wonNode ? 1 : 0),
+          rogue_runs_completed: (prev.rogue_runs_completed || 0) + (wonNode && isFinalBoss ? 1 : 0),
+        };
+    });
 
     if (!isWin || isAbort) {
       setRoguelikeMatchData(null);
@@ -1777,7 +1968,8 @@ export default function App() {
     const sectorFac = getSectorFaction(currentSector, roguelikeRun.seed);
 
     // Balancing Phase 2: SP-Gewinn stark reduziert
-    const spGain = isBoss ? 2 : ((isElite || isEncrypted) ? 1 : (Math.random() > 0.7 ? 1 : 0));
+    const spRoll = createSeededRandom(roguelikeRun.seed, currentSector, node, 'sp-reward')();
+    const spGain = isBoss ? 2 : ((isElite || isEncrypted) ? 1 : (spRoll > 0.7 ? 1 : 0));
     let earnedCredits = Math.floor((isBoss ? 500 : ((isElite || isEncrypted) ? 200 : 75)) * (1 + currentSector * 0.15));
     
     // Sektor Mutation: Finance Elite gibt +50% Credits!
@@ -1786,22 +1978,42 @@ export default function App() {
     // GHOST MODULE: DATA SIPHON gibt +20% Bonus-Credits pro Modul
     const siphonCount = (roguelikeRun.augments || []).filter(a => a.type === 'data_siphon').length;
     if (siphonCount > 0) earnedCredits = Math.floor(earnedCredits * (1 + (0.2 * siphonCount)));
+    if (rogueProgress.level >= 3) earnedCredits = Math.floor(earnedCredits * 1.1);
+    if ((roguelikeRun.ascension || 0) > 0) earnedCredits = Math.floor(earnedCredits * 1.5);
 
     // Wir halten newNode und newSector hier auf dem aktuellen Stand des besiegten Nodes,
     // damit das Reward-UI die korrekte Nummer anzeigt. 
     // Das Hochzählen erfolgt erst in applyRoguelikeDraft oder onSkip.
     const safeHP = (remainingHP !== undefined && !isNaN(remainingHP)) ? remainingHP : roguelikeRun.currentHP;
+    const flawless = (matchData?.dmgTaken || 0) === 0;
+    const previousFlawlessStreak = roguelikeRun.stats?.flawlessStreak || 0;
+    const flawlessStreak = flawless ? previousFlawlessStreak + 1 : 0;
+    const scoreBase = isBoss ? 1000 : (isElite || isEncrypted) ? 450 : 200;
+    const hpBonus = 0.5 + (Math.max(0, safeHP) / Math.max(1, roguelikeRun.maxHP));
+    const scoreGain = Math.floor(scoreBase * currentSector * hpBonus * (1 + previousFlawlessStreak * 0.15) * ((roguelikeRun.ascension || 0) > 0 ? 1.5 : 1));
 
     const updatedRun = { 
       ...roguelikeRun, 
       currentHP: Math.max(0, safeHP),
-      augments: [...(roguelikeRun.augments || [])]
+      augments: [...(roguelikeRun.augments || [])],
+      stats: {
+        ...(roguelikeRun.stats || {}),
+        nodesCleared: (roguelikeRun.stats?.nodesCleared || 0) + 1,
+        elitesCleared: (roguelikeRun.stats?.elitesCleared || 0) + (isElite ? 1 : 0),
+        bossesCleared: (roguelikeRun.stats?.bossesCleared || 0) + (isBoss ? 1 : 0),
+        damageTaken: (roguelikeRun.stats?.damageTaken || 0) + (matchData?.dmgTaken || 0),
+        creditsEarned: (roguelikeRun.stats?.creditsEarned || 0) + earnedCredits,
+        flawlessStreak,
+        bestFlawlessStreak: Math.max(roguelikeRun.stats?.bestFlawlessStreak || 0, flawlessStreak),
+        score: (roguelikeRun.stats?.score || 0) + scoreGain,
+      },
     };
 
     // GHOST MODULE: Drop Logik
     let droppedModule = null;
     if (isEncrypted) {
-       droppedModule = { ...shuffle(GHOST_MODULES)[0], id: 'mod_' + Date.now() + Math.random() };
+       const module = pickForRun(GHOST_MODULES, roguelikeRun, 'module-drop');
+       droppedModule = { ...module, id: `${module.id}_${roguelikeRun.seed}_${currentSector}_${node}` };
        updatedRun.augments.push(droppedModule);
        // HINWEIS: Wir speichern droppedModule in RewardData, um es gleich im UI anzuzeigen!
     }
@@ -1835,10 +2047,11 @@ export default function App() {
       let pickedCard;
       
       // 20% Chance auf Upgrade-Karte UND es gibt wählbare Karten im Run-Deck
-      if (Math.random() < 0.20 && activeRunCards.length > 0) {
+      const draftRandom = createSeededRandom(roguelikeRun.seed, currentSector, node, 'draft', i);
+      if (draftRandom() < 0.20 && activeRunCards.length > 0) {
         const availableActive = activeRunCards.filter(runC => !draftPool.some(d => d.name === runC.name));
         const poolToUse = availableActive.length > 0 ? availableActive : activeRunCards;
-        pickedCard = poolToUse[Math.floor(Math.random() * poolToUse.length)];
+        pickedCard = poolToUse[Math.floor(draftRandom() * poolToUse.length)];
       } else {
         // ENCRYPTED REWARD: Garantiert ein Apex oder Legacy Asset!
         let poolToUse = allPool;
@@ -1848,7 +2061,7 @@ export default function App() {
             const availableAll = allPool.filter(c => !draftPool.some(d => d.name === c.name));
             poolToUse = availableAll.length > 0 ? availableAll : allPool;
         }
-        pickedCard = poolToUse[Math.floor(Math.random() * poolToUse.length)];
+        pickedCard = poolToUse[Math.floor(draftRandom() * poolToUse.length)];
       }
 
       // Basis-Karte aus dem allPool laden, damit wir keine manipulierten Level/Stats übernehmen
@@ -1860,8 +2073,9 @@ export default function App() {
     let lootedCards = [];
     if (isElite || isBoss) {
       const count = isBoss ? 5 : 3;
+      const lootRandom = createSeededRandom(roguelikeRun.seed, currentSector, node, 'loot-cache');
       for(let i=0; i < count; i++) {
-        const roll = Math.random();
+        const roll = lootRandom();
         let cType = 'std';
         
         // NEU: Omniverse Cache Spezial-Quoten für Sektor 5 Boss
@@ -1885,7 +2099,7 @@ export default function App() {
 
         let pool = allPool.filter(c => cType === 'effect' ? (c.type === 'effect' || c.buff !== undefined) : c.type === cType);
         if (pool.length === 0) pool = allPool.filter(c => c.type === 'std');
-        const picked = pool[Math.floor(Math.random() * pool.length)];
+        const picked = pool[Math.floor(lootRandom() * pool.length)];
 
         lootedCards.push({
           ...picked, 
@@ -1897,7 +2111,7 @@ export default function App() {
 
     if (lootedCards.length > 0) {
       setRewardPacks(prev => [...prev, {
-        id: 'reward-' + Date.now(),
+        id: `reward-${roguelikeRun.seed}-${currentSector}-${node}`,
         name: isSector5Boss ? 'OMNIVERSE CACHE' : (isBoss ? 'SEKTOR-KERN CACHE' : 'GHOST DATA'),
         cards: lootedCards,
         color: isSector5Boss ? 'var(--ep)' : (isBoss ? 'var(--lose)' : '#bc13fe')
@@ -1913,14 +2127,16 @@ export default function App() {
     let augmentOptions = null;
     if (isEncrypted) {
       // Encrypted-Loot: Wähle 1 aus 3 GHOST MODULES
-      augmentOptions = shuffle(GHOST_MODULES.map(m => ({ ...m, id: m.id + '_' + Date.now() }))).slice(0, 3);
+      augmentOptions = shuffleForRun(GHOST_MODULES, roguelikeRun, 'augment-options')
+        .slice(0, 3)
+        .map(module => ({ ...module, id: `${module.id}_${roguelikeRun.seed}_${currentSector}_${node}` }));
     }
 
     // 4. ZUM DRAFT-SCREEN LEITEN (Inkl. Transcendence Flag)
     setRewardData({ 
       draft: draftPool,
       hpUpdate: { next: Math.max(0, safeHP), max: roguelikeRun.maxHP },
-      loot: { sp: spGain || 0, credits: earnedCredits },
+      loot: { sp: spGain || 0, credits: earnedCredits, xp: rogueXpGain, score: scoreGain, flawless },
       isTranscendenceTrigger: isSector5Boss,
       augments: augmentOptions,
       droppedModule: droppedModule // Übergeben wir für den UI-Ausbau im nächsten Schritt
@@ -2030,9 +2246,9 @@ export default function App() {
   // NEU: Absolut State-sicherer Broadcast über Refs (Verhindert Stale-Closures)
   const broadcast = (data) => {
     if (lobbyModeRef.current === 'host') {
-      hostConnsRef.current.forEach(c => { if (c && c.open) c.send(data); });
+      hostConnsRef.current.forEach(c => sendNetworkMessage(c, data, username));
     } else if (connRef.current && connRef.current.open) {
-      connRef.current.send(data);
+      sendNetworkMessage(connRef.current, data, username);
     }
   };
 
@@ -2069,13 +2285,18 @@ export default function App() {
     setCurrentView(view);
   };
 
-  const prepareMyDeck = () => {
-    const readyDeck = { chars: shuffle(activeDeck.chars), effs: shuffle(activeDeck.effs) };
+  const prepareMyDeck = (fair = fairDuelMode) => {
+    const readyDeck = fair
+      ? {
+          chars: shuffle(cardsData.characters.map(card => ({ ...card, level: 1 }))),
+          effs: shuffle(cardsData.effects.map(card => ({ ...card, level: 1 }))),
+        }
+      : { chars: shuffle(activeDeck.chars.map(card => rehydrateCard(card))), effs: shuffle(activeDeck.effs.map(card => rehydrateCard(card))) };
     setMyOnlineDeck(readyDeck);
     return readyDeck;
   };
 
-  const startHosting = (mode = 'pvp', inviteTargetId = null, targetSquadSize = 2) => {
+  const startHosting = (mode = 'pvp', inviteTargetId = null, targetSquadSize = 2, fair = fairDuelMode) => {
     if (conn) return; // Verbindungsschutz
     if (activeDeck.chars.length !== 12 || activeDeck.effs.length !== 3) {
       alert("Dein aktives Deck ist unvollständig! (12 Chars, 3 Effekte benötigt)");
@@ -2086,7 +2307,7 @@ export default function App() {
     setSquadSize(mode === 'coop' || mode === 'lobby' ? targetSquadSize : 2);
     setLobbyMode('host');
     setLobbyMembers([session?.user?.user_metadata?.username || 'HOST']); // HOST IDENTITÄT: Startwert setzen
-    const myDeck = prepareMyDeck();
+    const myDeck = prepareMyDeck(mode === 'pvp' ? fair : false);
 
     let hostAI, clientAI;
     let targetContext = 'solo';
@@ -2143,8 +2364,8 @@ export default function App() {
       connection.on('open', () => {
          // HOST IDENTITÄT: Sende Namen mit, um die Run-Signatur zu berechnen
          const myName = session?.user?.user_metadata?.username || 'HOST';
-         connection.send({ type: 'DECK_SYNC', chars: myDeck.chars, effs: myDeck.effs, username: myName });
-         connection.send({ type: 'LOBBY_INFO', squadSize: targetSquadSize });
+         sendNetworkMessage(connection, { type: 'DECK_SYNC', chars: myDeck.chars, effs: myDeck.effs, username: myName }, myName);
+         sendNetworkMessage(connection, { type: 'LOBBY_INFO', squadSize: targetSquadSize, fairDuel: mode === 'pvp' && fair }, myName);
          
          // Prüfen, ob unser Squad jetzt voll ist
          const currentClients = hostConnsRef.current.length + 1; // +1 weil State noch asynchron aufholt
@@ -2157,11 +2378,13 @@ export default function App() {
          }
       });
       connection.on('data', (data) => {
+        data = validateNetworkMessage(data);
+        if (!data || !isClientMessageAllowed(data)) return;
         if (data.type === 'LOBBY_START') {
             setIsCoopMode(data.mode.startsWith('coop'));
             if (data.mode === 'coop') {
                 setRoguelikeRun(null);
-                setCurrentView('roguelikesquad');
+                beginCoopSetup();
             } else if (data.mode === 'coop_resume') {
                 setCurrentView('roguelikemap');
             } else {
@@ -2181,7 +2404,7 @@ export default function App() {
           setLobbyClientReadies(readyCount);
           // An alle Clients live weiterleiten
           hostConnsRef.current.forEach(c => { 
-              if (c.open) c.send({ type: 'LOBBY_READY_COUNT', count: readyCount }); 
+              sendNetworkMessage(c, { type: 'LOBBY_READY_COUNT', count: readyCount }, username);
           });
       } else if (data.type === 'START_RL_MATCH') {
             setRoguelikeMatchData(data.aiData);
@@ -2204,7 +2427,7 @@ export default function App() {
         } else if (['MAP_VOTE', 'MAP_VOTE_SYNC', 'MAP_VOTE_RESOLVE', 'NODE_READY', 'SAFEHOUSE_FUNDING', 'PATH_SYNC', 'ACTION', 'ACTION_CANCEL', 'CLASH_ACK', 'CLASH_CONFIRM', 'EP_SPENT', 'EP_GAIN', 'HP_LOST', 'COOP_CLASH_DAMAGE', 'COOP_AI_DAMAGE', 'TEAM_WIN', 'TRADE_OFFER', 'TRADE_CANCEL', 'TRADE_ACCEPT', 'DESYNC_FIX', 'COOP_MASTER_SNAPSHOT', 'PVP_MASTER_SNAPSHOT', 'HAND_SYNC', 'BARRIER_READY', 'BARRIER_UNLOCK'].includes(data.type)) {
             // 1. An alle ANDEREN Clients weiterleiten (Sender ausschließen)
             hostConnsRef.current.forEach(c => {
-                if (c && c.open && c.peer !== connection.peer) c.send({ ...data, _peerId: data._peerId || connection.peer });
+                if (c?.open && c.peer !== connection.peer) sendNetworkMessage(c, { ...data, _peerId: data._peerId || connection.peer }, username);
             });
             // 2. In den zentralen Inbox pushen, damit die Komponenten des Hosts es verarbeiten
             setSquadMsg({ ...data, _ts: Date.now(), _peerId: data._peerId || connection.peer });
@@ -2233,7 +2456,7 @@ export default function App() {
             
             // Informiere die verbleibenden Spieler über die neue Squad-Größe
             next.forEach(c => {
-              if (c.open) c.send({ type: 'SQUAD_SIZE_UPDATE', size: newSize, departedPeer: connection.peer });
+              sendNetworkMessage(c, { type: 'SQUAD_SIZE_UPDATE', size: newSize, departedPeer: connection.peer }, username);
             });
             
             setIncomingTransmission({ sender: 'SYSTEM', text: `VERBINDUNG VERLOREN. SQUAD-GRÖSSE REDUZIERT AUF ${newSize}.` });
@@ -2273,13 +2496,16 @@ export default function App() {
     setConn(connection);
     // CLIENT IDENTITÄT: Sende Namen mit, um die Run-Signatur zu berechnen
     const myName = session?.user?.user_metadata?.username || 'GUEST';
-    connection.send({ type: 'DECK_SYNC', chars: myOnlineDeck.chars, effs: myOnlineDeck.effs, username: myName });
+    sendNetworkMessage(connection, { type: 'DECK_SYNC', chars: myOnlineDeck.chars, effs: myOnlineDeck.effs, username: myName }, myName);
     setCurrentView('multiplayer');
     setIncomingTransmission({ sender: 'SYSTEM', text: 'VERBINDUNG HERGESTELLT. LOBBY BEREIT.' });
   });
     connection.on('data', (data) => {
+      data = validateNetworkMessage(data);
+      if (!data) return;
       if (data.type === 'LOBBY_INFO') {
           setSquadSize(data.squadSize);
+          if (typeof data.fairDuel === 'boolean') setFairDuelMode(data.fairDuel);
       } else if (data.type === 'SQUAD_SIZE_UPDATE') {
           // FIX: Client passt sich an, wenn jemand den Run verlässt
           setSquadSize(data.size);
@@ -2290,7 +2516,7 @@ export default function App() {
           setIsCoopMode(data.mode.startsWith('coop'));
           if (data.mode === 'coop') {
               setRoguelikeRun(null);
-              setCurrentView('roguelikesquad');
+              beginCoopSetup();
           } else if (data.mode === 'coop_resume') {
               setCurrentView('roguelikemap');
           } else {
@@ -2303,6 +2529,7 @@ export default function App() {
           setDifficulty(data.difficulty);
       } else if (data.type === 'PVP_INIT') {
           setIsCoopMode(false);
+          setFairDuelMode(data.fairDuel !== false);
           setRemoteDeck({ chars: data.chars, effs: data.effs });
       } else if (data.type === 'DECK_SYNC') {
           setRemoteDeck({ chars: data.chars, effs: data.effs });
@@ -2376,7 +2603,7 @@ export default function App() {
     playSound('win');
     setCredits(c => c + amount);
     const id = Date.now() + Math.random();
-    setFloats(prev => [...prev, { id, x, y, text: `+${amount}💳` }]);
+    setFloats(prev => [...prev, { id, x, y, text: `+${amount} CR` }]);
     setTimeout(() => setFloats(prev => prev.filter(f => f.id !== id)), 1500); 
   };
 
@@ -2421,12 +2648,12 @@ export default function App() {
     const CYCLE_COST = 50; // Kosten für Reroll ohne Free-Cycle
 
     if (!isFree && credits < CYCLE_COST) {
-      setConfirmDialog({ message: `NICHT GENÜGEND CREDITS. (KOSTEN: ${CYCLE_COST} 💳)`, onConfirm: () => {} });
+      setConfirmDialog({ message: `NICHT GENÜGEND CREDITS. (KOSTEN: ${CYCLE_COST} CR)`, onConfirm: () => {} });
       return;
     }
 
     setConfirmDialog({
-      message: `MISSION WIRKLICH ABBRECHEN UND NEU AUSWÜRFELN?\n\n${isFree ? '[ KOSTENLOSER REROLL ]' : `[ KOSTEN: ${CYCLE_COST} 💳 ]`}`,
+      message: `MISSION WIRKLICH ABBRECHEN UND NEU AUSWÜRFELN?\n\n${isFree ? '[ KOSTENLOSER REROLL ]' : `[ KOSTEN: ${CYCLE_COST} CR ]`}`,
       onConfirm: () => {
         if (!isFree) {
           setCredits(prev => prev - CYCLE_COST);
@@ -2537,17 +2764,22 @@ export default function App() {
   }, [session, inventory]);
 
   // ── Auth Guard ────────────────────────────────────────────────────────────
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ui-gallery')) {
+    return <UiGallery sampleCard={cardsData.characters[0]} />;
+  }
   if (session === undefined) return (
-    <div style={{position:'fixed',inset:0,background:'#05050a',display:'flex',alignItems:'center',justifyContent:'center'}}>
-      {/* MOBILE OPTIMIZATION START: CyberCursor nur auf Nicht-Touch-Geräten */}
-      {!isTouchDevice && <CyberCursor />}
-      {/* MOBILE OPTIMIZATION END */}
-      <div style={{fontFamily:"'Roboto Mono',monospace",color:'var(--win)',fontSize:'0.8rem',letterSpacing:'4px',animation:'pulse 1.5s infinite'}}>
-        ⌛ CONNECTING TO NODE...
-      </div>
+    <div className="editorial-loader">
+      <div>Verbindung wird hergestellt…</div>
     </div>
   );
-  if (!session && !guestMode) return <Auth onGuestLogin={handleGuestLogin} />;
+  if (!session && !guestMode) return (
+    <Auth
+      onGuestLogin={handleGuestLogin}
+      onQuickStart={handleQuickStart}
+      backgroundImage={menuBackdropSrc}
+      onBackgroundError={handleMenuBackdropError}
+    />
+  );
 
   // ════════════════════════════════════════════════════════════════════════════
   // ── ROGUELIKE STRICT ROUTING (Jetzt als Render-Funktion) ──
@@ -2555,50 +2787,122 @@ export default function App() {
 
   const renderRoguelikeView = () => {
     // Erhöhter Z-Index, um über ALLEM (außer dem Cursor) zu liegen
-    const scaleStyle = { position: 'relative', zIndex: 9999, pointerEvents: 'auto' };
+    if (currentView === 'playhub') return (
+      <div className="legacy-route-layer">
+        <NavigationHub
+          area="play"
+          eyebrow="OPERATIONS"
+          title="SPIELEN"
+          items={[
+            {
+              id: 'solo',
+              label: allRuns.solo ? 'SOLO-RUN FORTSETZEN' : 'ROGUE-LITE SOLO',
+              meta: allRuns.solo ? `SEKTOR ${allRuns.solo.sector} · NODE ${allRuns.solo.node}` : 'Neuen Run starten',
+              badge: allRuns.solo ? `${allRuns.solo.currentHP}/${allRuns.solo.maxHP} HP` : null,
+              primary: true,
+              onClick: () => {
+                setRunContext('solo');
+                if (allRuns.solo) setCurrentView('roguelikemap');
+                else beginSoloSetup();
+              },
+            },
+            {
+              id: 'coop',
+              label: 'ROGUE-LITE CO-OP',
+              meta: conn && isCoopMode ? 'Aktive Gruppe öffnen' : 'Gruppe erstellen oder wiederverbinden',
+              badge: Object.keys(allRuns).filter(key => key.startsWith('coop_') && allRuns[key]).length || null,
+              onClick: () => {
+                const savedCoop = Object.keys(allRuns).find(key => key.startsWith('coop_') && allRuns[key]);
+                if (savedCoop && (!conn || !isCoopMode)) setCurrentView('socialhub');
+                else setCurrentView('multiplayer');
+              },
+            },
+            {
+              id: 'training',
+              label: 'SYSTEM TRAINING',
+              meta: '1V1 gegen lokale KI',
+              onClick: () => setShowDifficultySelect(value => !value),
+            },
+            {
+              id: 'duel',
+              label: 'FAIR / CASUAL 1V1',
+              meta: 'Direktes Duell',
+              onClick: () => setCurrentView('multiplayer'),
+            },
+          ]}
+          aside={(
+            <div className="play-hub-aside">
+              {showDifficultySelect ? (
+                <>
+                  <span>KI-STUFE</span>
+                  <div className="hub-inline-options">
+                    {[1, 2, 3, 4].map(level => (
+                      <button key={level} onClick={() => {
+                        setDifficulty(level);
+                        setShowDifficultySelect(false);
+                        if (activeDeck.chars.length !== 12 || activeDeck.effs.length !== 3) {
+                          setConfirmDialog({ message: `DEIN AKTIVES DECK BRAUCHT 12 AGENTEN UND 3 TAKTIKEN. DU WIRST ZUM ARSENAL GEFÜHRT.`, onConfirm: () => setCurrentView('inventory') });
+                          return;
+                        }
+                        setCurrentView('match');
+                      }}>{DIFFICULTY_CONFIG[level].name}</button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span>SOLO-PROTOKOLLE</span>
+                  <button
+                    disabled={rogueProgress.level < 5 || !!allRuns.solo}
+                    onClick={() => {
+                      const daily = getDailyRunIdentity();
+                      beginSoloSetup({ mode: 'daily', dailyId: daily.day, seed: daily.seed });
+                    }}
+                  >DAILY {rogueProgress.level < 5 ? '· FREI AB LVL 5' : ''}</button>
+                  <button
+                    disabled={rogueProgress.level < 8 || !!allRuns.solo}
+                    onClick={() => beginSoloSetup({ mode: 'ascension', ascension: 1 })}
+                  >ASCENSION {rogueProgress.level < 8 ? '· FREI AB LVL 8' : ''}</button>
+                  {nextRogueUnlock && <small>NÄCHSTES: {nextRogueUnlock.name} · LVL {nextRogueUnlock.level}</small>}
+                </>
+              )}
+            </div>
+          )}
+        />
+      </div>
+    );
 
-    
-    if (currentView === 'ghostnodemenu') return (
-      <div style={scaleStyle}>
-        <GhostNodeMenu 
-          session={session}
-          baseHp={baseHp}
-          setBaseHp={updateGlobalHp}
-          avatarCard={avatarCard} 
-          updateAvatar={updateAvatar} 
-          roguelikeRun={roguelikeRun} 
-          allRuns={allRuns}
-          onGoToLab={() => setCurrentView('avatarlab')} 
-          onGoToSquad={() => setCurrentView('roguelikesquad')} 
-          onGoToMap={() => setCurrentView('roguelikemap')} 
-          onBack={() => setCurrentView('menu')} 
-          friends={friends} 
-          onInviteDirect={(targetId) => {
-            if (conn) {
-              setConfirmDialog({ 
-                message: "DU BIST BEREITS VERBUNDEN. TRENNER DEN AKTUELLEN LINK ZUERST IM GHOST NETWORK.", 
-                onConfirm: () => {} 
-              });
-              return;
-            }
-            startHosting('coop', targetId);
-          }} 
-          onDeleteCoop={(targetId) => {
-             if(window.confirm('Diesen Co-Op Run wirklich löschen?')) {
-                 playSound('click');
-                 setAllRuns(prev => {
-                    const next = {...prev};
-                    delete next['coop_' + targetId];
-                    return next;
-                 });
-             }
+    if (currentView === 'runsetup') return (
+      <div className="legacy-route-layer">
+        <RunSetupFlow
+          step={runSetupStep}
+          setStep={changeRunSetupStep}
+          avatarCard={avatarCard}
+          avatars={avatars}
+          onSelectAvatar={updateAvatar}
+          onCreateAvatar={() => setCurrentView('avatarlab')}
+          inventory={inventory}
+          ghostPresets={ghostPresets}
+          setGhostPresets={setGhostPresets}
+          selection={runSetupSelection}
+          onSelectionChange={setRunSetupSelection}
+          onStart={startRoguelikeRunWithDeck}
+          onBack={() => {
+            if (currentView === 'runsetup' && runSetupStep > 1) changeRunSetupStep(step => step - 1);
+            else navigation.back();
           }}
+          maxHP={getRunMaxHP({ players: isCoopMode ? squadSize : 1, failsafeUnlocked: rogueProgress.level >= 2 })}
+          modeLabel={isCoopMode ? `CO-OP · ${squadSize} SPIELER` : pendingRunConfig?.mode === 'daily' ? 'DAILY BREACH' : pendingRunConfig?.mode === 'ascension' ? 'ASCENSION I' : 'STANDARD RUN'}
+          isCoop={isCoopMode}
+          isHost={lobbyMode === 'host'}
+          partnerReady={clientSquadReadies.length >= (squadSize - 1)}
+          mySquadReady={mySquadReady}
         />
       </div>
     );
 
     if (currentView === 'avatarlab') return (
-      <div style={scaleStyle}>
+      <div className="legacy-route-layer avatar-route-layer">
         <AvatarLab 
           avatarCard={avatarCard} 
           updateAvatar={updateAvatar} 
@@ -2606,16 +2910,18 @@ export default function App() {
           onUpdateAvatars={setAvatars}
           credits={credits}
           username={username}
-          onOpenShop={() => setCurrentView('market')}
-          onBack={() => { setCurrentView('ghostnodemenu'); }} 
-          onGoToMission={() => { if (roguelikeRun) setCurrentView('roguelikemap'); else setCurrentView('roguelikesquad'); }} 
+          onOpenShop={() => navigation.navigate({ area: 'arsenal', screen: 'market' })}
+          onDirtyChange={handleAvatarDirtyChange}
+          onCreated={() => { if (navigation.route.origin?.screen === 'solo-setup') navigation.back(); }}
+          onBack={() => navigation.back()}
+          onGoToMission={() => { if (roguelikeRun) setCurrentView('roguelikemap'); else beginSoloSetup(); }}
           allFactions={allFactions} 
         />
       </div>
     );
 
     if (currentView === 'roguelikesquad') return (
-      <div style={scaleStyle}>
+      <div className="legacy-route-layer">
         <RoguelikeSquad 
           avatarCard={avatarCard} 
           avatars={avatars}
@@ -2626,7 +2932,7 @@ export default function App() {
           setGhostPresets={setGhostPresets}
           onClearNew={clearNewStatus}
           onConfirm={startRoguelikeRunWithDeck} 
-          onBack={() => { setCurrentView('ghostnodemenu'); }} 
+          onBack={() => navigation.back()}
           isCoop={isCoopMode} 
           isHost={lobbyMode === 'host'} 
           partnerReady={clientSquadReadies.length >= (squadSize - 1)} 
@@ -2655,20 +2961,9 @@ export default function App() {
             if (isCoopMode && lobbyMode !== 'host') return prev;
 
             const healAmount = Math.floor(prev.maxHP * (percent / 100));
-            let newHP = Math.min(prev.maxHP, prev.currentHP + healAmount);
-            let newNode = prev.node + 1;
-            let newSec = prev.sector;
-            let newSeed = prev.seed;
-            
-            if (newNode > 7) { 
-                newNode = 1; 
-                newSec++; 
-                newSeed = Math.random(); 
-                const sectorHeal = Math.floor(prev.maxHP * 0.20);
-                newHP = Math.min(prev.maxHP, newHP + sectorHeal);
-                playSound('upgrade');
-            }
-            const nextRun = { ...prev, currentHP: newHP, node: newNode, sector: newSec, seed: newSeed };
+            const healedRun = { ...prev, currentHP: Math.min(prev.maxHP, prev.currentHP + healAmount) };
+            const { run: nextRun, sectorAdvanced } = advanceRoguelikeRun(healedRun);
+            if (sectorAdvanced) playSound('upgrade');
             saveToCloud({ active_run: { ...allRuns, [runContextRef.current]: nextRun } });
             return nextRun;
           });
@@ -2678,7 +2973,10 @@ export default function App() {
           setRoguelikeRun(updatedRun);
           saveToCloud({ active_run: { ...allRuns, [runContextRef.current]: updatedRun } });
         }}
-        onBack={() => { setCurrentView('ghostnodemenu'); }} 
+        onBack={() => {
+          saveToCloud({ active_run: allRuns });
+          setCurrentView('playhub');
+        }}
         onGoToLab={() => setCurrentView('avatarlab')} 
         isCoop={isCoopMode} 
         conn={conn} 
@@ -2722,20 +3020,9 @@ export default function App() {
               // Desync Protection: Nur der Host berechnet Map-Fortschritt
               if (isCoopMode && lobbyMode !== 'host') return prev;
 
-              let newNode = prev.node + 1;
-              let newSec = prev.sector;
-              let newSeed = prev.seed;
-              let newHP = prev.currentHP;
-              
-              if (newNode > 7) { 
-                  newNode = 1; 
-                  newSec++; 
-                  newSeed = Math.random(); 
-                  const healAmount = Math.floor(prev.maxHP * 0.20);
-                  newHP = Math.min(prev.maxHP, newHP + healAmount);
-                  playSound('upgrade');
-              }
-              return { ...prev, node: newNode, sector: newSec, seed: newSeed, currentHP: newHP };
+              const { run: nextRun, sectorAdvanced } = advanceRoguelikeRun(prev);
+              if (sectorAdvanced) playSound('upgrade');
+              return nextRun;
             });
             setRewardData(null); 
             setCurrentView('roguelikemap'); 
@@ -2744,7 +3031,7 @@ export default function App() {
             setAllRuns(prev => ({ ...prev, [runContextRef.current]: null }));
             setRoguelikeRun(null); 
             setLobbyClientReady(false); // NEU: Ready-State für die Lobby zurücksetzen
-            setCurrentView(conn ? 'multiplayer' : 'ghostnodemenu'); 
+            setCurrentView(conn ? 'multiplayer' : 'playhub');
         }}
         isCoop={isCoopMode} 
         conn={conn}
@@ -2755,9 +3042,9 @@ export default function App() {
       <div className="screen active" style={{ justifyContent: 'center', alignItems: 'center' }}>
         <div className="glass-panel" style={{ width: '100%', maxWidth: '520px', padding: '50px 40px', textAlign: 'center', borderColor: 'var(--lose)' }}>
           <div style={{ fontSize: '3rem', marginBottom: '16px' }}>💀</div>
-          <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '2.5rem', fontWeight: 900, letterSpacing: '6px', color: 'var(--lose)', textShadow: '0 0 30px rgba(255,0,50,0.5)', marginBottom: '8px' }}>RUN FAILED</div>
-          <div className="mono" style={{ color: '#ff6680', fontSize: '0.72rem', letterSpacing: '3px', marginBottom: '26px' }}>AGENT KOMPROMITTIERT — SYSTEM COLLAPSED</div>
-          <button className="menu-btn btn-play modern-btn" onClick={() => { setAllRuns(prev => ({ ...prev, [runContextRef.current]: null })); if (conn) setCurrentView('multiplayer'); else setCurrentView('ghostnodemenu'); }}>ZURÜCK ZUR LOBBY</button>
+          <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '2.5rem', fontWeight: 900, letterSpacing: '6px', color: 'var(--lose)', textShadow: '0 0 30px rgba(255,0,50,0.5)', marginBottom: '8px' }}>RUN FAILED</div>
+          <div className="mono" style={{ color: '#ff6680', fontSize: '0.75rem', letterSpacing: '3px', marginBottom: '26px' }}>AGENT KOMPROMITTIERT — SYSTEM COLLAPSED</div>
+          <button className="menu-btn btn-play modern-btn" onClick={() => { setAllRuns(prev => ({ ...prev, [runContextRef.current]: null })); if (conn) setCurrentView('multiplayer'); else setCurrentView('playhub'); }}>ZURÜCK ZUR ÜBERSICHT</button>
         </div>
       </div>
     );
@@ -2767,15 +3054,6 @@ export default function App() {
 
   // ════════════════════════════════════════════════════════════════════════════
 
-  const startMatchFlow = () => {
-    playSound('click');
-    if (activeDeck.chars.length !== 12 || activeDeck.effs.length !== 3) {
-      alert(`Dein aktives Deck (${activeDeck.name}) ist unvollständig!`);
-      return;
-    }
-    setCurrentView('difficulty'); 
-  };
-
   const getAIDeck = () => {
     const lvl = DIFFICULTY_CONFIG[difficulty].lvl;
     let baseChars, baseEffs;
@@ -2783,23 +3061,23 @@ export default function App() {
     if (difficulty === 1) {
       baseChars = shuffle(cardsData.characters).slice(0, 12);
     } else if (difficulty === 2) {
-      const f = shuffle(allFactions).find(f => cardsData.characters.filter(c => c.faction === f).length >= 3) || allFactions[0];
-      const syn = cardsData.characters.filter(c => c.faction === f).slice(0, 3);
-      const other = shuffle(cardsData.characters.filter(c => c.faction !== f)).slice(0, 9);
+      const f = shuffle(allFactions).find(f => cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[0];
+      const syn = cardsData.characters.filter(c => cardHasFaction(c, f)).slice(0, 3);
+      const other = shuffle(cardsData.characters.filter(c => !cardHasFaction(c, f))).slice(0, 9);
       baseChars = shuffle([...syn, ...other]);
     } else if (difficulty === 3) {
-      const f1 = shuffle(allFactions).find(f => cardsData.characters.filter(c => c.faction === f).length >= 3) || allFactions[0];
-      const f2 = shuffle(allFactions).find(f => f !== f1 && cardsData.characters.filter(c => c.faction === f).length >= 3) || allFactions[1];
-      const syn1 = cardsData.characters.filter(c => c.faction === f1).slice(0, 3);
-      const syn2 = cardsData.characters.filter(c => c.faction === f2).slice(0, 3);
-      const other = shuffle(cardsData.characters.filter(c => c.faction !== f1 && c.faction !== f2)).slice(0, 6);
+      const f1 = shuffle(allFactions).find(f => cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[0];
+      const f2 = shuffle(allFactions).find(f => f !== f1 && cardsData.characters.filter(c => cardHasFaction(c, f)).length >= 3) || allFactions[1];
+      const syn1 = cardsData.characters.filter(c => cardHasFaction(c, f1)).slice(0, 3);
+      const syn2 = cardsData.characters.filter(c => cardHasFaction(c, f2)).slice(0, 3);
+      const other = shuffle(cardsData.characters.filter(c => !cardHasFaction(c, f1) && !cardHasFaction(c, f2))).slice(0, 6);
       baseChars = shuffle([...syn1, ...syn2, ...other]);
     } else {
       // Architect: Maximal optimiert, füllt mit Top-Stats
       let meta = [];
       shuffle(allFactions).forEach(f => {
         if (meta.length < 12) {
-           const fc = cardsData.characters.filter(c => c.faction === f).sort((a,b)=> (b.gti||0)-(a.gti||0));
+           const fc = cardsData.characters.filter(c => cardHasFaction(c, f)).sort((a,b)=> (b.gti||0)-(a.gti||0));
            if (fc.length >= 3) meta.push(...fc.slice(0,3));
         }
       });
@@ -2809,39 +3087,80 @@ export default function App() {
     }
 
     baseChars = baseChars.map(c => ({...c, level: lvl}));
-    baseEffs = [...cardsData.effects].sort((a,b) => (b.buff||0) - (a.buff||0)).slice(0, 3).map(e => ({...e, level: lvl}));
+    baseEffs = [...cardsData.effects].sort((a,b) => (b.bonus||0) - (a.bonus||0)).slice(0, 3).map(e => ({...e, level: lvl}));
     return { chars: baseChars, effs: baseEffs };
   };
 
   const aiDeck = getAIDeck();
 
   // Globale Theme-Farbe für den Matrix-Hintergrund bestimmen
-  const getThemeColor = (view) => {
-    // Erkennt ALLE Ghost Node Untermenüs und färbt sie Lila/Pink
-    if (['ghostnodemenu', 'avatarlab', 'roguelikesquad', 'roguelikemap', 'roguelikeevent', 'roguelikereward', 'roguelikefailed'].includes(view)) {
-      return '#bc13fe'; 
+  const getThemeColor = () => '#d9493f';
+
+  const shellMode = getShellMode(navigation.route);
+  const preferredRun = getPreferredActiveRun();
+  const preferredIsCoop = preferredRun?.context?.startsWith('coop_');
+  const mainActionLabel = !preferredRun
+    ? (onboardingState.status !== 'complete' ? 'SOFORT SPIELEN' : 'RUN STARTEN')
+    : preferredIsCoop && (!conn || !isCoopMode)
+      ? 'CO-OP VERBINDEN'
+      : 'RUN FORTSETZEN';
+
+  const handleMainAction = () => {
+    if (onboardingState.status !== 'complete') {
+      setMetaStats(prev => withOnboarding(prev, { status: 'prologue', step: onboardingState.step }));
+      navigation.navigate({ area: 'play', screen: 'prologue' });
+      return;
     }
-    return '#00e5ff'; // Einheitliches Cyan für alle anderen Screens
+    if (!preferredRun) {
+      beginSoloSetup();
+      return;
+    }
+    setRunContext(preferredRun.context);
+    if (preferredIsCoop && (!conn || !isCoopMode)) {
+      setCurrentView('socialhub');
+      return;
+    }
+    setCurrentView('roguelikemap');
   };
 
-  const isGhostNodeMode = ['ghostnodemenu', 'avatarlab', 'roguelikesquad', 'roguelikemap', 'roguelikeevent', 'roguelikereward', 'roguelikefailed'].includes(currentView);
-
   return (
-    <div style={{ '--matrix-col': getThemeColor(currentView), height: '100vh', width: '100vw', position: 'relative', overflow: 'hidden' }}>
+    <div className={`aoc-editorial view-${currentView} shell-${shellMode} ${shellMode === 'app' ? 'has-game-shell' : ''}`} style={{ '--matrix-col': getThemeColor(currentView) }}>
+      <Suspense fallback={<ScreenLoader />}>
 
-      {/* GLOBALE CYBER-BACKGROUND (Hex Grid) */}
-      <CyberBackground color={getThemeColor(currentView)} />
-
-      {/* GHOST NODE BINARY RAIN (1 und 0 Regen) */}
-      {isGhostNodeMode && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 1, pointerEvents: 'none', overflow: 'hidden' }}>
-          {[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14].map(i=>(
-            <div key={i} className="binary-rain-col" style={{left:`${2+i*7}%`,'--dur':`${8+Math.random()*5}s`,'--delay':`${Math.random()*2}s`}}>
-              {Array.from({length:20},()=>Math.random()>.5?'1':'0').join('\n')}
-            </div>
-          ))}
-        </div>
+      {shellMode !== 'immersive' && (
+        <GameShell
+          variant={shellMode}
+          activeArea={navigation.route.area === 'home' ? null : navigation.route.area}
+          activeScreen={navigation.route.screen}
+          credits={credits}
+          username={session?.user?.user_metadata?.username || 'UNKNOWN'}
+          canGoBack={currentView !== 'menu'}
+          onBack={() => {
+            if (currentView === 'runsetup' && runSetupStep > 1) navigation.back();
+            else if (currentView === 'avatarlab') window.dispatchEvent(new Event('aoc:avatar-back'));
+            else navigation.back();
+          }}
+          onHome={() => navigation.navigate({ area: 'home', screen: 'main' })}
+          onArea={area => {
+            if (navigation.route.area === area && navigation.route.screen === 'hub') return;
+            navigation.navigate({ area, screen: 'hub', origin: { area: 'home', screen: 'main' } });
+          }}
+          onMarket={() => navigation.navigate({ area: 'arsenal', screen: 'market' })}
+          onProfile={() => setCurrentView('socialhub')}
+          onSettings={openSettingsOverlay}
+          onHelp={() => openGameHelp()}
+          runActionLabel={mainActionLabel}
+          runActionMeta={preferredRun ? `SEKTOR ${preferredRun.run?.sector ?? 1}` : null}
+          onRunAction={handleMainAction}
+          actionable={{
+            arsenal: hasNewCards || rewardPacks?.length > 0,
+            career: hasClaimableMissions || hasClaimableOverrides,
+            social: !!incomingInvite,
+          }}
+        />
       )}
+
+      {shellMode === 'app' && <div className="editorial-world-bg" aria-hidden="true" />}
       
       {/* GLOBALE SCANLINES (Sicherheits-Check: Klicks durchlassen) */}
       <div className="rl-scanline-overlay" style={{ pointerEvents: 'none', zIndex: 5 }} />
@@ -2849,69 +3168,92 @@ export default function App() {
       {/* HIER WERDEN DIE ROGUELIKE-VIEWS JETZT GELADEN */}
       {renderRoguelikeView()}
 
+      {currentView === 'prologue' && (
+        <FirstRunPrologue
+          initialStep={onboardingState.step}
+          playerCards={[
+            {
+              id: 'prologue-agent', name: 'Ghost Agent', faction: 'Tech Cartel', type: 'std', level: 1,
+              customArt: './photos/avatars/avatar1.jpeg',
+              stats: { tech: 85, capital: 40, influence: 40, intrigue: 40, sabotage: 60, force: 40 },
+            },
+            ...defaultStarterChars.slice(0, 2),
+          ]}
+          enemyCards={defaultStarterChars.slice(3, 6)}
+          onProgress={handlePrologueProgress}
+          onComplete={handlePrologueComplete}
+        />
+      )}
+
+      {currentView === 'arsenalhub' && (
+        <NavigationHub
+          area="arsenal"
+          eyebrow="LOADOUT"
+          title="ARSENAL"
+          items={[
+            { id: 'decks', label: 'DECKS & UPGRADES', meta: 'Sammlung und aktive Decks', badge: hasNewCards ? 'NEU' : null, primary: true, onClick: () => setCurrentView('inventory') },
+            { id: 'agent', label: 'GHOST AGENT', meta: avatarCard ? avatarCard.name : 'Agent erstellen', onClick: () => setCurrentView('avatarlab') },
+            { id: 'archive', label: 'KARTENARCHIV', meta: 'Vollständige Datenbank', onClick: () => setCurrentView('lexicon') },
+            { id: 'market', label: 'MARKT', meta: 'Packs und Assets', badge: rewardPacks?.length ? `${rewardPacks.length} OFFEN` : null, onClick: () => setCurrentView('market') },
+          ]}
+          aside={avatarCard ? <div className="hub-signal"><span>AKTIVER AGENT</span><strong>{avatarCard.name}</strong><small>{avatarCard.faction}</small></div> : null}
+          onBack={() => navigation.back()}
+        />
+      )}
+
+      {currentView === 'careerhub' && (
+        <NavigationHub
+          area="career"
+          eyebrow="PROGRESS"
+          title="KARRIERE"
+          items={[
+            { id: 'missions', label: 'MISSIONEN', meta: 'Aktive Aufträge', badge: hasClaimableMissions ? 'ABHOLEN' : null, primary: true, onClick: () => setCurrentView('missions') },
+            { id: 'achievements', label: 'ERFOLGE', meta: 'System Overrides', badge: hasClaimableOverrides ? 'ABHOLEN' : null, onClick: () => setCurrentView('overrides') },
+            { id: 'ranking', label: 'RANGLISTE', meta: 'Globale Platzierung', onClick: () => setCurrentView('leaderboard') },
+            { id: 'summary', label: 'ÜBERSICHT', meta: 'Kompakte Einsatzdaten', onClick: () => setCurrentView('stats') },
+          ]}
+          aside={<div className="hub-signal"><span>ROGUE LEVEL</span><strong>{rogueProgress.level}</strong><small>{metaStats.rogue_xp || 0} XP</small></div>}
+          onBack={() => navigation.back()}
+        />
+      )}
+
+      {currentView === 'socialhub' && (
+        <NavigationHub
+          area="social"
+          eyebrow="NETWORK"
+          title="SOCIAL"
+          items={[
+            { id: 'network', label: 'FREUNDE & CHAT', meta: `${friends.length} Kontakte`, badge: incomingInvite ? 'EINLADUNG' : null, primary: true, onClick: openNetworkOverlay },
+            { id: 'lobby', label: conn ? 'AKTIVE LOBBY' : 'NEUE LOBBY', meta: conn ? 'Verbindung steht' : 'Co-op oder 1V1', onClick: () => setCurrentView('multiplayer') },
+          ]}
+          aside={(
+            <div className="reconnect-list">
+              <span>GESPEICHERTE CO-OP-RUNS</span>
+              {Object.entries(allRuns).filter(([key, run]) => key.startsWith('coop_') && run).length === 0 && <small>Keine getrennten Runs.</small>}
+              {Object.entries(allRuns).filter(([key, run]) => key.startsWith('coop_') && run).map(([key, run]) => {
+                const targetId = key.slice(5);
+                return (
+                  <button key={key} onClick={() => {
+                    setRunContext(key);
+                    if (conn && isCoopMode) setCurrentView('roguelikemap');
+                    else startHosting('coop', targetId, 2, false);
+                  }}>
+                    <strong>WIEDERVERBINDEN</strong>
+                    <small>SEKTOR {run.sector} · NODE {run.node}</small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          onBack={() => navigation.back()}
+        />
+      )}
+
       {floats.map(ft => (
          <div key={ft.id} className={`money-popup ${ft.isAch ? 'ach-popup' : ''}`} style={ft.isAch ? {} : { left: ft.x, top: ft.y }}>{ft.text}</div>
       ))}
 
-      {showGlobalRules && (
-        <div className="glass-overlay" style={{ zIndex: 999999, pointerEvents: 'auto' }}>
-          <div className="rules-box" style={{ maxWidth: '800px' }}>
-            <div className="rules-header">PROTOKOLL: KAMPF-LOGIK V2.0</div>
-            <div className="rules-content">
-              
-              <div className="rules-section">
-                <h3>SCHADENS-MATRIX (MULTIPLIKATOREN)</h3>
-                <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '10px', fontSize: '0.8rem', textAlign: 'center' }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid #444', color: 'var(--ep)' }}>
-                      <th style={{ padding: '10px' }}>ANGRIFF</th>
-                      <th style={{ padding: '10px' }}>vs. BLOCKEN</th>
-                      <th style={{ padding: '10px' }}>vs. KONTER (Sieg)</th>
-                      <th style={{ padding: '10px' }}>vs. KONTER (Loss)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="mono">
-                    <tr style={{ borderBottom: '1px solid #222' }}>
-                      <td style={{ padding: '10px', color: 'var(--win)' }}>STANDARD</td>
-                      <td style={{ padding: '10px' }}>Diff x 1.5</td>
-                      <td style={{ padding: '10px' }}>Diff x 1.5</td>
-                      <td style={{ padding: '10px', color: 'var(--lose)' }}>Recoil x 2.0</td>
-                    </tr>
-                    <tr>
-                      <td style={{ padding: '10px', color: 'var(--lose)' }}>ALL-IN</td>
-                      <td style={{ padding: '10px' }}>Diff x 3.0</td>
-                      <td style={{ padding: '10px' }}>Diff x 4.0</td>
-                      <td style={{ padding: '10px', color: 'var(--lose)', fontWeight: 'bold' }}>Recoil x 5.0</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginTop: '20px' }}>
-                <div className="rules-section">
-                  <h3 style={{ color: '#bc13fe' }}>ERHOLEN (+2⚡)</h3>
-                  <p className="mono" style={{ fontSize: '0.65rem', lineHeight: '1.4' }}>
-                    ▸ Erleidet (Gegner - Du) x 2.0 Schaden, falls Gegner stärker.<br/>
-                    ▸ Block & Konter verhalten sich dabei gleich (Diff x 2.0).<br/>
-                    ▸ Gegner-Konter erstattet dessen 6⚡ zurück.
-                  </p>
-                </div>
-                <div className="rules-section">
-                  <h3 style={{ color: 'var(--win)' }}>CO-OP TRANSFER</h3>
-                  <p className="mono" style={{ fontSize: '0.65rem', lineHeight: '1.4' }}>
-                    ▸ Tausch hat 5 Runden Cooldown.<br/>
-                    ▸ Getauschte Karten werden auf Level 1 gesetzt.
-                  </p>
-                </div>
-              </div>
-
-            </div>
-            <button className="menu-btn" style={{ borderColor: 'var(--lose)', color: 'var(--lose)', marginTop: '20px' }} onClick={() => setShowGlobalRules(false)}>
-              SYSTEM-EXIT
-            </button>
-          </div>
-        </div>
-      )}
+      <HelpCenter />
 
       {currentView === 'match' && (
         roguelikeMatchData ? (
@@ -2935,29 +3277,32 @@ export default function App() {
                     username={session?.user?.user_metadata?.username || 'AGENT'}
                     difficulty={roguelikeMatchData.difficulty}
                     isRoguelike={true}
+                    matchSeed={`${roguelikeRun.seed}:${roguelikeRun.sector}:${roguelikeRun.node}`}
+                    crisisChance={roguelikeMatchData.node?.type === 'boss' ? 0.5 : roguelikeMatchData.node?.type === 'elite' ? 0.35 : 0.25}
                     contextLabel={`SEKTOR ${roguelikeRun.sector} // NODE ${roguelikeRun.node}`}
                     augments={roguelikeRun.augments || []}
                     sectorFaction={getSectorFaction(roguelikeRun.sector, roguelikeRun.seed)}
             initialPHP={roguelikeRun.currentHP}
             initialAHP={roguelikeMatchData.initialAHP}
             onEndGame={handleRoguelikeEndGame}
-            onShowRules={() => { playSound('click'); setShowGlobalRules(true); }}
-            onShowSettings={() => { playSound('click'); setShowSettings(true); }}
+            onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }}
+            onShowSettings={() => { playSound('click'); openSettingsOverlay(); }}
             onConfirmAction={setConfirmDialog}
             onTrade={handleMidMatchTrade} // NEU: RunDeck bei Tausch anpassen
           />
         ) : (
           /* ── MULTIPLAYER & SOLO MATCH ENGINE ─── */
           <MatchEngine
-            playerChars={conn ? (myOnlineDeck?.chars || []) : shuffle(activeDeck.chars)}
-            playerEffs={conn ? (myOnlineDeck?.effs || []) : shuffle(activeDeck.effs)}
-            aiChars={conn ? (isCoopMode ? (coopAIDecks?.myAI?.chars || []) : (remoteDeck?.chars || [])) : (aiDeck?.chars || [])}
-            aiEffs={conn ? (isCoopMode ? (coopAIDecks?.myAI?.effs || []) : (remoteDeck?.effs || [])) : (aiDeck?.effs || [])}
+            playerChars={conn && !isCoopMode && fairDuelMode ? cardsData.characters.map(card => ({ ...card, level: 1 })) : conn ? (myOnlineDeck?.chars || []) : shuffle(activeDeck.chars)}
+            playerEffs={conn && !isCoopMode && fairDuelMode ? cardsData.effects.map(card => ({ ...card, level: 1 })) : conn ? (myOnlineDeck?.effs || []) : shuffle(activeDeck.effs)}
+            aiChars={conn && !isCoopMode && fairDuelMode ? cardsData.characters.map(card => ({ ...card, level: 1 })) : conn ? (isCoopMode ? (coopAIDecks?.myAI?.chars || []) : (remoteDeck?.chars || [])) : (aiDeck?.chars || [])}
+            aiEffs={conn && !isCoopMode && fairDuelMode ? cardsData.effects.map(card => ({ ...card, level: 1 })) : conn ? (isCoopMode ? (coopAIDecks?.myAI?.effs || []) : (remoteDeck?.effs || [])) : (aiDeck?.effs || [])}
             partnerChars={conn && isCoopMode ? (remoteDeck?.chars || []) : []}
             partnerEffs={conn && isCoopMode ? (remoteDeck?.effs || []) : []}
             difficulty={difficulty}
-            initialPHP={normalPlayerHp}
-            initialAHP={normalEnemyHp}
+            initialPHP={conn && !isCoopMode && fairDuelMode ? 120 : normalPlayerHp}
+            initialAHP={conn && !isCoopMode && fairDuelMode ? 120 : normalEnemyHp}
+            fairDuel={!!conn && !isCoopMode && fairDuelMode}
             isOnline={!!conn}
             isCoop={!!conn && isCoopMode} /* FIX: Ist nur Co-Op, wenn auch wirklich eine P2P Verbindung besteht */
             isHost={lobbyMode === 'host'}
@@ -2967,8 +3312,8 @@ export default function App() {
             inboxMessage={squadMsg}
             username={session?.user?.user_metadata?.username || 'AGENT'}
             onEndGame={handleEndGame}
-            onShowRules={() => { playSound('click'); setShowGlobalRules(true); }}
-            onShowSettings={() => { playSound('click'); setShowSettings(true); }}
+            onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }}
+            onShowSettings={() => { playSound('click'); openSettingsOverlay(); }}
             onConfirmAction={setConfirmDialog}
           />
         )
@@ -2984,8 +3329,8 @@ export default function App() {
                 <div style={{ width: '12px', height: '12px', borderRadius: '50%', background: 'var(--win)', animation: 'pulse 1.5s infinite', boxShadow: '0 0 15px var(--win)' }} />
                 <div>
                    <div className="game-title-small" style={{ color: 'var(--win)', margin: 0, letterSpacing: '4px' }}>NEURAL BRIDGE ACTIVE</div>
-                   <div className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '2px' }}>
-                      MODE: {lobbySelectedMode === 'pvp' ? '1V1 NEURAL DUELL' : (squadSize === 3 ? '3P APEX COMMAND' : '2P SQUAD INFILTRATION')}
+                   <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', letterSpacing: '2px' }}>
+                      MODE: {lobbySelectedMode === 'pvp' ? (fairDuelMode ? 'FAIR 1V1' : 'CASUAL 1V1') : (squadSize === 3 ? '3P APEX COMMAND' : '2P SQUAD INFILTRATION')}
                    </div>
                 </div>
              </div>
@@ -3010,11 +3355,11 @@ export default function App() {
                     <div style={{ position: 'relative' }}>
                         <div style={{ position: 'absolute', inset: -10, border: '1px dashed rgba(255,255,255,0.2)', borderRadius: '50%', animation: 'spin-slow 15s linear infinite' }} />
                         <CyberAvatar username={lobbyMode === 'host' ? session?.user?.user_metadata?.username : 'HOST'} size={120} />
-                        {lobbyMode === 'host' && <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.6rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>}
+                        {lobbyMode === 'host' && <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.75rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>}
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                        <div className="mono" style={{ fontSize: '0.65rem', color: 'var(--win)', letterSpacing: '2px' }}>SLOT 1 // HOST</div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: '#fff' }}>
+                        <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--win)', letterSpacing: '2px' }}>SLOT 1 // HOST</div>
+                        <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: '#fff' }}>
                             {lobbyMode === 'host' ? session?.user?.user_metadata?.username : 'HOST SYSTEM'}
                         </div>
                     </div>
@@ -3041,12 +3386,12 @@ export default function App() {
                         
                         {/* Ready Badge Logic for Slot 2 */}
                         {((lobbyMode === 'host' && lobbyClientReadies >= 1) || (lobbyMode === 'join' && lobbyClientReady)) && (
-                            <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.6rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>
+                            <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.75rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>
                         )}
                     </div>
                     <div style={{ textAlign: 'center' }}>
-                        <div className="mono" style={{ fontSize: '0.65rem', color: '#888', letterSpacing: '2px' }}>SLOT 2 // GUEST</div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: (hostConnsRef.current.length >= 1 || lobbyMode === 'join') ? '#fff' : '#444' }}>
+                        <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '2px' }}>SLOT 2 // GUEST</div>
+                        <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: (hostConnsRef.current.length >= 1 || lobbyMode === 'join') ? '#fff' : '#444' }}>
                             {lobbyMode === 'join' ? session?.user?.user_metadata?.username : (hostConnsRef.current.length >= 1 ? 'AGENT CONNECTED' : 'AWAITING LINK...')}
                         </div>
                     </div>
@@ -3074,12 +3419,12 @@ export default function App() {
                             
                             {/* Ready Badge Logic for Slot 3 */}
                             {lobbyMode === 'host' && lobbyClientReadies >= 2 && (
-                                <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.6rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>
+                                <div style={{ position: 'absolute', bottom: -5, right: -5, background: '#00ff44', color: '#000', fontSize: '0.75rem', fontWeight: 'bold', padding: '2px 6px', borderRadius: '4px', boxShadow: '0 0 10px #00ff44' }}>READY</div>
                             )}
                         </div>
                         <div style={{ textAlign: 'center' }}>
-                            <div className="mono" style={{ fontSize: '0.65rem', color: '#888', letterSpacing: '2px' }}>SLOT 3 // GUEST</div>
-                            <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: hostConnsRef.current.length >= 2 ? '#fff' : '#444' }}>
+                            <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '2px' }}>SLOT 3 // GUEST</div>
+                            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.8rem', fontWeight: 900, color: hostConnsRef.current.length >= 2 ? '#fff' : '#444' }}>
                                 {hostConnsRef.current.length >= 2 ? 'AGENT CONNECTED' : 'AWAITING LINK...'}
                             </div>
                         </div>
@@ -3112,17 +3457,17 @@ export default function App() {
                                        setCurrentView('roguelikemap');
                                    }}>
                                        <span style={{ fontSize: '1.1rem', fontWeight: 'bold', letterSpacing: '2px' }}>▸ SQUAD RUN FORTSETZEN (SEKTOR {roguelikeRun.sector})</span>
-                                       <span className="mono" style={{ fontSize: '0.65rem', color: '#888' }}>SIGNATUR: {lobbyMembers.join(' + ').toUpperCase()}</span>
+                                       <span className="mono" style={{ fontSize: '0.75rem', color: '#888' }}>SIGNATUR: {lobbyMembers.join(' + ').toUpperCase()}</span>
                                    </button>
                                )}
 
                                {/* NEU: DIRECT SQUAD INVITES */}
                                <div style={{ width: '100%', background: 'rgba(0,0,0,0.6)', border: '1px solid #333', borderRadius: '8px', padding: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                  <div className="mono" style={{ fontSize: '0.65rem', color: '#888', letterSpacing: '2px', textAlign: 'left' }}>▸ QUICK INVITE SQUAD</div>
+                                  <div className="mono" style={{ fontSize: '0.75rem', color: '#888', letterSpacing: '2px', textAlign: 'left' }}>▸ QUICK INVITE SQUAD</div>
                                   
                                   <div style={{ display: 'flex', gap: '10px', overflowX: 'auto', paddingBottom: '5px' }}>
                                      {friends.length === 0 ? (
-                                        <div className="mono" style={{ color: '#555', fontSize: '0.7rem', padding: '10px 0' }}>KEINE AGENTEN IN DEINER KONTAKTLISTE.</div>
+                                        <div className="mono" style={{ color: '#555', fontSize: '0.75rem', padding: '10px 0' }}>KEINE AGENTEN IN DEINER KONTAKTLISTE.</div>
                                      ) : (
                                         [...friends].sort((a, b) => (onlineUsers[a.id] ? -1 : 1)).map(f => {
                                            const isOnline = onlineUsers[f.id] === 'menu' || onlineUsers[f.id] === 'ingame';
@@ -3132,8 +3477,8 @@ export default function App() {
                                               <div key={f.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.03)', padding: '8px 15px', borderRadius: '6px', border: `1px solid ${isSent ? 'var(--win)' : '#333'}`, flexShrink: 0 }}>
                                                  <CyberAvatar username={f.username} size={30} />
                                                  <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', minWidth: '90px' }}>
-                                                    <span style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.1rem', color: isOnline ? '#fff' : '#888', fontWeight: 'bold' }}>{f.username}</span>
-                                                    <span className="mono" style={{ fontSize: '0.5rem', color: isOnline ? '#00ff44' : '#555' }}>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
+                                                    <span style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.1rem', color: isOnline ? '#fff' : '#888', fontWeight: 'bold' }}>{f.username}</span>
+                                                    <span className="mono" style={{ fontSize: '0.75rem', color: isOnline ? '#00ff44' : '#555' }}>{isOnline ? 'ONLINE' : 'OFFLINE'}</span>
                                                  </div>
                                                  <button 
                                                     onClick={async () => {
@@ -3155,8 +3500,8 @@ export default function App() {
                                                         background: isSent ? 'rgba(0,229,255,0.1)' : 'rgba(255,255,255,0.1)', 
                                                         border: `1px solid ${isSent ? 'var(--win)' : '#555'}`, 
                                                         color: isSent ? 'var(--win)' : '#ccc', 
-                                                        padding: '4px 10px', fontSize: '0.65rem', 
-                                                        fontFamily: "'Roboto Mono', monospace", 
+                                                        padding: '4px 10px', fontSize: '0.75rem', 
+                                                        fontFamily: "'IBM Plex Mono', monospace", 
                                                         cursor: isSent ? 'default' : 'pointer',
                                                         borderRadius: '4px', transition: '0.2s'
                                                     }}
@@ -3184,12 +3529,12 @@ export default function App() {
                                           const hostAI = getAIDeck();
                                           const clientAI = getAIDeck();
                                           setCoopAIDecks({ myAI: hostAI, partnerAI: clientAI });
-                                          broadcast({ type: 'COOP_INIT', hostDeck: prepareMyDeck(), clientAI: clientAI, difficulty: difficulty });
+                                          broadcast({ type: 'COOP_INIT', hostDeck: prepareMyDeck(false), clientAI: clientAI, difficulty: difficulty });
                                           broadcast({ type: 'LOBBY_START', mode: 'coop' });
-                                          setCurrentView('roguelikesquad');
+                                          beginCoopSetup();
                                       } else {
-                                          const myDeck = prepareMyDeck();
-                                          broadcast({ type: 'PVP_INIT', chars: myDeck.chars, effs: myDeck.effs });
+                                          const myDeck = prepareMyDeck(fairDuelMode);
+                                          broadcast({ type: 'PVP_INIT', chars: myDeck.chars, effs: myDeck.effs, fairDuel: fairDuelMode });
                                           broadcast({ type: 'LOBBY_START', mode: 'pvp' });
                                           setCurrentView('match');
                                       }
@@ -3201,7 +3546,7 @@ export default function App() {
                                       background: lobbyClientReadies >= (lobbySelectedMode === 'pvp' ? 1 : squadSize - 1) ? 'rgba(0,255,68,0.15)' : 'rgba(0,0,0,0.5)',
                                       border: `2px solid ${lobbyClientReadies >= (lobbySelectedMode === 'pvp' ? 1 : squadSize - 1) ? '#00ff44' : '#333'}`,
                                       color: lobbyClientReadies >= (lobbySelectedMode === 'pvp' ? 1 : squadSize - 1) ? '#00ff44' : '#666',
-                                      fontFamily: "'Roboto Mono', monospace", fontSize: '1.4rem', fontWeight: 900, letterSpacing: '4px',
+                                      fontFamily: "'IBM Plex Mono', monospace", fontSize: '1.4rem', fontWeight: 900, letterSpacing: '4px',
                                       boxShadow: lobbyClientReadies >= (lobbySelectedMode === 'pvp' ? 1 : squadSize - 1) ? '0 0 30px rgba(0,255,68,0.3)' : 'none',
                                       transition: 'all 0.3s'
                                   }}>
@@ -3216,7 +3561,7 @@ export default function App() {
                                   background: lobbyClientReady ? 'rgba(0,255,68,0.15)' : 'rgba(0,0,0,0.5)', 
                                   border: `2px solid ${lobbyClientReady ? '#00ff44' : '#888'}`, 
                                   color: lobbyClientReady ? '#00ff44' : '#ccc', 
-                                  fontFamily: "'Roboto Mono', monospace", fontSize: '1.4rem', fontWeight: 900, letterSpacing: '4px',
+                                  fontFamily: "'IBM Plex Mono', monospace", fontSize: '1.4rem', fontWeight: 900, letterSpacing: '4px',
                                   boxShadow: lobbyClientReady ? '0 0 30px rgba(0,255,68,0.3)' : 'none',
                                   transition: 'all 0.3s', cursor: 'pointer'
                               }} 
@@ -3224,10 +3569,10 @@ export default function App() {
                                   playSound('click');
                                   const newReady = !lobbyClientReady;
                                   setLobbyClientReady(newReady);
-                                  conn.send({ type: 'LOBBY_READY', ready: newReady });
+                                  sendNetworkMessage(conn, { type: 'LOBBY_READY', ready: newReady }, username);
                                   if (newReady) {
                                       const freshDeck = prepareMyDeck();
-                                      conn.send({ type: 'DECK_SYNC', chars: freshDeck.chars, effs: freshDeck.effs });
+                                      sendNetworkMessage(conn, { type: 'DECK_SYNC', chars: freshDeck.chars, effs: freshDeck.effs }, username);
                                   }
                               }}>
                                {lobbyClientReady ? '✓ BEREITSCHAFT BESTÄTIGT' : 'BEREIT MELDEN ▸'}
@@ -3248,9 +3593,9 @@ export default function App() {
             </h1>
             <p style={{ fontSize: '1.2rem', color: '#ccc', margin: '30px 0' }}>"{lastMatch.news}"</p>
             <div className="mono" style={{ fontSize: '2.5rem', color: 'var(--ep)', fontWeight: 'bold', margin: '40px 0' }}>
-              +{lastMatch.reward} 💳
+              +{lastMatch.reward} CR
             </div>
-            <button className="menu-btn btn-play modern-btn" onClick={() => conn ? setCurrentView('multiplayer') : setCurrentView('menu')}>ZURÜCK ZUR LOBBY</button>
+            <button className="menu-btn btn-play modern-btn" onClick={() => conn ? setCurrentView('multiplayer') : setCurrentView('playhub')}>ZURÜCK ZUR ÜBERSICHT</button>
           </div>
         </div>
       )}
@@ -3259,11 +3604,11 @@ export default function App() {
         const isFreeCycleAvailable = (Date.now() - freeCycleUsedAt) >= 3600000;
         return (
         <div className="screen active" style={{ justifyContent: 'center', alignItems: 'center' }}>
-          <div className="game-title-small" style={{ fontSize: '2rem', marginBottom: '30px' }}>AKTUELLE MISSIONEN</div>
+          <div className="game-title-small" style={{ fontSize: '2rem', marginBottom: '30px' }}>MISSIONEN</div>
           <div className="glass-panel" style={{ width: '100%', maxWidth: '540px', padding: '30px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '30px' }}>
               {missions.map(m => (
-                <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.5)', padding: '18px 20px', borderRadius: '6px', borderLeft: m.claimed ? '3px solid #555' : (m.progress >= m.target ? '3px solid var(--win)' : '3px solid var(--r-epi)') }}>
+                <div key={m.id} className="mission-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.5)', padding: '18px 20px', borderRadius: '6px', borderLeft: m.claimed ? '3px solid #555' : (m.progress >= m.target ? '3px solid var(--win)' : '3px solid var(--r-epi)') }}>
                    <div style={{ opacity: m.claimed ? 0.5 : 1, textAlign: 'left', flex: 1, minWidth: 0, paddingRight: '15px' }}>
                       <div style={{ fontSize: '1.05rem', color: '#fff', fontWeight: 'bold' }}>{m.desc}</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginTop: '10px' }}>
@@ -3279,9 +3624,9 @@ export default function App() {
                                 borderRadius: '4px',
                                 color: isFreeCycleAvailable ? 'var(--win)' : '#777',
                                 padding: '4px 10px', 
-                                fontSize: '0.65rem', 
+                                fontSize: '0.75rem', 
                                 cursor: 'pointer',
-                                fontFamily: "'Roboto Mono', monospace", 
+                                fontFamily: "'IBM Plex Mono', monospace", 
                                 transition: 'all 0.2s',
                                 display: 'flex', 
                                 alignItems: 'center', 
@@ -3299,7 +3644,7 @@ export default function App() {
                                   e.currentTarget.style.borderColor = isFreeCycleAvailable ? 'rgba(0, 229, 255, 0.4)' : '#333'; 
                               }}
                             >
-                              <span style={{ fontSize: '0.8rem' }}>↻</span> {isFreeCycleAvailable ? 'FREE REROLL' : 'REROLL (50 💳)'}
+                              <span style={{ fontSize: '0.8rem' }}>↻</span> {isFreeCycleAvailable ? 'FREE REROLL' : 'REROLL (50 CR)'}
                             </button>
                          )}
                       </div>
@@ -3308,13 +3653,13 @@ export default function App() {
                      {!m.claimed && m.progress >= m.target ? (
                         <button className="btn-info" style={{ borderColor: 'var(--win)', color: 'var(--win)', padding: '10px 18px', fontSize: '0.85rem', background: 'rgba(0,229,255,0.1)' }} onClick={(e) => claimMission(m.id, e)}>CLAIM +{m.reward}</button>
                      ) : (
-                        <div className="mono" style={{ color: m.claimed ? '#555' : 'var(--ep)', fontSize: '1.2rem', fontWeight: 'bold' }}>{m.claimed ? 'CLAIMED' : `+${m.reward} 💳`}</div>
+                        <div className="mono" style={{ color: m.claimed ? '#555' : 'var(--ep)', fontSize: '1.2rem', fontWeight: 'bold' }}>{m.claimed ? 'CLAIMED' : `+${m.reward} CR`}</div>
                      )}
                    </div>
                 </div>
               ))}
             </div>
-            <button className="menu-btn" style={{ borderColor: '#444', color: '#888' }} onClick={() => setCurrentView('menu')}>ZURÜCK ZUR ZENTRALE</button>
+            <button className="menu-btn" style={{ borderColor: '#444', color: '#888' }} onClick={() => navigation.back()}>ZURÜCK</button>
           </div>
         </div>
         );
@@ -3322,7 +3667,7 @@ export default function App() {
 
       {currentView === 'stats' && (
         <div className="screen active" style={{ justifyContent: 'center', alignItems: 'center' }}>
-          <div className="game-title-small" style={{ fontSize: '2rem', marginBottom: '30px' }}>SYSTEM STATISTIKEN</div>
+          <div className="game-title-small" style={{ fontSize: '2rem', marginBottom: '30px' }}>STATISTIK</div>
           <div className="glass-panel" style={{ width: '100%', maxWidth: '600px', padding: '40px' }}>
              <div className="stats-dashboard-grid">
                 <div className="stat-pod" style={{ '--pod-color': 'var(--win)' }}>
@@ -3349,13 +3694,13 @@ export default function App() {
                   <div className="stat-pod-val">{stats.packsOpened || 0}</div>
                 </div>
              </div>
-             <button className="menu-btn" style={{ borderColor: '#444', color: '#888' }} onClick={() => setCurrentView('menu')}>ZURÜCK ZUR ZENTRALE</button>
+             <button className="menu-btn" style={{ borderColor: '#444', color: '#888' }} onClick={() => navigation.back()}>ZURÜCK</button>
           </div>
         </div>
       )}
       {currentView === 'leaderboard' && (
         <div style={{ width: '100%', height: '100%' }}>
-           <Leaderboard credits={credits} username={session?.user?.user_metadata?.username} onOpenShop={() => setCurrentView('market')} onBack={() => setCurrentView('menu')} />
+           <Leaderboard credits={credits} username={session?.user?.user_metadata?.username} onOpenShop={() => setCurrentView('market')} onBack={() => navigation.back()} />
         </div>
       )}
       {currentView === 'lexicon' && (
@@ -3408,7 +3753,7 @@ export default function App() {
                 <span className="hud-label" style={{ color: 'var(--win)' }}>SYS.ID</span>
                 <span className="hud-value" style={{ fontSize: '1.1rem', textTransform: 'uppercase' }}>{session?.user?.user_metadata?.username || 'UNKNOWN'}</span>
               </div>
-              <div className="hud-status-module agent" onClick={() => { playSound('click'); setCurrentView('menu'); }} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', borderRight: 'none', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', paddingRight: '20px', marginLeft: '-5px', cursor: 'pointer' }}>
+              <div className="hud-status-module agent" onClick={() => { playSound('click'); navigation.back(); }} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', borderRight: 'none', clipPath: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)', paddingRight: '20px', marginLeft: '-5px', cursor: 'pointer' }}>
                 <span className="hud-label" style={{ color: 'var(--lose)' }}>STATUS</span>
                 <span className="hud-value" style={{ fontSize: '0.9rem' }}>EXIT</span>
               </div>
@@ -3458,8 +3803,8 @@ export default function App() {
           setCredits={setCredits} 
           inventory={inventory} 
           setInventory={setInventory} 
-          onBack={() => setCurrentView('menu')} 
-          onShowRules={() => { playSound('click'); setShowGlobalRules(true); }} 
+          onBack={() => navigation.back()}
+          onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }} 
           onPackBought={() => { handleMissionProgress('buy_pack', 1); handleStatUpdate('packsOpened', 1); }} 
           onCreditGain={handleCreditGain} 
           rewardPacks={rewardPacks}
@@ -3467,10 +3812,10 @@ export default function App() {
         /> 
       )}
       
-      {currentView === 'inventory' && ( <Inventory credits={credits} username={session?.user?.user_metadata?.username} inventory={inventory} setInventory={setInventory} decks={decks} setDecks={setDecks} allFactions={allFactions} onBack={() => setCurrentView('menu')} onOpenShop={() => setCurrentView('market')} onClearNew={clearNewStatus} onCreditGain={handleCreditGain} onMissionAction={(type, amount) => { handleMissionProgress(type, amount); if (type === 'upgrade') handleStatUpdate('upgradesDone', amount); }} /> )}
+      {currentView === 'inventory' && ( <Inventory credits={credits} username={session?.user?.user_metadata?.username} inventory={inventory} setInventory={setInventory} decks={decks} setDecks={setDecks} allFactions={allFactions} onBack={() => navigation.back()} onOpenShop={() => setCurrentView('market')} onClearNew={clearNewStatus} onCreditGain={handleCreditGain} onMissionAction={(type, amount) => { handleMissionProgress(type, amount); if (type === 'upgrade') handleStatUpdate('upgradesDone', amount); }} /> )}
 
       {currentView === 'menu' && (
-        <div className="command-center-layout">
+        <div className="command-center-layout spotlight-menu">
           <div className="version-tag">
             BUILD_REV: {APP_VERSION}
           </div>
@@ -3502,7 +3847,7 @@ export default function App() {
               className="mono" 
               style={{
                 color: 'var(--text-dim, #888)', 
-                fontSize: '0.7rem', 
+                fontSize: '0.75rem', 
                 letterSpacing: '2px', 
                 marginBottom: '6px', 
                 opacity: 0.6,
@@ -3525,18 +3870,18 @@ export default function App() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                       <span className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.8)' }}>PLAYER HP ({normalPlayerHp})</span>
-                       <button onClick={() => setNormalPlayerHp(500)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', fontSize: '0.55rem', padding: '2px 6px', cursor: 'pointer' }}>RESET</button>
+                       <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.8)' }}>PLAYER HP ({normalPlayerHp})</span>
+                       <button onClick={() => setNormalPlayerHp(120)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', fontSize: '0.75rem', padding: '2px 6px', cursor: 'pointer' }}>RESET</button>
                     </div>
-                    <input type="range" min="50" max="1000" step="10" value={normalPlayerHp} onChange={(e) => setNormalPlayerHp(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#ff0055' }} />
+                     <input type="range" min="60" max="500" step="10" value={normalPlayerHp} onChange={(e) => setNormalPlayerHp(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#ff0055' }} />
                  </div>
 
                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                       <span className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.8)' }}>ENEMY HP ({normalEnemyHp})</span>
-                       <button onClick={() => setNormalEnemyHp(500)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', fontSize: '0.55rem', padding: '2px 6px', cursor: 'pointer' }}>RESET</button>
+                       <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.8)' }}>ENEMY HP ({normalEnemyHp})</span>
+                       <button onClick={() => setNormalEnemyHp(120)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', fontSize: '0.75rem', padding: '2px 6px', cursor: 'pointer' }}>RESET</button>
                     </div>
-                    <input type="range" min="50" max="1000" step="10" value={normalEnemyHp} onChange={(e) => setNormalEnemyHp(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#ff0055' }} />
+                     <input type="range" min="60" max="500" step="10" value={normalEnemyHp} onChange={(e) => setNormalEnemyHp(parseInt(e.target.value))} style={{ width: '100%', accentColor: '#ff0055' }} />
                  </div>
               </div>
             </div>
@@ -3569,7 +3914,7 @@ export default function App() {
                   <span className="hud-label" style={{ color: 'var(--win)', animation: 'pulse 1s infinite' }}>
                     LINK INVITE
                   </span>
-                  <span className="hud-value mono" style={{ fontSize: '0.65rem', textTransform: 'uppercase' }}>{incomingInvite.sender_name}</span>
+                  <span className="hud-value mono" style={{ fontSize: '0.75rem', textTransform: 'uppercase' }}>{incomingInvite.sender_name}</span>
                 </div>
                 <div style={{ display: 'flex', gap: '4px' }}>
                   <button onClick={async () => {
@@ -3577,7 +3922,7 @@ export default function App() {
                       const inv = incomingInvite;
                       setIncomingInvite(null);
                       await supabase.from('game_invites').update({ status: 'declined' }).eq('id', inv.id);
-                  }} style={{ background: 'transparent', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '2px 6px', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace", fontSize: '0.6rem', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.background='rgba(255,0,50,0.2)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>✕</button>
+                  }} style={{ background: 'transparent', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '2px 6px', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.background='rgba(255,0,50,0.2)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>✕</button>
                   
                   <button onClick={async () => {
                       playSound('upgrade');
@@ -3600,14 +3945,16 @@ export default function App() {
                           const connection = newPeer.connect(inv.peer_id);
                           connection.on('open', () => {
                               setConn(connection);
-                              connection.send({ type: 'DECK_SYNC', chars: readyDeck.chars, effs: readyDeck.effs });
+                              sendNetworkMessage(connection, { type: 'DECK_SYNC', chars: readyDeck.chars, effs: readyDeck.effs }, username);
                           });
                           connection.on('data', (data) => {
+                               data = validateNetworkMessage(data);
+                               if (!data) return;
                               if (data.type === 'LOBBY_START') {
                                   setIsCoopMode(data.mode.startsWith('coop'));
                                   if (data.mode === 'coop') {
                                       setRoguelikeRun(null);
-                                      setCurrentView('roguelikesquad');
+                                      beginCoopSetup();
                                   } else if (data.mode === 'coop_resume') {
                                       setCurrentView('roguelikemap');
                                   } else {
@@ -3620,6 +3967,7 @@ export default function App() {
                                   setDifficulty(data.difficulty);
                               } else if (data.type === 'PVP_INIT') {
                                   setIsCoopMode(false);
+                                  setFairDuelMode(data.fairDuel !== false);
                                   setRemoteDeck({ chars: data.chars, effs: data.effs });
                               } else if (data.type === 'DECK_SYNC') {
                                   setRemoteDeck({ chars: data.chars, effs: data.effs });
@@ -3629,7 +3977,7 @@ export default function App() {
                                           updateRunContextForSquad(next);
                                           // Der Host verteilt die komplette Squad-Liste an alle Clients, damit jeder dieselbe Signatur berechnet!
                                           if (lobbyModeRef.current === 'host') {
-                                              hostConnsRef.current.forEach(c => { if (c.open) c.send({ type: 'SQUAD_MEMBERS_SYNC', members: next }); });
+                                              hostConnsRef.current.forEach(c => sendNetworkMessage(c, { type: 'SQUAD_MEMBERS_SYNC', members: next }, username));
                                           }
                                           return next;
                                       });
@@ -3645,7 +3993,7 @@ export default function App() {
                                   
                                   // Sende den exakten Count direkt an ALLE Clients
                                   hostConnsRef.current.forEach(c => { 
-                                      if (c.open) c.send({ type: 'LOBBY_READY_COUNT', count: readyCount }); 
+                                      sendNetworkMessage(c, { type: 'LOBBY_READY_COUNT', count: readyCount }, username);
                                   });
                               } else if (data.type === 'START_RL_MATCH') {
                                   setRoguelikeMatchData(data.aiData);
@@ -3691,7 +4039,7 @@ export default function App() {
                               }
                           });
                       });
-                  }} style={{ background: 'transparent', border: '1px solid #00ff44', color: '#00ff44', padding: '2px 6px', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace", fontSize: '0.6rem', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.background='rgba(0,255,100,0.2)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>✓</button>
+                  }} style={{ background: 'transparent', border: '1px solid #00ff44', color: '#00ff44', padding: '2px 6px', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', transition: '0.2s' }} onMouseEnter={e=>e.currentTarget.style.background='rgba(0,255,100,0.2)'} onMouseLeave={e=>e.currentTarget.style.background='transparent'}>✓</button>
                 </div>
               </div>
             )}
@@ -3700,11 +4048,11 @@ export default function App() {
             {incomingTransmission && !isSidebarOpen && (
               <div 
                 className="hud-status-module" 
-                onClick={() => { playSound('click'); setIncomingTransmission(null); setIsSidebarOpen(true); }}
+                onClick={() => { playSound('click'); setIncomingTransmission(null); openNetworkOverlay(); }}
                 style={{ borderColor: 'var(--win)', background: 'rgba(0,229,255,0.15)', padding: '0 15px', marginLeft: '-5px', clipPath: 'none', cursor: 'pointer', boxShadow: '0 0 15px rgba(0,229,255,0.4)' }}
               >
                 <span className="hud-label" style={{ color: 'var(--win)', animation: 'pulse 0.8s infinite' }}>INCOMING</span>
-                <span className="hud-value mono" style={{ fontSize: '0.7rem' }}>{incomingTransmission.sender.toUpperCase()}: {incomingTransmission.text.substring(0, 15)}...</span>
+                <span className="hud-value mono" style={{ fontSize: '0.75rem' }}>{incomingTransmission.sender.toUpperCase()}: {incomingTransmission.text.substring(0, 15)}...</span>
               </div>
             )}
 
@@ -3726,18 +4074,18 @@ export default function App() {
                 }}
               >
                 <span className="hud-label" style={{ color: lobbySelectedMode === 'coop' ? '#bc13fe' : 'var(--win)' }}>LINK</span>
-                <span className="hud-value" style={{ fontSize: '0.7rem', animation: 'pulse 1.5s infinite' }}>LOBBY</span>
+                <span className="hud-value" style={{ fontSize: '0.75rem', animation: 'pulse 1.5s infinite' }}>LOBBY</span>
               </div>
             )}
 
             {/* AGENT MODULE */}
-            <div className="hud-status-module agent" onClick={() => { playSound('click'); setIsSidebarOpen(true); }} title="Ghost Network" style={{ paddingRight: isCoopMode ? '10px' : '20px', clipPath: 'none', marginLeft: '-5px' }}>
+            <div className="hud-status-module agent" onClick={() => { playSound('click'); openNetworkOverlay(); }} title="Ghost Network" style={{ paddingRight: isCoopMode ? '10px' : '20px', clipPath: 'none', marginLeft: '-5px' }}>
               <span className="hud-label">SYS.ID</span>
               <span className="hud-value">{session?.user?.user_metadata?.username || 'UNKNOWN'}</span>
             </div>
             
             {/* NEUES SETTINGS MODUL (Nahtlos ins HUD integriert) */}
-            <div className="hud-status-module" onClick={() => { playSound('click'); setShowSettings(true); }} title="System Settings" 
+            <div className="hud-status-module" onClick={() => { playSound('click'); openSettingsOverlay(); }} title="System Settings"
               style={{ borderLeft: '1px solid rgba(255,255,255,0.1)', cursor: 'pointer', transition: '0.2s', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', paddingRight: '30px', paddingLeft: '15px', marginLeft: '-5px', color: 'rgba(255,255,255,0.4)' }}
               onMouseEnter={e => { e.currentTarget.style.color = 'var(--win)'; e.currentTarget.style.background = 'rgba(0,229,255,0.1)'; }}
               onMouseLeave={e => { e.currentTarget.style.color = 'rgba(255,255,255,0.4)'; e.currentTarget.style.background = 'rgba(10, 10, 15, 0.85)'; }}
@@ -3746,228 +4094,35 @@ export default function App() {
             </div>
           </div>
 
-          {/* LEFT COLUMN: OPERATIONS */}
-          <div className="ops-column">
-            <div className="ops-header">▸ OPERATION_COMMAND_UPLINK</div>
-            
-            <button className="btn-main-op ghost-node-pulse" onClick={() => { playSound('click'); setRunContext('solo'); setCurrentView('ghostnodemenu'); }}>
-              <span className="op-tag">PRIORITÄT 1</span>
-              <div className="op-title">OPERATION: GHOST NODE</div>
-              <div className="op-desc">INFILTRATION & ROGUELIKE RUN</div>
-              <div className="op-status">STATUS: {allRuns.solo ? 'LAUFENDER RUN' : 'BEREIT'}</div>
+          <div className="spotlight-art" aria-hidden="true">
+            <img
+              src={menuBackdropSrc}
+              alt=""
+              onError={handleMenuBackdropError}
+            />
+          </div>
+          <div className="spotlight-scrim" aria-hidden="true" />
+
+          <div className="spotlight-brand" aria-label="Architects of Chaos">
+            <span>AOC</span>
+            <strong>ARCHITECTS OF CHAOS</strong>
+          </div>
+
+          <main className="spotlight-copy">
+            <div className="spotlight-kicker">{preferredRun ? 'RUN AKTIV' : 'ROGUE-LITE'}</div>
+            <h1>GHOST <span>NODE</span></h1>
+            <button className="spotlight-primary" onClick={handleMainAction}>
+              {mainActionLabel} <span aria-hidden="true">→</span>
             </button>
-
-            <div style={{ position: 'relative' }}>
-              <button className="btn-quick-play" style={{ width: '100%' }} onClick={() => { playSound('click'); setShowDifficultySelect(!showDifficultySelect); setShowMultiplayerOptions(false); }}>
-                <span className="op-tag-cyan">OFFLINE</span>
-                <div className="op-title">SYSTEM TRAINING</div>
-                <div className="op-desc">1V1 VS LOKALE KI</div>
-              </button>
-
-              {showDifficultySelect && (
-                <div className="quick-play-dropdown">
-                  {[1, 2, 3, 4].map(level => (
-                    <div key={level} onClick={() => {
-                      playSound('click');
-                      setDifficulty(level);
-                      setShowDifficultySelect(false);
-                      
-                      if (activeDeck.chars.length !== 12 || activeDeck.effs.length !== 3) {
-                        alert(`FEHLER: Dein aktives Deck (${activeDeck?.name || 'Unbekannt'}) ist unvollständig! (Du brauchst 12 Agenten und 3 Taktiken)`);
-                        return;
-                      }
-                      
-                      setCurrentView('match');
-                    }}>
-                      <strong style={{ color: DIFFICULTY_CONFIG[level].color }}>
-                        KI-LEVEL {level}: {DIFFICULTY_CONFIG[level].name}
-                      </strong>
-                      <span style={{ float: 'right' }}>+{DIFFICULTY_CONFIG[level].reward}💳</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* MULTIPLAYER TERMINAL (HUB) - Toggles right side */}
-            <div style={{ position: 'relative', marginTop: '15px' }}>
-              <button 
-                className="btn-quick-play" 
-                style={{ 
-                  width: '100%', 
-                  borderColor: showMultiplayerOptions ? 'var(--win)' : 'var(--r-epi)',
-                  background: showMultiplayerOptions ? 'rgba(0,229,255,0.05)' : 'transparent',
-                  transform: showMultiplayerOptions ? 'translateX(5px)' : 'none'
-                }} 
-                onClick={() => { playSound('click'); setShowMultiplayerOptions(!showMultiplayerOptions); setShowDifficultySelect(false); }}
-              >
-                <span className="op-tag-cyan" style={{ color: showMultiplayerOptions ? 'var(--win)' : 'var(--r-epi)', borderColor: showMultiplayerOptions ? 'var(--win)' : 'var(--r-epi)' }}>P2P LINK</span>
-                <div className="op-title" style={{ fontSize: '1.6rem', color: showMultiplayerOptions ? '#fff' : 'inherit' }}>MULTIPLAYER</div>
-                <div className="op-desc">{showMultiplayerOptions ? 'VERBINDUNGS-KNOTEN GEÖFFNET' : 'HOST & JOIN PROTOCOLS'}</div>
-              </button>
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN: MODULES GRID & TERMINAL */}
-          <div className="modules-side">
-            <style>{`
-              @keyframes shutterSwap {
-                0% { opacity: 1; transform: scaleY(1); filter: brightness(1); }
-                30% { opacity: 0; transform: scaleY(0.01); filter: brightness(3) hue-rotate(90deg); }
-                70% { opacity: 0; transform: scaleY(0.01); filter: brightness(3) hue-rotate(90deg); }
-                100% { opacity: 1; transform: scaleY(1); filter: brightness(1) hue-rotate(0deg); }
-              }
-              .shutter-anim { animation: shutterSwap 0.4s cubic-bezier(0.86, 0, 0.07, 1) forwards; transform-origin: center; }
-              
-              .mp-grid-container { display: flex; flex-direction: column; gap: 12px; height: 100%; justify-content: space-between; }
-              .p2p-blade { position: relative; overflow: hidden; transition: all 0.2s ease-out; padding: 12px 18px; text-align: left; display: flex; flex-direction: column; justify-content: center; background: rgba(0,0,0,0.6); border: 1px solid #333; border-radius: 6px; cursor: pointer; box-shadow: inset 0 0 15px rgba(0,0,0,0.5); min-height: 85px; }
-              .p2p-blade:hover { transform: translateX(6px); }
-              .pvp-blade:hover { background: rgba(0,229,255,0.08); border-color: var(--win); box-shadow: -4px 0 0 var(--win), inset 0 0 20px rgba(0,229,255,0.15); }
-              .coop-blade:hover { background: rgba(188,19,254,0.08); border-color: #bc13fe; box-shadow: -4px 0 0 #bc13fe, inset 0 0 20px rgba(188,19,254,0.15); }
-              .apex-blade:hover { background: rgba(255,0,127,0.08); border-color: var(--apex-pink); box-shadow: -4px 0 0 var(--apex-pink), inset 0 0 20px rgba(255,0,127,0.15); }
-            `}</style>
-            
-            <div style={{ position: 'relative', minHeight: '360px' }}>
-              {!showMultiplayerOptions ? (
-                <div className="modules-grid shutter-anim" key="main-modules">
-                  <div className="module-item mod-blue" onClick={() => { playSound('click'); setCurrentView('inventory'); }}>
-                    <div className="mod-icon">🗃️</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">INVENTAR</div>
-                      <div className="mod-sub">DECK & UPGRADES</div>
-                    </div>
-                    {hasNewCards && <div className="notif-dot" style={{ background: 'var(--win)' }}></div>}
-                  </div>
-                  
-                  <div className="module-item mod-gold" onClick={() => { playSound('click'); setCurrentView('market'); }}>
-                    <div className="mod-icon">🛒</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">SHOP</div>
-                      <div className="mod-sub">PACKS & ASSETS</div>
-                    </div>
-                    {rewardPacks?.length > 0 && <div className="notif-dot" style={{ background: '#bc13fe' }}></div>}
-                  </div>
-                  
-                  <div className="module-item mod-green" onClick={() => { playSound('click'); setCurrentView('missions'); }}>
-                    <div className="mod-icon">📜</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">MISSIONEN</div>
-                      <div className="mod-sub">BOUNTIES & REWARDS</div>
-                    </div>
-                    {hasClaimableMissions && <div className="notif-dot" style={{ background: 'var(--win)' }}></div>}
-                  </div>
-                  
-                  <div className="module-item mod-white" onClick={() => { playSound('click'); setCurrentView('lexicon'); }}>
-                    <div className="mod-icon">📚</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">ARCHIV</div>
-                      <div className="mod-sub">DATENBANK & LORE</div>
-                    </div>
-                  </div>
-                  
-                  <div className="module-item mod-orange" onClick={() => { playSound('click'); setCurrentView('overrides'); }}>
-                    <div className="mod-icon">🛡️</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">ACHIEVEMENTS</div>
-                      <div className="mod-sub">SYSTEM OVERRIDES</div>
-                    </div>
-                    {hasClaimableOverrides && <div className="notif-dot" style={{ background: 'var(--ep)' }}></div>}
-                  </div>
-                  
-                  <div className="module-item mod-pink" onClick={() => { playSound('click'); setCurrentView('leaderboard'); }}>
-                    <div className="mod-icon">🏆</div>
-                    <div className="mod-text-wrap">
-                      <div className="mod-label">RANKING</div>
-                      <div className="mod-sub">GLOBAL LEADERBOARDS</div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="mp-grid-container shutter-anim" key="mp-modules">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,229,255,0.05)', borderBottom: '1px solid var(--win)', padding: '8px 12px', borderRadius: '4px 4px 0 0' }}>
-                     <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--win)', letterSpacing: '4px', textShadow: '0 0 10px rgba(0,229,255,0.5)' }}>▸ PROTOCOL: MULTIPLAYER</div>
-                     <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--win)', animation: 'pulse 1.5s infinite', boxShadow: '0 0 10px var(--win)' }} />
-                  </div>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '15px' }}>
-                      <button className="p2p-blade pvp-blade" onClick={() => { playSound('click'); setLobbySelectedMode('pvp'); startHosting('pvp', null, 2); }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '4px', alignItems: 'center' }}>
-                           <span className="mono" style={{ fontSize: '0.55rem', color: 'var(--win)', background: 'rgba(0,229,255,0.1)', padding: '2px 6px', borderRadius: '2px', border: '1px solid rgba(0,229,255,0.3)' }}>HOST // 2P</span>
-                           <span style={{ fontSize: '1rem' }}>⚔️</span>
-                        </div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.2rem', fontWeight: 900, color: '#fff' }}>NEURAL DUELL</div>
-                        <div className="mono" style={{ fontSize: '0.6rem', color: '#888', marginTop: '2px' }}>KLASSISCHES 1V1 PVP</div>
-                      </button>
-
-                      <button className="p2p-blade coop-blade" onClick={() => { playSound('click'); setLobbySelectedMode('coop'); startHosting('coop', null, 2); }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '4px', alignItems: 'center' }}>
-                           <span className="mono" style={{ fontSize: '0.55rem', color: '#bc13fe', background: 'rgba(188,19,254,0.1)', padding: '2px 6px', borderRadius: '2px', border: '1px solid rgba(188,19,254,0.3)' }}>HOST // 2P</span>
-                           <span style={{ fontSize: '1rem' }}>🔗</span>
-                        </div>
-                        <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.2rem', fontWeight: 900, color: '#fff' }}>SQUAD INFILTRATION</div>
-                        <div className="mono" style={{ fontSize: '0.6rem', color: '#888', marginTop: '2px' }}>CO-OP GHOST NODE RUN</div>
-                      </button>
-                  </div>
-
-                  <button className="p2p-blade apex-blade" style={{ flex: 1 }} onClick={() => { playSound('click'); setLobbySelectedMode('coop'); startHosting('coop', null, 3); }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', marginBottom: '4px', alignItems: 'center' }}>
-                       <span className="mono" style={{ fontSize: '0.55rem', color: 'var(--apex-pink)', background: 'rgba(255,0,127,0.1)', padding: '2px 6px', borderRadius: '2px', border: '1px solid rgba(255,0,127,0.3)' }}>HOST // 3P</span>
-                       <span style={{ fontSize: '1.2rem' }}>🔥</span>
-                    </div>
-                    <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.4rem', fontWeight: 900, color: '#fff' }}>APEX COMMAND</div>
-                    <div className="mono" style={{ fontSize: '0.65rem', color: '#888', marginTop: '2px' }}>MAXIMALE SYSTEMBELASTUNG & OMNIVERSE LOOT</div>
-                  </button>
-
-                  {/* QUICK JOIN BAR */}
-                  <div style={{ display: 'flex', marginTop: 'auto', background: 'rgba(0,0,0,0.8)', border: '1px solid #444', borderRadius: '6px', overflow: 'hidden', height: '48px' }}>
-                    <div className="mono" style={{ padding: '0 15px', background: 'rgba(255,255,255,0.02)', color: '#888', fontSize: '0.9rem', display: 'flex', alignItems: 'center', borderRight: '1px solid #333' }}>{'>_'}</div>
-                    <input 
-                      type="text" 
-                      placeholder="ENTER_REMOTE_ID..." 
-                      value={remotePeerId} 
-                      onChange={e => setRemotePeerId(e.target.value)}
-                      onKeyDown={e => {
-                          if (e.key === 'Enter') {
-                              if (!remotePeerId.trim()) return;
-                              setLobbySelectedMode('coop');
-                              startJoining();
-                              setTimeout(() => connectToHost(), 100);
-                          }
-                      }}
-                      className="mono" 
-                      style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--win)', padding: '0 15px', fontSize: '0.85rem', outline: 'none', textTransform: 'uppercase', letterSpacing: '2px' }} 
-                    />
-                    <button 
-                      onClick={() => {
-                          if (!remotePeerId.trim()) return;
-                          playSound('click');
-                          setLobbySelectedMode('coop');
-                          startJoining();
-                          setTimeout(() => connectToHost(), 100);
-                      }} 
-                      style={{ background: 'rgba(0,229,255,0.1)', color: 'var(--win)', border: 'none', borderLeft: '1px solid #444', padding: '0 20px', fontFamily: "'Roboto Mono', monospace", fontWeight: 900, fontSize: '0.85rem', cursor: 'pointer', transition: '0.2s' }}
-                      onMouseEnter={e => { e.currentTarget.style.background = 'var(--win)'; e.currentTarget.style.color = '#000'; }}
-                      onMouseLeave={e => { e.currentTarget.style.background = 'rgba(0,229,255,0.1)'; e.currentTarget.style.color = 'var(--win)'; }}
-                    >JOIN</button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="live-terminal">
-              <div className="terminal-header">GHOST_NET_TRAFFIC // MONITORING...</div>
-              {systemLogs.map((log, i) => (
-                <div key={i} className="terminal-line">{log}</div>
-              ))}
-            </div>
-          </div>
+            <button className="spotlight-all-modes" onClick={() => setCurrentView('playhub')}>ALLE MODI</button>
+          </main>
         </div>
       )}
 
       {/* SYSTEM OVERRIDES SCREEN */}
       {currentView === 'overrides' && (
          <div style={{ width: '100%', height: '100%' }}>
-            <SystemOverrides credits={credits} username={session?.user?.user_metadata?.username} onOpenShop={() => setCurrentView('market')} metaStats={metaStats} onBack={() => setCurrentView('menu')} onClaim={claimOverride} />
+            <SystemOverrides credits={credits} username={session?.user?.user_metadata?.username} onOpenShop={() => setCurrentView('market')} metaStats={metaStats} onBack={() => navigation.back()} onClaim={claimOverride} />
          </div>
       )}
 
@@ -3975,20 +4130,20 @@ export default function App() {
       <GhostNetwork 
          session={session} 
          isOpen={isSidebarOpen}
-         onClose={() => setIsSidebarOpen(false)}
+         onClose={closeNetworkOverlay}
          conn={conn}
          chatMessages={chatMessages}
          onSendMessage={sendChatMessage}
          onInvite={(targetId, mode) => { 
            if (conn) {
-             setIsSidebarOpen(false);
+             closeNetworkOverlay();
              setConfirmDialog({ 
                message: "ABBRUCH: EIN AKTIVER NEURAL LINK IST BEREITS ETABLIERT.", 
                onConfirm: () => {} 
              });
              return;
            }
-           setIsSidebarOpen(false); 
+           closeNetworkOverlay();
            startHosting(mode, targetId); 
          }}
          onLogout={handleLogout}
@@ -4001,12 +4156,12 @@ export default function App() {
       {toastRequest && (
         <div style={{ position: 'fixed', bottom: '24px', right: '24px', zIndex: 99999, display: 'flex', alignItems: 'center', gap: '15px', padding: '15px 20px', background: 'rgba(5, 5, 8, 0.95)', border: '1px solid #00ff88', borderLeft: '4px solid #00ff88', boxShadow: '0 0 20px rgba(0,255,136,0.2)', pointerEvents: 'all', animation: 'slideInRight 0.3s ease-out' }}>
            <div>
-              <div className="mono" style={{ fontSize: '0.65rem', color: '#00ff88', letterSpacing: '2px', marginBottom: '4px' }}>[SIGNAL INTERCEPTED]</div>
-              <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.1rem', color: '#fff' }}>Agent <b style={{color: '#00ff88'}}>{toastRequest.username}</b> sucht Kontakt.</div>
+              <div className="mono" style={{ fontSize: '0.75rem', color: '#00ff88', letterSpacing: '2px', marginBottom: '4px' }}>[SIGNAL INTERCEPTED]</div>
+              <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.1rem', color: '#fff' }}>Agent <b style={{color: '#00ff88'}}>{toastRequest.username}</b> sucht Kontakt.</div>
            </div>
            <div style={{ display: 'flex', gap: '5px' }}>
-              <button onClick={async () => { playSound('upgrade'); await supabase.from('friendships').update({ status: 'accepted' }).eq('id', toastRequest.id); setToastRequest(null); }} style={{ background: 'rgba(0,255,136,0.1)', border: '1px solid #00ff88', color: '#00ff88', padding: '6px 12px', fontSize: '0.7rem', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace" }}>ACCEPT</button>
-              <button onClick={() => { playSound('click'); setToastRequest(null); }} style={{ background: 'transparent', border: '1px solid #555', color: '#888', padding: '6px 12px', fontSize: '0.7rem', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace" }}>IGNORE</button>
+              <button onClick={async () => { playSound('upgrade'); await supabase.from('friendships').update({ status: 'accepted' }).eq('id', toastRequest.id); setToastRequest(null); }} style={{ background: 'rgba(0,255,136,0.1)', border: '1px solid #00ff88', color: '#00ff88', padding: '6px 12px', fontSize: '0.75rem', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace" }}>ACCEPT</button>
+              <button onClick={() => { playSound('click'); setToastRequest(null); }} style={{ background: 'transparent', border: '1px solid #555', color: '#888', padding: '6px 12px', fontSize: '0.75rem', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace" }}>IGNORE</button>
            </div>
         </div>
       )}
@@ -4026,12 +4181,12 @@ export default function App() {
         }}>
           <span style={{ fontSize: '1.1rem', animation: 'pulse 1.2s infinite' }}>📡</span>
           <span className="mono" style={{
-            fontSize: '0.72rem', letterSpacing: '2px',
+            fontSize: '0.75rem', letterSpacing: '2px',
             color: pendingOutgoingInvite.mode === 'coop' ? 'var(--apex-pink)' : 'var(--win)',
           }}>
             WARTE AUF PARTNER...
           </span>
-          <span className="mono" style={{ fontSize: '0.62rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '1px' }}>
+          <span className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', letterSpacing: '1px' }}>
             {pendingOutgoingInvite.mode === 'coop' ? 'CO-OP' : '1V1'}
           </span>
           <button
@@ -4039,8 +4194,8 @@ export default function App() {
             style={{
               marginLeft: '8px', padding: '4px 10px',
               background: 'rgba(255,0,50,0.1)', border: '1px solid var(--lose)',
-              color: 'var(--lose)', fontFamily: "'Roboto Mono', monospace",
-              fontSize: '0.68rem', letterSpacing: '2px', cursor: 'pointer',
+              color: 'var(--lose)', fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer',
             }}
           >
             ✕ ABBRECHEN
@@ -4054,94 +4209,61 @@ export default function App() {
 
       {/* GLOBAL SETTINGS MODAL */}
       {showSettings && (
-        <div className="settings-overlay active" style={{ zIndex: 1000000 }} onClick={() => setShowSettings(false)}>
-          <div className="settings-box" onClick={e => e.stopPropagation()} style={{ width: isMobile ? '90%' : '400px', maxWidth: '400px', padding: isMobile ? '20px' : '30px' }}>
-            <div className="settings-header">
-              <span>SYSTEM KONFIGURATION</span>
-              <button onClick={() => setShowSettings(false)}>✕</button>
-            </div>
-            <div className="settings-content" style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-              
-              <div className="setting-row" style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                  <label className="mono" style={{ fontSize: '0.7rem' }}>SOUND EFFEKTE</label>
-                  <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--win)' }}>{volSFX}%</span>
-                </div>
-                <input type="range" min="0" max="100" value={volSFX} onChange={(e) => setSFXVol(parseInt(e.target.value))} style={{ width: '100%', accentColor: 'var(--win)' }} />
-              </div>
-
-              <div className="setting-row" style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                  <label className="mono" style={{ fontSize: '0.7rem' }}>HINTERGRUND MUSIK</label>
-                  <span className="mono" style={{ fontSize: '0.7rem', color: 'var(--win)' }}>{volMusic}%</span>
-                </div>
-                <input type="range" min="0" max="100" value={volMusic} onChange={(e) => setMusicVol(parseInt(e.target.value))} style={{ width: '100%', accentColor: 'var(--win)' }} />
-              </div>
-
-              <div className="setting-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px' }}>
-                <label className="mono" style={{ fontSize: '0.7rem' }}>INTERFACE</label>
-                <div className="mono" style={{color:'var(--win)', fontSize: '0.7rem'}}>HOCHLEISTUNG</div>
-              </div>
-
-              <div style={{ marginTop: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <button 
-                  onClick={() => { 
-                    playSound('click'); 
-                    setConfirmDialog({
-                      message: "SYSTEM-ABMELDUNG BESTÄTIGEN?",
-                      onConfirm: () => { supabase.auth.signOut(); setShowSettings(false); }
-                    });
-                  }}
-                  style={{ padding:'12px', background:'rgba(0,229,255,0.1)', border:'1px solid var(--win)', color:'var(--win)', fontFamily:"'Roboto Mono', monospace", cursor:'pointer', transition: '0.2s', fontSize: '0.8rem' }}
-                >
-                  ▸ LOGOUT
-                </button>
-
-                <button 
-                  onClick={() => { 
-                    playSound('click'); 
-                    setConfirmDialog({
-                      message: "WILLST DU DAS SYSTEM WIRKLICH VERLASSEN?",
-                      onConfirm: () => window.close()
-                    });
-                  }}
-                  style={{ padding:'12px', background:'rgba(255,0,85,0.1)', border:'1px solid var(--lose)', color:'var(--lose)', fontFamily:"'Roboto Mono', monospace", cursor:'pointer', transition: '0.2s', fontSize: '0.8rem' }}
-                >
-                  ▸ SPIEL BEENDEN
-                </button>
-              </div>
+        <Dialog title="Einstellungen" ariaLabel="Einstellungen" onClose={closeSettingsOverlay}>
+          <div className="editorial-settings">
+            <label>
+              <span><b>Soundeffekte</b><strong>{volSFX}%</strong></span>
+              <input type="range" min="0" max="100" value={volSFX} onChange={(event) => setSFXVol(parseInt(event.target.value))} />
+            </label>
+            <label>
+              <span><b>Musik</b><strong>{volMusic}%</strong></span>
+              <input type="range" min="0" max="100" value={volMusic} onChange={(event) => setMusicVol(parseInt(event.target.value))} />
+            </label>
+            <div className="editorial-settings__actions">
+              <Button onClick={() => { resetGameHints(); playSound('click'); }}>Hinweise zurücksetzen</Button>
+              <Button onClick={() => {
+                setMetaStats(prev => withOnboarding(prev, { status: 'prologue', step: 0 }));
+                closeSettingsOverlay();
+                navigation.navigate({ area: 'play', screen: 'prologue' });
+              }}>Prolog erneut spielen</Button>
+              <Button onClick={() => {
+                playSound('click');
+                closeSettingsOverlay();
+                setConfirmDialog({ message: 'Möchtest du dich abmelden?', onConfirm: () => { supabase.auth.signOut(); closeSettingsOverlay(); } });
+              }}>Abmelden</Button>
+              <Button variant="danger" onClick={() => {
+                playSound('click');
+                closeSettingsOverlay();
+                setConfirmDialog({ message: 'Möchtest du das Spiel beenden?', onConfirm: () => window.close() });
+              }}>Spiel beenden</Button>
             </div>
           </div>
-        </div>
+        </Dialog>
       )}
 
       {/* NATIVE SYSTEM WARNING DIALOG */}
       {confirmDialog && (
-        <div className="settings-overlay active" style={{ zIndex: 2000001, background: 'rgba(5,0,10,0.85)' }} onClick={() => setConfirmDialog(null)}>
-          <div className="glass-panel animate-panel-in" style={{ width: isMobile ? '90%' : '400px', maxWidth: '400px', padding: isMobile ? '20px' : '30px', textAlign: 'center', borderColor: 'var(--lose)', boxShadow: '0 0 40px rgba(255,0,85,0.3)' }} onClick={e => e.stopPropagation()}>
-            <div className="mono" style={{ color: 'var(--lose)', fontSize: '0.7rem', letterSpacing: '4px', marginBottom: '15px' }}>⚠️ SYSTEM WARNING ⚠️</div>
-            <div className="mono" style={{ color: '#fff', fontSize: '1.1rem', marginBottom: '30px', lineHeight: '1.4' }}>{confirmDialog.message}</div>
-            
-            <div style={{ display: 'flex', gap: '15px', width: '100%', justifyContent: 'center' }}>
-              <button className="menu-btn" style={{ flex: 1, margin: 0, borderColor: '#444', color: '#888' }} onClick={() => { playSound('click'); setConfirmDialog(null); }}>
-                ABBRECHEN
-              </button>
-              <button className="menu-btn btn-danger" style={{ flex: 1, margin: 0 }} onClick={() => { playSound('upgrade'); confirmDialog.onConfirm(); setConfirmDialog(null); }}>
-                BESTÄTIGEN
-              </button>
-            </div>
-          </div>
-        </div>
+        <Dialog
+          title="Bitte bestätigen"
+          ariaLabel="Bestätigung"
+          onClose={closeConfirmDialog}
+          actions={(
+            <>
+              <Button onClick={() => { playSound('click'); setConfirmDialog(null); }}>Abbrechen</Button>
+              <Button variant="danger" onClick={() => { playSound('upgrade'); confirmDialog.onConfirm(); setConfirmDialog(null); }}>Bestätigen</Button>
+            </>
+          )}
+        >
+          <p>{confirmDialog.message}</p>
+        </Dialog>
       )}
 
       {/* GLOBALES NEWS TICKER (Sichtbar und durchlaufend in allen Hub-Menüs) */}
-      {['menu', 'inventory', 'market', 'missions', 'lexicon', 'overrides', 'leaderboard', 'stats'].includes(currentView) && (
+      {['inventory', 'market', 'missions', 'lexicon', 'overrides', 'leaderboard', 'stats'].includes(currentView) && (
         <NewsTicker characters={cardsData.characters} />
       )}
 
-      {/* MOBILE OPTIMIZATION START: CyberCursor nur auf Desktop/Nicht-Touch-Geräten */}
-      {!isTouchDevice && <CyberCursor />}
-      {/* MOBILE OPTIMIZATION END */}
+      </Suspense>
     </div>
   );
 }

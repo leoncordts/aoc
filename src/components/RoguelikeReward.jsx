@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import Card from './Card';
 import { playSound } from '../logic/audio';
 import cardsData from '../data/cards.json'; // NEU: Für Artwork-Lookup
+import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
+import { deriveSeed, seededShuffle } from '../logic/random';
 
 // ── Components ──────────────────────────────────────────────────
 function Corners({ color='var(--win)', size=8 }) {
@@ -18,30 +20,12 @@ function CyberConfetti() {
     <div style={{position:'absolute', inset:0, overflow:'hidden', pointerEvents:'none'}}>
       {[...Array(30)].map((_, i) => (
         <div key={i} className="cyber-confetti" style={{
-          left: `${Math.random()*100}%`, top: `-10px`,
-          background: colors[Math.floor(Math.random()*colors.length)],
-          animationDelay: `${Math.random()*0.5}s`,
-          animationDuration: `${1 + Math.random()*1}s`
+          left: `${(i * 37) % 100}%`, top: `-10px`,
+          background: colors[i % colors.length],
+          animationDelay: `${((i * 17) % 50) / 100}s`,
+          animationDuration: `${1 + ((i * 23) % 100) / 100}s`
         }}/>
       ))}
-    </div>
-  );
-}
-
-function StepDot({ active, done, label }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
-      <div style={{
-        width: '28px', height: '28px', borderRadius: '50%',
-        background: done ? 'var(--win)' : active ? 'rgba(0,229,255,0.15)' : 'rgba(0,0,0,0.5)',
-        border: `2px solid ${done ? 'var(--win)' : active ? 'var(--win)' : '#2a3a4a'}`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: done ? '#000' : active ? 'var(--win)' : '#3a4a5a',
-        fontSize: '0.7rem', fontWeight: 700,
-      }}>
-        {done ? '✓' : active ? '▸' : '○'}
-      </div>
-      <div className="mono" style={{ fontSize: '0.5rem', letterSpacing: '1px', color: active ? 'var(--win)' : '#3a4a5a' }}>{label}</div>
     </div>
   );
 }
@@ -62,7 +46,9 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   const pods = [
     { label: 'AVATAR HP', value: `${hpUpdate.next} / ${hpUpdate.max}`, icon: '❤️', color: hpPct > 25 ? 'var(--win)' : 'var(--lose)', delay: 0.1 },
     { label: 'SKILL POINTS (SP)', value: `+${loot.sp}`, icon: '⏫', color: '#bc13fe', delay: 0.2 },
-    { label: 'CREDITS OBTAINED', value: `+${loot.credits} 💳`, icon: '💳', color: 'var(--ep)', delay: 0.3 },
+    { label: 'CREDITS OBTAINED', value: `+${loot.credits} CR`, icon: 'CR', color: 'var(--ep)', delay: 0.3 },
+    { label: 'GHOST EXPERIENCE', value: `+${loot.xp || 0} XP`, icon: '◈', color: '#d58aff', delay: 0.4 },
+    { label: loot.flawless ? 'FLAWLESS SCORE' : 'NODE SCORE', value: `+${loot.score || 0}`, icon: loot.flawless ? '✦' : '⌁', color: loot.flawless ? '#00ff88' : '#ffffff', delay: 0.5 },
   ];
   if (loot.pack) pods.push({
     label: 'PACK REWARD', value: loot.pack.name || 'DATA CACHE', icon: '📦', color: 'var(--apex-pink)', delay: 0.4
@@ -75,8 +61,8 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
       {/* Title panel */}
       <div className="glass-panel animate-panel-in" style={{ borderColor: 'var(--win)', padding: '30px 40px', textAlign: 'center', width: '100%', maxWidth: '760px', position: 'relative' }}>
         <Corners color="var(--win)" size={10}/>
-        <div className="mono" style={{ fontSize: '0.7rem', color: 'rgba(0,229,255,0.4)', letterSpacing: '5px', marginBottom: '8px' }}>▸ CONFLICT RESOLVED</div>
-        <h1 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 900, color: '#fff', letterSpacing: '8px', margin: '0 0 8px', textShadow: '0 0 30px rgba(0,229,255,0.5)', textTransform: 'uppercase' }}>
+        <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(0,229,255,0.4)', letterSpacing: '5px', marginBottom: '8px' }}>▸ CONFLICT RESOLVED</div>
+        <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 900, color: '#fff', letterSpacing: '8px', margin: '0 0 8px', textShadow: '0 0 30px rgba(0,229,255,0.5)', textTransform: 'uppercase' }}>
           SEKTOR {sector} - NODE {node} CLEARED
         </h1>
         <div className="mono" style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.6)' }}>GHOST PROTOCOL STATUS: ONLINE</div>
@@ -87,7 +73,7 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
         {pods.map((pod, i) => (
           <div key={i} className="glass-panel animate-panel-in" style={{ borderColor: `${pod.color}55`, padding: '18px 14px', textAlign: 'center', animationDelay: `${pod.delay}s`, position: 'relative' }}>
             <Corners color={`${pod.color}66`} size={6}/>
-            <div className="mono" style={{ fontSize: '0.48rem', color: `${pod.color}aa`, letterSpacing: '2px', marginBottom: '8px' }}>{pod.label}</div>
+            <div className="mono" style={{ fontSize: '0.75rem', color: `${pod.color}aa`, letterSpacing: '2px', marginBottom: '8px' }}>{pod.label}</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
               <span style={{ fontSize: '1.4rem' }}>{pod.icon}</span>
               <span className="mono" style={{ fontWeight: 900, fontSize: '1.1rem', color: pod.color, letterSpacing: '1px' }}>{pod.value}</span>
@@ -101,9 +87,9 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
         <div className="glass-panel animate-panel-in" style={{ borderColor: 'var(--apex-pink)', borderLeft: '4px solid var(--apex-pink)', padding: '14px 24px', maxWidth: '500px', width: '100%', display: 'flex', alignItems: 'center', gap: '16px', animationDelay: '0.5s', background: 'rgba(255,0,127,0.06)' }}>
           <span style={{ fontSize: '2rem' }}>📦</span>
           <div>
-            <div className="mono" style={{ fontSize: '0.55rem', color: 'var(--apex-pink)', letterSpacing: '3px', marginBottom: '3px' }}>PACK REWARD ERHALTEN</div>
-            <div style={{ fontFamily: "'Rajdhani',sans-serif", fontWeight: 700, fontSize: '1.1rem', color: '#fff' }}>{loot.pack.name || 'DATA CACHE'}</div>
-            <div className="mono" style={{ fontSize: '0.5rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>Wird automatisch zu deinen Gratis-Packs hinzugefügt</div>
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--apex-pink)', letterSpacing: '3px', marginBottom: '3px' }}>PACK REWARD ERHALTEN</div>
+            <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 700, fontSize: '1.1rem', color: '#fff' }}>{loot.pack.name || 'DATA CACHE'}</div>
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.4)', marginTop: '2px' }}>Wird automatisch zu deinen Gratis-Packs hinzugefügt</div>
           </div>
         </div>
       )}
@@ -142,13 +128,26 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
 
   const finishPhase1 = (pickedCard) => {
       // Jede abgelegte Karte bekommt eine einzigartige ID, damit niemand beim First-Come-First-Serve die falsche Karte sniped
-      const rem = draftCards.filter(c => c?.name !== pickedCard?.name).map(c => ({ ...c, instId: Math.random().toString(36).substring(2,9) }));
+      const rem = draftCards
+        .filter(c => c?.name !== pickedCard?.name)
+        .map((c, index) => ({
+          ...c,
+          instId: deriveSeed(
+            roguelikeRun?.seed ?? 0,
+            'draft-leftover',
+            roguelikeRun?.sector,
+            roguelikeRun?.node,
+            pickedCard?.name,
+            c?.name,
+            index,
+          ).toString(36),
+        }));
       if (isCoop) {
           if (broadcast) {
               setCollectedLeftovers(prev => [...prev, ...rem]);
               setPhase1Readies(prev => prev + 1);
           } else if (conn) {
-              conn.send({ type: 'DRAFT_PHASE_1_DONE', remaining: rem });
+              sendNetworkMessage(conn, { type: 'DRAFT_PHASE_1_DONE', remaining: rem }, conn.peer);
           }
           setStep(3); // Waiting screen
       } else {
@@ -161,7 +160,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
           if (broadcast) {
               setPhase2Readies(prev => prev + 1);
           } else if (conn) {
-              conn.send({ type: 'DRAFT_PHASE_2_DONE' });
+              sendNetworkMessage(conn, { type: 'DRAFT_PHASE_2_DONE' }, conn.peer);
           }
           setStep(6); // Syncing screen
       }
@@ -170,7 +169,9 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
   // Network Listener
   useEffect(() => {
     if (!conn || !isCoop) return;
-    const handleData = (data) => {
+    const handleData = (incoming) => {
+      const data = validateNetworkMessage(incoming);
+      if (!data) return;
       if (data.type === 'DRAFT_PHASE_1_DONE') {
           if (broadcast) { 
               setCollectedLeftovers(prev => [...prev, ...data.remaining]);
@@ -221,14 +222,23 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
       const delay = allReady ? 100 : 45000; // 45 Sekunden Timeout für AFK-Spieler
 
       const timer = setTimeout(() => {
-          const combined = [...collectedLeftovers].sort(() => Math.random() - 0.5);
+          const stableLeftovers = [...collectedLeftovers].sort((a, b) =>
+            String(a?.instId || '').localeCompare(String(b?.instId || ''))
+          );
+          const combined = seededShuffle(
+            stableLeftovers,
+            roguelikeRun?.seed ?? 0,
+            'shared-pool',
+            roguelikeRun?.sector,
+            roguelikeRun?.node,
+          );
           broadcast({ type: 'SHARED_POOL', pool: combined });
           setSharedPool(combined);
           setStep(4);
       }, delay);
 
       return () => clearTimeout(timer);
-  }, [phase1Readies, broadcast, squadSize, collectedLeftovers]);
+  }, [phase1Readies, broadcast, squadSize, collectedLeftovers, roguelikeRun?.seed, roguelikeRun?.sector, roguelikeRun?.node]);
 
   // FIX: Host Finish Reward Phase mit 30s Auto-Proceed Timeout
   useEffect(() => {
@@ -311,7 +321,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             finishPhase2();
         }
     } else {
-        conn.send({ type: 'CLAIM_CARD', card, claimer: conn.peer });
+        sendNetworkMessage(conn, { type: 'CLAIM_CARD', card, claimer: conn.peer }, conn.peer);
     }
   };
 
@@ -468,7 +478,6 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
   // ── LEVEL-UP ANIMATION OVERLAY ──────────────────────────────────────────
   if (levelUpCard) {
     const { card, fromLevel, toLevel } = levelUpCard;
-    const isIn     = levelUpPhase >= 1;
     const isClimax = levelUpPhase >= 2;
     return (
       <div style={{
@@ -489,7 +498,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
         {/* Radiale Partikel */}
         {isClimax && Array.from({length: 16}).map((_, i) => {
           const angle = (i / 16) * 360;
-          const dist = 160 + Math.random() * 80;
+          const dist = 160 + ((i * 29) % 80);
           const tx = `${Math.cos(angle * Math.PI/180) * dist}px`;
           const ty = `${Math.sin(angle * Math.PI/180) * dist}px`;
           return (
@@ -563,7 +572,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
         {/* Kartenname */}
         <div style={{
           marginTop: '16px',
-          fontFamily: "'Rajdhani',sans-serif", fontSize: '1.1rem', fontWeight: 700,
+          fontFamily: "'Barlow Condensed',sans-serif", fontSize: '1.1rem', fontWeight: 700,
           color: 'rgba(255,255,255,0.5)', letterSpacing: '3px',
           opacity: isClimax ? 1 : 0, transition: 'opacity 0.3s 0.3s',
         }}>
@@ -629,7 +638,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 background: 'linear-gradient(90deg, rgba(0,229,255,0.18) 0%, rgba(0,229,255,0.08) 100%)',
                 border: '2px solid var(--win)',
                 color: '#fff',
-                fontFamily: "'Roboto Mono', monospace",
+                fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '1.15rem', fontWeight: 900, letterSpacing: '8px',
                 cursor: 'pointer',
                 boxShadow: '0 0 40px rgba(0,229,255,0.25), 0 0 80px rgba(0,229,255,0.1), inset 0 0 20px rgba(0,229,255,0.08)',
@@ -683,7 +692,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             {sharedPool.length === 0 ? (
                 <div className="mono" style={{ alignSelf: 'center', color: '#444', fontSize: '1.5rem', letterSpacing: '4px' }}>[ POOL IST LEER ]</div>
             ) : (
-                sharedPool.map((c, i) => {
+                sharedPool.map((c) => {
                   return (
                     <div key={c.instId} onClick={() => pickResidual(c)} 
                          style={{ width: '280px', height: '392px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-10px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
@@ -692,7 +701,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                           <Card card={c} context="hand" />
                         </div>
                       </div>
-                      <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.7rem', letterSpacing: '2px', opacity: 0.8 }}>KLICK ZUM ÜBERNEHMEN</div>
+                      <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.75rem', letterSpacing: '2px', opacity: 0.8 }}>KLICK ZUM ÜBERNEHMEN</div>
                     </div>
                   );
                 })
@@ -705,7 +714,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
               style={{
                 width: '240px', padding: '18px 0',
                 background: 'rgba(0,0,0,0.6)', border: '1px solid #444',
-                color: '#888', fontFamily: "'Roboto Mono', monospace",
+                color: '#888', fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '0.9rem', fontWeight: 700, letterSpacing: '4px',
                 cursor: 'pointer', transition: 'all 0.2s',
                 clipPath: 'polygon(10px 0%, 100% 0%, calc(100% - 10px) 100%, 0% 100%)',
@@ -724,7 +733,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 background: 'linear-gradient(90deg, rgba(255,215,0,0.18) 0%, rgba(255,215,0,0.08) 100%)',
                 border: '2px solid var(--ep)',
                 color: '#fff',
-                fontFamily: "'Roboto Mono', monospace",
+                fontFamily: "'IBM Plex Mono', monospace",
                 fontSize: '1.1rem', fontWeight: 900, letterSpacing: '6px',
                 cursor: 'pointer',
                 boxShadow: '0 0 40px rgba(255,215,0,0.2), inset 0 0 20px rgba(255,215,0,0.08)',
@@ -739,7 +748,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 animation: 'shimmerBtn 2.5s ease-in-out infinite',
                 pointerEvents: 'none',
               }} />
-              ♻ RECYCLE FÜR +50 💳
+              RECYCLE FÜR +50 CR
             </button>
           </div>
         </div>
@@ -770,7 +779,7 @@ function AugmentStage({ augments, onSelect }) {
       <div className="glass-panel animate-panel-in" style={{ borderColor: '#bc13fe', padding: '40px', maxWidth: '800px', width: '100%', background: 'rgba(5, 2, 14, 0.95)' }}>
         <Corners color="#bc13fe" size={12}/>
         <div className="mono" style={{ fontSize: '0.8rem', color: '#bc13fe', letterSpacing: '6px', marginBottom: '15px' }}>▸ SECTOR BOSS DEFEATED</div>
-        <h1 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: '2.5rem', fontWeight: 900, color: '#fff', letterSpacing: '4px', margin: '0 0 20px 0', textShadow: '0 0 30px rgba(188,19,254,0.3)' }}>
+        <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: '2.5rem', fontWeight: 900, color: '#fff', letterSpacing: '4px', margin: '0 0 20px 0', textShadow: '0 0 30px rgba(188,19,254,0.3)' }}>
           NEURAL AUGMENTATION
         </h1>
         <p className="mono" style={{ color: '#ccc', fontSize: '0.9rem', lineHeight: '1.6', marginBottom: '40px' }}>
@@ -797,7 +806,7 @@ function TranscendenceStage({ onEndless, onExit }) {
       <div className="glass-panel animate-panel-in" style={{ borderColor: 'var(--ep)', padding: '40px', maxWidth: '600px', background: 'rgba(5, 2, 14, 0.95)' }}>
         <Corners color="var(--ep)" size={12}/>
         <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--ep)', letterSpacing: '6px', marginBottom: '15px' }}>▸ SYSTEM LIMIT REACHED</div>
-        <h1 style={{ fontFamily: "'Rajdhani',sans-serif", fontSize: '3rem', fontWeight: 900, color: '#fff', letterSpacing: '4px', margin: '0 0 20px 0', textShadow: '0 0 30px rgba(255,215,0,0.3)' }}>
+        <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: '3rem', fontWeight: 900, color: '#fff', letterSpacing: '4px', margin: '0 0 20px 0', textShadow: '0 0 30px rgba(255,215,0,0.3)' }}>
           TRANSCENDENCE
         </h1>
         <p className="mono" style={{ color: '#ccc', fontSize: '0.9rem', lineHeight: '1.6', marginBottom: '40px' }}>

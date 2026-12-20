@@ -12,8 +12,41 @@ if (isMisconfigured) {
   );
 }
 
-// Wenn Env-Variablen fehlen: Mock-Client der nie crasht
-// → App zeigt trotzdem den Auth-Screen (oder fällt auf Guest-Modus zurück)
+function createMockQuery() {
+  const emptyResult = Promise.resolve({ data: null, error: null });
+  const query = {
+    select: () => query,
+    insert: () => query,
+    update: () => query,
+    upsert: () => query,
+    delete: () => query,
+    eq: () => query,
+    neq: () => query,
+    in: () => query,
+    order: () => query,
+    limit: () => query,
+    single: () => emptyResult,
+    maybeSingle: () => emptyResult,
+    then: (resolve, reject) => emptyResult.then(resolve, reject),
+  };
+  return query;
+}
+
+function createMockChannel() {
+  const channel = {
+    on: () => channel,
+    subscribe: callback => {
+      queueMicrotask(() => callback?.('SUBSCRIBED'));
+      return channel;
+    },
+    track: () => Promise.resolve({ status: 'ok' }),
+    presenceState: () => ({}),
+    unsubscribe: () => Promise.resolve({ status: 'ok' }),
+  };
+  return channel;
+}
+
+// Wenn Env-Variablen fehlen: vollständiger No-op-Client für den Offline-Modus.
 const mockClient = {
   auth: {
     getSession:          () => Promise.resolve({ data: { session: null }, error: null }),
@@ -23,11 +56,9 @@ const mockClient = {
     signOut:             () => Promise.resolve({}),
     getUser:             () => Promise.resolve({ data: { user: null } }),
   },
-  from: () => ({
-    select:  () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
-    insert:  () => Promise.resolve({ error: null }),
-    update:  () => ({ eq: () => Promise.resolve({ error: null }) }),
-  }),
+  from: () => createMockQuery(),
+  channel: () => createMockChannel(),
+  removeChannel: () => Promise.resolve({ status: 'ok' }),
 };
 
 export const supabase = isMisconfigured

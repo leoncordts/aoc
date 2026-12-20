@@ -208,8 +208,8 @@ const UpgradeCard = memo(function UpgradeCard({ group, isUpgrading, onInitiateUp
              borderLeft: `3px solid ${canUpgradeToL2 ? 'var(--win)' : '#333'}`,
            }}>
              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-               <span className="mono" style={{ fontSize: '0.58rem', color: canUpgradeToL2 ? 'var(--win)' : '#555', letterSpacing: '2px' }}>LVL 1 → 2</span>
-               <span className="mono" style={{ fontSize: '0.65rem', fontWeight: 'bold', color: canUpgradeToL2 ? 'var(--win)' : '#444' }}>
+               <span className="mono" style={{ fontSize: '0.75rem', color: canUpgradeToL2 ? 'var(--win)' : '#555', letterSpacing: '2px' }}>LVL 1 → 2</span>
+               <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 'bold', color: canUpgradeToL2 ? 'var(--win)' : '#444' }}>
                  {Math.min(countL1, 3)}/3 LVL-1
                </span>
              </div>
@@ -231,14 +231,14 @@ const UpgradeCard = memo(function UpgradeCard({ group, isUpgrading, onInitiateUp
              borderLeft: `3px solid ${canUpgradeToL3 ? '#bc13fe' : '#333'}`,
            }}>
              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-               <span className="mono" style={{ fontSize: '0.58rem', color: canUpgradeToL3 ? '#bc13fe' : '#555', letterSpacing: '2px' }}>LVL 2 → 3 ★</span>
-               <span className="mono" style={{ fontSize: '0.65rem', fontWeight: 'bold', color: canUpgradeToL3 ? '#bc13fe' : '#444' }}>
+               <span className="mono" style={{ fontSize: '0.75rem', color: canUpgradeToL3 ? '#bc13fe' : '#555', letterSpacing: '2px' }}>LVL 2 → 3 ★</span>
+               <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 'bold', color: canUpgradeToL3 ? '#bc13fe' : '#444' }}>
                  {Math.min(countL2, 3)}/3 LVL-2
                </span>
              </div>
              <TrackBar current={countL2} color={canUpgradeToL3 ? '#bc13fe' : '#333'} />
              {!canUpgradeToL3 && (
-               <span className="mono" style={{ fontSize: '0.52rem', color: '#444', letterSpacing: '1px', marginTop: '2px' }}>
+               <span className="mono" style={{ fontSize: '0.75rem', color: '#444', letterSpacing: '1px', marginTop: '2px' }}>
                  Noch {3 - Math.min(countL2, 3)} LVL-2 Kopie{3 - Math.min(countL2, 3) !== 1 ? 'n' : ''} benötigt
                </span>
              )}
@@ -253,7 +253,7 @@ const UpgradeCard = memo(function UpgradeCard({ group, isUpgrading, onInitiateUp
          {canSell && (
             <button className="btn-act" style={{ width: '100%', borderLeftColor: 'var(--ep)' }} onClick={(e) => onSell(main.name, isEffect, e)}>
                <span className="act-title">VERKAUFEN</span>
-               <span className="act-cost mono" style={{ color: 'var(--ep)' }}>+{sellValue}💳</span>
+               <span className="act-cost mono" style={{ color: 'var(--ep)' }}>+{sellValue} CR</span>
             </button>
          )}
 
@@ -391,25 +391,27 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
   const safeInv = Array.isArray(inventory) ? inventory : [];
 
   // NEU: Fraktionen für die Synergie im Deck Builder live berechnen (Array-sicher)
-  const activeFactionsCounts = {};
-  safeChars.forEach(c => {
-    if (c && c.faction && c.type !== 'effect') {
+  const activeFactions = useMemo(() => {
+    const counts = {};
+    safeChars.forEach(c => {
+      if (c && c.faction && c.type !== 'effect') {
         const facs = Array.isArray(c.faction) ? c.faction : [c.faction];
         facs.forEach(f => {
-            const fac = f.trim().toUpperCase();
-            activeFactionsCounts[fac] = (activeFactionsCounts[fac] || 0) + 1;
+          const fac = f.trim().toUpperCase();
+          counts[fac] = (counts[fac] || 0) + 1;
         });
-    }
-  });
-  const activeFactions = Object.keys(activeFactionsCounts).filter(f => activeFactionsCounts[f] >= 3);
+      }
+    });
+    return Object.keys(counts).filter(f => counts[f] >= 3);
+  }, [safeChars]);
 
-  const stats = {
+  const stats = useMemo(() => ({
         apexAnomaly: safeChars.filter(c => c.type === 'apex' || c.type === 'anomaly').length,
         legacy: safeChars.filter(c => c.type === 'legacy').length,
         legendary: safeChars.filter(c => getRarityClass(c.gti) === 'rarity-legendary' && c.type !== 'apex' && c.type !== 'legacy' && c.type !== 'anomaly').length,
         epic: safeChars.filter(c => getRarityClass(c.gti) === 'rarity-epic' && c.type !== 'apex' && c.type !== 'legacy' && c.type !== 'anomaly').length,
         rare: safeChars.filter(c => getRarityClass(c.gti) === 'rarity-rare' && c.type !== 'apex' && c.type !== 'legacy' && c.type !== 'anomaly').length
-      };
+      }), [safeChars]);
 
       // FIX: Stale Closure Workaround für hoch-optimierte MiniCards
       const activeEditIdRef = React.useRef(activeEditId);
@@ -686,10 +688,10 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
       )}
 
       {/* HEADER: HUD STATUS BAR (Stack Design) */}
-      <div style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', zIndex: 1000 }}>
+      <div className="inventory-hud-stack" style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px', zIndex: 1000 }}>
         
         {/* ZEILE 1: GLOBAL HUD (Genaue Kopie vom Hauptmenü) */}
-        <div style={{ display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', alignItems: 'stretch' }}>
+        <div className="legacy-global-hud" style={{ display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', alignItems: 'stretch' }}>
           <div className="hud-status-module funds" onClick={() => { playSound('click'); onOpenShop && onOpenShop(); }} title="Shop öffnen" style={{ cursor: 'pointer', transition: '0.3s' }}>
             <span className="hud-label">CREDITS</span>
             <span className="hud-value">{credits ?? 0}</span>
@@ -765,7 +767,7 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
            </div>
          )}
          <div className="ops-header" style={{ fontSize: '1.4rem', color: mode === 'deck' ? 'var(--win)' : 'var(--ep)', textShadow: `0 0 10px ${mode === 'deck' ? 'var(--win)' : 'var(--ep)'}` }}>
-            [ {mode === 'deck' ? 'INVENTORY & DECK-BUILDER' : 'UPGRADE LABORATORY'} ]
+            {mode === 'deck' ? 'INVENTAR' : 'UPGRADE LAB'}
          </div>
          <div className="mono" style={{ fontSize: '0.8rem', color: '#aaa', letterSpacing: '1px' }}>
             // EXTRACTED ASSETS: <span style={{ color: 'var(--win)' }}>{currentCollected} / {totalCardsInGame}</span> LOGGED
@@ -797,13 +799,13 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
                          {decks.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                        </select>
                        {activeEditDeck.isActive ? (
-                         <span className="mono" style={{ color: 'var(--win)', fontSize: '0.7rem', padding: '4px 8px', border: '1px solid var(--win)', background: 'rgba(0,229,255,0.1)', letterSpacing: '1px' }}>[ LINK ACTIVE ]</span>
+                         <span className="mono" style={{ color: 'var(--win)', fontSize: '0.75rem', padding: '4px 8px', border: '1px solid var(--win)', background: 'rgba(0,229,255,0.1)', letterSpacing: '1px' }}>[ LINK ACTIVE ]</span>
                        ) : (
-                         <button className="mono btn-settings-trigger" style={{ color: '#888', border: '1px dashed #555', padding: '4px 8px', fontSize: '0.7rem', margin: 0 }} onClick={setAsActive} onMouseEnter={e => e.currentTarget.style.color='var(--win)'} onMouseLeave={e => e.currentTarget.style.color='#888'}>[ INITIALIZE LINK ]</button>
+                         <button className="mono btn-settings-trigger" style={{ color: '#888', border: '1px dashed #555', padding: '4px 8px', fontSize: '0.75rem', margin: 0 }} onClick={setAsActive} onMouseEnter={e => e.currentTarget.style.color='var(--win)'} onMouseLeave={e => e.currentTarget.style.color='#888'}>[ INITIALIZE LINK ]</button>
                        )}
                      </div>
                      
-                     <div className="mono" style={{ display: 'flex', gap: '15px', fontSize: '0.65rem', color: '#666', marginTop: '4px' }}>
+                     <div className="mono" style={{ display: 'flex', gap: '15px', fontSize: '0.75rem', color: '#666', marginTop: '4px' }}>
                        <span style={{ cursor: 'pointer', transition: '0.2s' }} onClick={createNewDeck} onMouseEnter={e => e.currentTarget.style.color='#fff'} onMouseLeave={e => e.currentTarget.style.color='#666'}>[+] NEU</span>
                        <span style={{ cursor: 'pointer', transition: '0.2s' }} onClick={renameDeck} onMouseEnter={e => e.currentTarget.style.color='#fff'} onMouseLeave={e => e.currentTarget.style.color='#666'}>[✎] UMBENENNEN</span>
                        {decks.length > 1 && <span style={{ cursor: 'pointer', transition: '0.2s' }} onClick={deleteDeck} onMouseEnter={e => e.currentTarget.style.color='var(--lose)'} onMouseLeave={e => e.currentTarget.style.color='#666'}>[×] LÖSCHEN</span>}
@@ -811,19 +813,19 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
                    </div>
 
                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
-                     <div className="mono" style={{ display: 'flex', gap: '15px', fontSize: '0.65rem', marginTop: '4px' }}>
+                     <div className="mono" style={{ display: 'flex', gap: '15px', fontSize: '0.75rem', marginTop: '4px' }}>
                        <span style={{ cursor: 'pointer', color: 'var(--win)', transition: '0.2s' }} onClick={autoFill} onMouseEnter={e => e.currentTarget.style.textShadow='0 0 5px var(--win)'} onMouseLeave={e => e.currentTarget.style.textShadow='none'}>&gt;_ AUTO-FILL</span>
                        <span style={{ cursor: 'pointer', color: '#888', transition: '0.2s' }} onClick={clearDeck} onMouseEnter={e => {e.currentTarget.style.color='var(--lose)'; e.currentTarget.style.textShadow='0 0 5px var(--lose)';}} onMouseLeave={e => {e.currentTarget.style.color='#888'; e.currentTarget.style.textShadow='none';}}>&gt;_ CLEAR</span>
                      </div>
                      <h2 style={{ color: '#fff', letterSpacing: '2px', margin: 0, fontSize: '1.2rem', textAlign: 'right', marginTop: '2px' }}>
                        DECK ({safeChars.length}/12 | {safeEffs.length}/3)
                      </h2>
-                     {isDeckValid ? <span className="mono" style={{ color: 'var(--win)', fontSize: '0.65rem', letterSpacing: '1px' }}>SYS.READY ✓</span> : <span className="mono" style={{ color: 'var(--lose)', fontSize: '0.65rem', letterSpacing: '1px' }}>INCOMPLETE ⚠</span>}
+                     {isDeckValid ? <span className="mono" style={{ color: 'var(--win)', fontSize: '0.75rem', letterSpacing: '1px' }}>SYS.READY ✓</span> : <span className="mono" style={{ color: 'var(--lose)', fontSize: '0.75rem', letterSpacing: '1px' }}>INCOMPLETE ⚠</span>}
                    </div>
                  </div>
 
                  {/* HUD REQUIREMENTS */}
-                 <div style={{ display: 'flex', gap: '15px', fontSize: '0.6rem', color: '#555', flexWrap: 'wrap', marginTop: '20px', fontFamily: "'Roboto Mono', monospace" }}>
+                 <div style={{ display: 'flex', gap: '15px', fontSize: '0.75rem', color: '#555', flexWrap: 'wrap', marginTop: '20px', fontFamily: "'IBM Plex Mono', monospace" }}>
                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                      <span style={{ color: '#888' }}>APEX/ANO:</span>
                      <div style={{ display: 'flex', gap: '3px' }}>
@@ -868,13 +870,13 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
               <div style={{ display: 'flex', gap: '0', marginBottom: '20px', borderBottom: '1px solid #333' }}>
                 <button
                   onClick={() => { playSound('click'); setDeckTab('chars'); }}
-                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: deckTab === 'chars' ? '2px solid #888' : '2px solid transparent', color: deckTab === 'chars' ? '#fff' : '#555', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
+                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: deckTab === 'chars' ? '2px solid #888' : '2px solid transparent', color: deckTab === 'chars' ? '#fff' : '#555', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
                 >
                   CHARAKTERE ({safeChars.length}/12)
                 </button>
                 <button
                   onClick={() => { playSound('click'); setDeckTab('taktiken'); }}
-                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: deckTab === 'taktiken' ? `2px solid var(--eff-col)` : '2px solid transparent', color: deckTab === 'taktiken' ? 'var(--eff-col)' : '#555', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
+                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: deckTab === 'taktiken' ? `2px solid var(--eff-col)` : '2px solid transparent', color: deckTab === 'taktiken' ? 'var(--eff-col)' : '#555', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
                 >
                   TAKTIKEN ({safeEffs.length}/3)
                 </button>
@@ -941,7 +943,7 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
                     
                     {/* NEU: ALLES GESEHEN BUTTON */}
                     {safeInv.some(c => c.isNew) && (
-                      <span className="mono" style={{ cursor: 'pointer', color: 'var(--eff-col)', fontSize: '0.7rem', display: 'flex', alignItems: 'center', padding: '0 10px', transition: '0.2s', marginLeft: 'auto' }} onClick={() => {
+                      <span className="mono" style={{ cursor: 'pointer', color: 'var(--eff-col)', fontSize: '0.75rem', display: 'flex', alignItems: 'center', padding: '0 10px', transition: '0.2s', marginLeft: 'auto' }} onClick={() => {
                          playSound('click');
                          setInventory(prev => prev.map(c => ({...c, isNew: false})));
                          setDecks(prev => prev.map(d => ({ ...d, chars: d.chars.map(c => ({...c, isNew: false})), effs: d.effs.map(c => ({...c, isNew: false})) })));
@@ -958,13 +960,13 @@ export default function Inventory({ inventory = [], setInventory, decks = [], se
               <div style={{ display: 'flex', gap: '0', marginBottom: '20px', borderBottom: '1px solid #333' }}>
                 <button
                   onClick={() => { playSound('click'); setPoolTab('chars'); }}
-                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: poolTab === 'chars' ? '2px solid #888' : '2px solid transparent', color: poolTab === 'chars' ? '#fff' : '#555', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
+                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: poolTab === 'chars' ? '2px solid #888' : '2px solid transparent', color: poolTab === 'chars' ? '#fff' : '#555', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
                 >
                   CHARAKTERE ({uniqueInvChars.length})
                 </button>
                 <button
                   onClick={() => { playSound('click'); setPoolTab('taktiken'); }}
-                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: poolTab === 'taktiken' ? `2px solid var(--eff-col)` : '2px solid transparent', color: poolTab === 'taktiken' ? 'var(--eff-col)' : '#555', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
+                  style={{ flex: 1, padding: '8px', background: 'transparent', border: 'none', borderBottom: poolTab === 'taktiken' ? `2px solid var(--eff-col)` : '2px solid transparent', color: poolTab === 'taktiken' ? 'var(--eff-col)' : '#555', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px', cursor: 'pointer', transition: '0.2s' }}
                 >
                   TAKTIKEN ({uniqueInvEffs.length})
                 </button>

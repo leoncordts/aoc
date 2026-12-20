@@ -1,0 +1,329 @@
+/* Character-card overhaul: keeps the original silhouette while removing persistent noise. */
+.character-card-overhaul-host {
+  --faction-color: #6f7780;
+}
+
+.character-card-overhaul-host > .card-edge {
+  background: var(--faction-color) !important;
+  opacity: 0.9;
+}
+
+.card-ui.character-card-overhaul {
+  padding: 0;
+  background: #060708 !important;
+  border: 1px solid color-mix(in srgb, var(--faction-color) 72%, #d8d2c7 28%) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.9) !important;
+  animation: none !important;
+}
+
+.character-card-overhaul .card-photo-frame {
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 78% !important;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%) !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%) !important;
+}
+
+.character-card-overhaul .card-photo-frame img {
+  filter: saturate(0.7) contrast(1.12) brightness(0.9) !important;
+}
+
+.character-card-overhaul .card-foil,
+.character-card-overhaul .card-scanlines,
+.character-card-overhaul .type-badge,
+.character-card-overhaul .card-title,
+.character-card-overhaul .c-center-visual,
+.character-card-overhaul .card-micro-data,
+.character-card-overhaul .gti-label,
+.character-card-overhaul .gti-bracket {
+  display: none !important;
+}
+
+.character-card-overhaul .card-glare {
+  opacity: 0;
+  background: radial-gradient(
+    farthest-corner circle at var(--x, 50%) var(--y, 50%),
+    color-mix(in srgb, var(--faction-color) 14%, transparent) 0%,
+    transparent 42%
+  );
+}
+
+.character-card-overhaul-host:hover .character-card-overhaul .card-glare {
+  opacity: 1;
+}
+
+.character-card-overhaul .card-header {
+  position: absolute;
+  top: 54px;
+  left: 57px;
+  right: 72px;
+  z-index: 24;
+  margin: 0;
+  pointer-events: none;
+}
+
+.character-card-overhaul .card-info {
+  min-width: 0;
+}
+
+.character-card-overhaul .card-name {
+  overflow: hidden;
+  color: #eee9df !important;
+  font-family: var(--font-display), sans-serif !important;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 12px #000, 0 0 20px #000 !important;
+}
+
+.character-card-overhaul .rating-corner {
+  top: 15px;
+  right: 16px;
+  min-width: 48px;
+  padding: 0;
+  border: 0;
+  clip-path: none;
+  background: transparent;
+  text-align: right;
+  isolation: isolate;
+}
+
+.character-card-overhaul .rating-corner::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 27px;
+  height: 27px;
+  border-top: 2px solid var(--faction-color);
+  border-right: 2px solid var(--faction-color);
+  opacity: 0.9;
+  z-index: -1;
+}
+
+.character-card-overhaul .rating-corner .gti-value {
+  color: #f2eee5 !important;
+  font-family: var(--font-display), sans-serif !important;
+  font-size: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  -webkit-text-stroke: 1px rgba(0, 0, 0, 0.35);
+  text-shadow: 0 2px 0 #000, 0 5px 18px rgba(0, 0, 0, 0.95);
+}
+
+.character-card-overhaul .faction-icon-badge {
+  position: absolute;
+  top: 98px;
+  left: 0;
+  z-index: 25;
+  display: grid;
+  width: 39px;
+  height: 43px;
+  place-items: center;
+  border: 1px solid var(--faction-color) !important;
+  border-left: 0 !important;
+  border-radius: 0 !important;
+  background: rgba(4, 5, 6, 0.94) !important;
+  color: var(--faction-color) !important;
+  box-shadow: none !important;
+  font-size: 19px;
+  pointer-events: none;
+}
+
+.character-card-overhaul .vertical-faction-tab {
+  position: absolute;
+  top: 141px;
+  bottom: auto;
+  left: 0;
+  z-index: 24;
+  display: flex;
+  width: 39px;
+  max-height: 202px;
+  padding: 12px 0;
+  align-items: center;
+  border: 0 !important;
+  border-right: 1px solid color-mix(in srgb, var(--faction-color) 65%, transparent) !important;
+  border-radius: 0 !important;
+  background: rgba(4, 5, 6, 0.84) !important;
+  box-shadow: none !important;
+  color: var(--faction-color) !important;
+  font-family: var(--font-ui), monospace !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.04em !important;
+  text-shadow: none !important;
+  text-orientation: upright;
+  text-transform: uppercase;
+  writing-mode: vertical-rl;
+  transform: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+}
+
+.character-card-overhaul .vertical-faction-tab > span {
+  color: inherit !important;
+}
+
+.character-card-overhaul .card-stats {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  left: 53px;
+  z-index: 40;
+  display: grid;
+  width: auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 48px;
+  gap: 7px 8px;
+}
+
+.character-card-overhaul .card-stat {
+  position: relative;
+  min-width: 0;
+  padding: 7px 8px 6px;
+  overflow: hidden;
+  border: 1px solid rgba(238, 233, 223, 0.17) !important;
+  border-radius: 2px !important;
+  background: rgba(5, 6, 8, 0.88) !important;
+  box-shadow: none !important;
+  transform: none;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.character-card-overhaul .card-stat:not(.selected-player):not(.selected-ai):hover {
+  border-color: color-mix(in srgb, var(--faction-color) 72%, #eee9df 28%) !important;
+  background: rgba(9, 11, 14, 0.96) !important;
+  transform: translateY(-1px);
+}
+
+.character-card-overhaul .card-stat.selected-player,
+.character-card-overhaul .card-stat.selected-ai {
+  border-color: #eee9df !important;
+  background: var(--faction-color) !important;
+  color: #050607 !important;
+  box-shadow: 0 0 0 2px #050607, 0 0 0 3px var(--faction-color) !important;
+  transform: translateY(-2px) scale(1.015);
+  animation: card-stat-lock-in 180ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.character-card-overhaul .card-stat.selected-ai {
+  --faction-color: #b94a45;
+}
+
+.character-card-overhaul .card-stat.is-locked {
+  border-color: var(--lose) !important;
+  background: color-mix(in srgb, var(--lose) 20%, #050607 80%) !important;
+  cursor: not-allowed !important;
+  opacity: 0.62;
+}
+
+.character-card-overhaul .card-stat.selected-player::after,
+.character-card-overhaul .card-stat.selected-ai::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.75;
+}
+
+@keyframes card-stat-lock-in {
+  0% { transform: translateY(0) scale(0.96); }
+  65% { transform: translateY(-3px) scale(1.035); }
+  100% { transform: translateY(-2px) scale(1.015); }
+}
+
+.character-card-overhaul .stat-header {
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.character-card-overhaul .card-stat-term {
+  display: block;
+  min-width: 0;
+  flex: 1;
+  cursor: help;
+  color: #aaa7a0 !important;
+  font-family: var(--font-ui), monospace !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.035em !important;
+  line-height: 1;
+  text-decoration: none !important;
+}
+
+.character-card-overhaul .card-stat-term::after {
+  display: none !important;
+  content: none !important;
+}
+
+.character-card-overhaul .card-stat-category {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: inherit !important;
+  font: inherit !important;
+  letter-spacing: inherit !important;
+  white-space: nowrap;
+}
+
+.character-card-overhaul .card-stat-icon {
+  width: 12px;
+  flex: 0 0 12px;
+  color: inherit !important;
+  font-size: 12px !important;
+  text-align: center;
+}
+
+.character-card-overhaul .card-stat b {
+  color: #f0ece4 !important;
+  font-family: var(--font-display), sans-serif !important;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.character-card-overhaul .card-stat.selected-player :is(.card-stat-term, .card-stat-category, .card-stat-icon, b),
+.character-card-overhaul .card-stat.selected-ai :is(.card-stat-term, .card-stat-category, .card-stat-icon, b) {
+  color: #050607 !important;
+}
+
+.character-card-overhaul .stat-bar-bg {
+  height: 2px;
+  border-radius: 0;
+  background: rgba(238, 233, 223, 0.14) !important;
+}
+
+.character-card-overhaul .stat-bar-fill {
+  border-radius: 0;
+  box-shadow: none !important;
+}
+
+.character-card-overhaul .card-stat.selected-player .stat-bar-bg,
+.character-card-overhaul .card-stat.selected-ai .stat-bar-bg {
+  background: rgba(5, 6, 7, 0.22) !important;
+}
+
+.character-card-overhaul .card-stat.selected-player .stat-bar-fill,
+.character-card-overhaul .card-stat.selected-ai .stat-bar-fill {
+  background: #050607 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-card-overhaul .card-stat {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -330,7 +330,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
       <div className={`gn-sidebar-backdrop ${isOpen ? 'open' : ''}`} onClick={onClose} />
       
       {/* Sidebar Container */}
-      <div className={`gn-sidebar ${isOpen ? 'open' : ''}`} style={{ fontFamily: "'Roboto Mono', monospace", overflow: 'visible', isolation: 'isolate' }}>
+      <div className={`gn-sidebar ${isOpen ? 'open' : ''}`} style={{ fontFamily: "'IBM Plex Mono', monospace", overflow: 'visible', isolation: 'isolate' }}>
         
         {/* ── SIDE-OUT PANEL (Dossier & Global Comms) ── */}
         {/* MOBILE OPTIMIZATION START: Auf Mobile = Fullscreen-Overlay statt Side-Out */}
@@ -367,7 +367,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                  <div>
                    <div className="game-title-small" style={{ color: 'var(--ep)' }}>DOSSIER: {inspectedUser.username}</div>
-                   <div className="mono" style={{ fontSize: '0.6rem', color: '#555', letterSpacing: '2px' }}>GTI-SORTED INVENTORY</div>
+                   <div className="mono" style={{ fontSize: '0.75rem', color: '#555', letterSpacing: '2px' }}>GTI-SORTED INVENTORY</div>
                  </div>
                  <button onClick={() => setInspectedUser(null)} style={{ background: 'transparent', border: '1px solid #333', color: '#666', padding: '5px 10px', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.color='#fff'} onMouseLeave={e=>e.target.style.color='#666'}>✕</button>
                </div>
@@ -380,15 +380,15 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                     </div>
                   </div>
                ) : (
-                 <div style={{ height: '280px', border: '1px dashed #222', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333', fontSize: '0.7rem' }}>KEIN AVATAR</div>
+                 <div style={{ height: '280px', border: '1px dashed #222', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#333', fontSize: '0.75rem' }}>KEIN AVATAR</div>
                )}
 
                {/* Sorted Inventory (GTI Descending) */}
-               <div className="mono" style={{ fontSize: '0.7rem', color: 'var(--ep)', letterSpacing: '2px', borderBottom: '1px solid #333', paddingBottom: '5px' }}>▸ KERN-INVENTAR</div>
+               <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--ep)', letterSpacing: '2px', borderBottom: '1px solid #333', paddingBottom: '5px' }}>▸ KERN-INVENTAR</div>
                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '15px' }}>
                  {(inspectedUser.inventory || []).sort((a,b) => (b.gti||0) - (a.gti||0)).map((card, i) => (
                     <div key={i} style={{ position: 'relative', overflow: 'hidden', border: '1px solid #222', background: '#050508', aspectRatio: '5/7' }}>
-                      <div className="mono" style={{ position: 'absolute', top: 2, right: 4, zIndex: 10, fontSize: '0.6rem', color: '#fff', textShadow: '0 0 5px #000' }}>LVL {card.level || 1}</div>
+                      <div className="mono" style={{ position: 'absolute', top: 2, right: 4, zIndex: 10, fontSize: '0.75rem', color: '#fff', textShadow: '0 0 5px #000' }}>LVL {card.level || 1}</div>
                       <div style={{ transform: 'scale(0.33)', transformOrigin: 'top left', pointerEvents: 'none', width: '360px', height: '504px' }}>
                         <Card card={card} context="inventory" />
                       </div>
@@ -404,20 +404,20 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                  <div>
                    <div className="game-title-small" style={{ color: 'var(--win)' }}>COMMS: {activeChatUser.username}</div>
-                   <div className="mono" style={{ fontSize: '0.6rem', color: '#00ff44', letterSpacing: '2px', animation: 'pulse 1.5s infinite' }}>● SECURE DIRECT CHANNEL</div>
+                   <div className="mono" style={{ fontSize: '0.75rem', color: '#00ff44', letterSpacing: '2px', animation: 'pulse 1.5s infinite' }}>● SECURE DIRECT CHANNEL</div>
                  </div>
                  <button onClick={() => setActiveChatUser(null)} style={{ background: 'transparent', border: '1px solid #333', color: '#666', padding: '5px 10px', cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e=>e.target.style.color='#fff'} onMouseLeave={e=>e.target.style.color='#666'}>✕</button>
                </div>
                
                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '12px', paddingRight: '10px' }}>
                  {dmHistory.length === 0 ? (
-                   <div className="mono" style={{ color: '#555', fontSize: '0.7rem', textAlign: 'center', marginTop: '40px' }}>ENCRYPTED HANDSHAKE COMPLETE.<br/>START TRANSMISSION.</div>
+                   <div className="mono" style={{ color: '#555', fontSize: '0.75rem', textAlign: 'center', marginTop: '40px' }}>ENCRYPTED HANDSHAKE COMPLETE.<br/>START TRANSMISSION.</div>
                  ) : (
                    dmHistory.map((msg) => {
                      const isMe = msg.sender_id === myId;
                      return (
                        <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start' }}>
-                         <div className="mono" style={{ fontSize: '0.55rem', color: isMe ? 'var(--win)' : '#888', marginBottom: '2px' }}>
+                         <div className="mono" style={{ fontSize: '0.75rem', color: isMe ? 'var(--win)' : '#888', marginBottom: '2px' }}>
                            {isMe ? session?.user?.user_metadata?.username : activeChatUser.username}
                          </div>
                          <div className="mono" style={{ background: isMe ? 'rgba(0,229,255,0.1)' : 'rgba(255,255,255,0.05)', border: `1px solid ${isMe ? 'rgba(0,229,255,0.3)' : '#333'}`, padding: '8px 12px', fontSize: '0.75rem', color: '#fff', maxWidth: '85%', wordBreak: 'break-word', borderRadius: isMe ? '4px 0 4px 4px' : '0 4px 4px 4px' }}>
@@ -437,11 +437,11 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                     onChange={e => setDmInput(e.target.value)} 
                     onKeyDown={e => { if(e.key === 'Enter') sendDM(); }} 
                     placeholder="// text_eingeben..." 
-                    style={{ flex: 1, background: 'rgba(0,0,0,0.5)', border: '1px solid #444', color: '#fff', padding: '10px', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', outline: 'none' }} 
+                    style={{ flex: 1, background: 'rgba(0,0,0,0.5)', border: '1px solid #444', color: '#fff', padding: '10px', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', outline: 'none' }} 
                  />
                  <button 
                     onClick={sendDM} 
-                    style={{ background: 'var(--win)', border: 'none', color: '#000', padding: '0 15px', fontWeight: 'bold', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace" }}
+                    style={{ background: 'var(--win)', border: 'none', color: '#000', padding: '0 15px', fontWeight: 'bold', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace" }}
                  >
                     SEND
                  </button>
@@ -470,7 +470,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
               <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--win)', animation: 'pulse 1.5s infinite' }} />
               <div className="mono" style={{ fontSize: '0.75rem', color: 'var(--win)', letterSpacing: '2px' }}>NEURAL LINK: ACTIVE</div>
             </div>
-            <button onClick={() => { onDisconnect(); setActiveTab('friends'); }} style={{ background: 'rgba(255,0,50,0.1)', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '4px 10px', fontSize: '0.65rem', fontFamily: "'Roboto Mono', monospace", cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e => e.target.style.background = 'rgba(255,0,50,0.2)'} onMouseLeave={e => e.target.style.background = 'rgba(255,0,50,0.1)'}>
+            <button onClick={() => { onDisconnect(); setActiveTab('friends'); }} style={{ background: 'rgba(255,0,50,0.1)', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '4px 10px', fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace", cursor: 'pointer', transition: '0.2s' }} onMouseEnter={e => e.target.style.background = 'rgba(255,0,50,0.2)'} onMouseLeave={e => e.target.style.background = 'rgba(255,0,50,0.1)'}>
               TERMINATE LINK ✕
             </button>
           </div>
@@ -489,13 +489,13 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                   background: isActive ? `rgba(${tab.key === 'friends' ? '255,215,0' : tab.key === 'signals' ? '0,255,136' : tab.key === 'records' ? '255,0,127' : '0,229,255'},0.06)` : 'transparent',
                   border: 'none', borderBottom: isActive ? `2px solid ${tab.accent}` : '2px solid transparent',
                   color: isActive ? tab.accent : '#3a3a4a',
-                  fontFamily: "'Roboto Mono', monospace", fontSize: '0.65rem', letterSpacing: '2px',
+                  fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '2px',
                   cursor: 'pointer', transition: 'all 0.2s', position: 'relative',
                 }}
               >
                 {tab.label}
                 {tab.count !== null && (
-                  <span style={{ marginLeft: '4px', fontSize: '0.55rem', color: isActive ? tab.accent : '#2a2a3a', background: isActive ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)', padding: '1px 5px', borderRadius: '2px' }}>
+                  <span style={{ marginLeft: '4px', fontSize: '0.75rem', color: isActive ? tab.accent : '#2a2a3a', background: isActive ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.04)', padding: '1px 5px', borderRadius: '2px' }}>
                     {tab.count}
                   </span>
                 )}
@@ -512,18 +512,18 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
             <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
                <div className="mono" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '10px', borderBottom: '1px solid rgba(0,229,255,0.2)' }}>
                  <span style={{ fontSize: '0.75rem', color: 'var(--win)', letterSpacing: '2px' }}>▸ ENCRYPTED COMMS</span>
-                 <span style={{ fontSize: '0.6rem', color: '#00ff44', animation: 'pulse 1.5s infinite' }}>● LIVE</span>
+                 <span style={{ fontSize: '0.75rem', color: '#00ff44', animation: 'pulse 1.5s infinite' }}>● LIVE</span>
                </div>
                
                <div style={{ flex: 1, overflowY: 'auto', padding: '15px 0', display: 'flex', flexDirection: 'column', gap: '12px' }}>
                  {chatMessages.length === 0 ? (
-                   <div className="mono" style={{ color: '#555', fontSize: '0.7rem', textAlign: 'center', marginTop: '20px' }}>SECURE CHANNEL ESTABLISHED...</div>
+                   <div className="mono" style={{ color: '#555', fontSize: '0.75rem', textAlign: 'center', marginTop: '20px' }}>SECURE CHANNEL ESTABLISHED...</div>
                  ) : (
                    chatMessages.map((msg, i) => {
                      const isMe = msg.sender === session?.user?.user_metadata?.username;
                      return (
                        <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start' }}>
-                         <div className="mono" style={{ fontSize: '0.55rem', color: isMe ? 'var(--win)' : '#888', marginBottom: '2px' }}>{msg.sender.toUpperCase()}</div>
+                         <div className="mono" style={{ fontSize: '0.75rem', color: isMe ? 'var(--win)' : '#888', marginBottom: '2px' }}>{msg.sender.toUpperCase()}</div>
                          <div className="mono" style={{ background: isMe ? 'rgba(0,229,255,0.1)' : 'rgba(255,255,255,0.05)', border: `1px solid ${isMe ? 'rgba(0,229,255,0.3)' : '#333'}`, padding: '8px 12px', fontSize: '0.75rem', color: '#fff', maxWidth: '85%', wordBreak: 'break-word', borderRadius: isMe ? '4px 0 4px 4px' : '0 4px 4px 4px' }}>
                            {msg.text}
                          </div>
@@ -541,11 +541,11 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                     onChange={e => setChatInput(e.target.value)} 
                     onKeyDown={e => { if(e.key === 'Enter' && chatInput.trim()) { playSound('click'); onSendMessage(chatInput.trim()); setChatInput(''); } }} 
                     placeholder="// text_eingeben..." 
-                    style={{ flex: 1, background: 'rgba(0,0,0,0.5)', border: '1px solid #444', color: '#fff', padding: '10px', fontFamily: "'Roboto Mono', monospace", fontSize: '0.75rem', outline: 'none' }} 
+                    style={{ flex: 1, background: 'rgba(0,0,0,0.5)', border: '1px solid #444', color: '#fff', padding: '10px', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', outline: 'none' }} 
                  />
                  <button 
                     onClick={() => { if(chatInput.trim()) { playSound('click'); onSendMessage(chatInput.trim()); setChatInput(''); } }} 
-                    style={{ background: 'var(--win)', border: 'none', color: '#000', padding: '0 15px', fontWeight: 'bold', cursor: 'pointer', fontFamily: "'Roboto Mono', monospace" }}
+                    style={{ background: 'var(--win)', border: 'none', color: '#000', padding: '0 15px', fontWeight: 'bold', cursor: 'pointer', fontFamily: "'IBM Plex Mono', monospace" }}
                  >
                     SEND
                  </button>
@@ -558,7 +558,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {friends.length === 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', marginTop: '60px', opacity: 0.4 }}>
-                  <div className="mono" style={{ color: '#333', fontSize: '0.7rem', letterSpacing: '3px' }}>KEINE AGENTEN IM SQUAD</div>
+                  <div className="mono" style={{ color: '#333', fontSize: '0.75rem', letterSpacing: '3px' }}>KEINE AGENTEN IM SQUAD</div>
                 </div>
               ) : (
                 [...friends].sort((a, b) => {
@@ -592,8 +592,8 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                              <div style={{ position: 'absolute', bottom: -2, right: -2, width: 12, height: 12, borderRadius: '50%', background: statusColor, border: '2px solid #050508', boxShadow: status ? `0 0 8px ${statusColor}` : 'none' }} title={status === 'menu' ? 'Online' : (status === 'ingame' ? 'In einer Mission' : 'Offline')} />
                           </div>
                           <div>
-                            <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.15rem', color: isHov ? 'var(--ep)' : (status ? '#fff' : '#888'), fontWeight: 700, letterSpacing: '1px', transition: 'color 0.2s', textShadow: isHov ? '0 0 8px rgba(255,215,0,0.4)' : 'none' }}>{f.username}</div>
-                            <div className="mono" style={{ fontSize: '0.55rem', color: '#555', letterSpacing: '2px', marginTop: '2px' }}>{f.avatar_card?.name || '— NO AVATAR —'}</div>
+                            <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.15rem', color: isHov ? 'var(--ep)' : (status ? '#fff' : '#888'), fontWeight: 700, letterSpacing: '1px', transition: 'color 0.2s', textShadow: isHov ? '0 0 8px rgba(255,215,0,0.4)' : 'none' }}>{f.username}</div>
+                            <div className="mono" style={{ fontSize: '0.75rem', color: '#555', letterSpacing: '2px', marginTop: '2px' }}>{f.avatar_card?.name || '— NO AVATAR —'}</div>
                           </div>
                         </div>
 
@@ -601,7 +601,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                           <button
                             onClick={(e) => { e.stopPropagation(); openComms(f); }}
                             title="Direct Comms"
-                            style={{ background: 'transparent', border: 'none', color: isHov ? '#00ff88' : '#444', fontFamily: "'Roboto Mono', monospace", fontSize: '0.6rem', letterSpacing: '1px', cursor: 'pointer', transition: '0.2s', textDecoration: isHov ? 'underline' : 'none', textUnderlineOffset: '4px' }}
+                            style={{ background: 'transparent', border: 'none', color: isHov ? '#00ff88' : '#444', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', letterSpacing: '1px', cursor: 'pointer', transition: '0.2s', textDecoration: isHov ? 'underline' : 'none', textUnderlineOffset: '4px' }}
                             onMouseEnter={e=>e.target.style.color='#fff'} onMouseLeave={e=>e.target.style.color=isHov ? '#00ff88' : '#444'}
                           >
                             COMMS
@@ -612,7 +612,7 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                           <button
                             onClick={(e) => { e.stopPropagation(); onInvite(f.id, 'lobby'); }}
                             title="Lobby Einladung"
-                            style={{ background: 'rgba(0,229,255,0.05)', border: `1px solid ${isHov ? 'rgba(0,229,255,0.6)' : 'rgba(0,229,255,0.15)'}`, color: 'var(--win)', fontFamily: "'Roboto Mono', monospace", fontSize: '0.58rem', padding: '6px 15px', cursor: 'pointer', transition: '0.2s', boxShadow: isHov ? '0 0 10px rgba(0,229,255,0.15)' : 'none', borderRadius: '4px', fontWeight: 'bold' }}
+                            style={{ background: 'rgba(0,229,255,0.05)', border: `1px solid ${isHov ? 'rgba(0,229,255,0.6)' : 'rgba(0,229,255,0.15)'}`, color: 'var(--win)', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', padding: '6px 15px', cursor: 'pointer', transition: '0.2s', boxShadow: isHov ? '0 0 10px rgba(0,229,255,0.15)' : 'none', borderRadius: '4px', fontWeight: 'bold' }}
                             onMouseEnter={e=>{e.target.style.background='rgba(0,229,255,0.15)'; e.target.style.boxShadow='0 0 12px rgba(0,229,255,0.3)'}} onMouseLeave={e=>{e.target.style.background='rgba(0,229,255,0.05)'; e.target.style.boxShadow=isHov?'0 0 10px rgba(0,229,255,0.15)':'none'}}
                           >
                             📡 INVITE
@@ -632,39 +632,39 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
               
               {/* SUCHE */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                 <div className="mono" style={{ fontSize: '0.7rem', color: '#00ff88', letterSpacing: '2px', borderBottom: '1px solid rgba(0,255,136,0.2)', paddingBottom: '5px' }}>▸ SCAN NETWORK</div>
+                 <div className="mono" style={{ fontSize: '0.75rem', color: '#00ff88', letterSpacing: '2px', borderBottom: '1px solid rgba(0,255,136,0.2)', paddingBottom: '5px' }}>▸ SCAN NETWORK</div>
                  <div style={{ display: 'flex', border: '1px solid rgba(0,255,136,0.3)' }}>
                    <input type="text" value={searchName} onChange={e => setSearchName(e.target.value)} onKeyDown={e => e.key === 'Enter' && searchAgent()} placeholder="// agent_name..." className="mono" style={{ flex: 1, padding: '10px', background: 'rgba(0,0,0,0.8)', border: 'none', color: '#fff', fontSize: '0.75rem', outline: 'none' }} />
-                   <button onClick={searchAgent} style={{ background: 'rgba(0,255,136,0.1)', border: 'none', borderLeft: '1px solid rgba(0,255,136,0.3)', color: '#00ff88', fontFamily: "'Roboto Mono', monospace", fontSize: '0.65rem', padding: '0 15px', cursor: 'pointer', fontWeight: 'bold' }}>SCAN</button>
+                   <button onClick={searchAgent} style={{ background: 'rgba(0,255,136,0.1)', border: 'none', borderLeft: '1px solid rgba(0,255,136,0.3)', color: '#00ff88', fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.75rem', padding: '0 15px', cursor: 'pointer', fontWeight: 'bold' }}>SCAN</button>
                  </div>
-                 {searchMsg && <div className="mono" style={{ color: searchMsg.includes('GEFUNDEN') ? 'var(--win)' : 'var(--ep)', fontSize: '0.65rem' }}>{searchMsg}</div>}
+                 {searchMsg && <div className="mono" style={{ color: searchMsg.includes('GEFUNDEN') ? 'var(--win)' : 'var(--ep)', fontSize: '0.75rem' }}>{searchMsg}</div>}
                  
                  {searchResult && (
                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,255,136,0.05)', border: '1px solid rgba(0,255,136,0.2)' }}>
                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                        <CyberAvatar username={searchResult.username} size={36} />
-                       <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1rem', color: '#fff', fontWeight: 700 }}>{searchResult.username}</div>
+                       <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1rem', color: '#fff', fontWeight: 700 }}>{searchResult.username}</div>
                      </div>
-                     <button onClick={() => sendRequest(searchResult.id)} style={{ background: 'transparent', border: '1px solid #00ff88', color: '#00ff88', padding: '5px 10px', cursor: 'pointer', fontSize: '0.6rem', fontFamily: "'Roboto Mono', monospace" }}>+ ADD</button>
+                     <button onClick={() => sendRequest(searchResult.id)} style={{ background: 'transparent', border: '1px solid #00ff88', color: '#00ff88', padding: '5px 10px', cursor: 'pointer', fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace" }}>+ ADD</button>
                    </div>
                  )}
               </div>
 
               {/* ANFRAGEN */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                 <div className="mono" style={{ fontSize: '0.7rem', color: '#00ff88', letterSpacing: '2px', borderBottom: '1px solid rgba(0,255,136,0.2)', paddingBottom: '5px' }}>▸ INCOMING REQUESTS</div>
+                 <div className="mono" style={{ fontSize: '0.75rem', color: '#00ff88', letterSpacing: '2px', borderBottom: '1px solid rgba(0,255,136,0.2)', paddingBottom: '5px' }}>▸ INCOMING REQUESTS</div>
                  {requests.length === 0 ? (
-                    <div className="mono" style={{ color: '#444', fontSize: '0.65rem', marginTop: '10px' }}>KEINE OFFENEN ANFRAGEN</div>
+                    <div className="mono" style={{ color: '#444', fontSize: '0.75rem', marginTop: '10px' }}>KEINE OFFENEN ANFRAGEN</div>
                  ) : (
                     requests.map(r => (
                       <div key={r.relId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', background: 'rgba(0,255,136,0.05)', border: '1px solid rgba(0,255,136,0.2)' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                            <CyberAvatar username={r.username} size={36} />
-                           <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1rem', color: '#fff', fontWeight: 700 }}>{r.username}</div>
+                           <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1rem', color: '#fff', fontWeight: 700 }}>{r.username}</div>
                         </div>
                         <div style={{ display: 'flex', gap: '5px' }}>
-                          <button onClick={() => acceptRequest(r.relId)} style={{ background: 'transparent', border: '1px solid #00ff88', color: '#00ff88', padding: '5px 10px', cursor: 'pointer', fontSize: '0.6rem', fontFamily: "'Roboto Mono', monospace" }}>✓</button>
-                          <button onClick={() => declineRequest(r.relId)} style={{ background: 'transparent', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '5px 10px', cursor: 'pointer', fontSize: '0.6rem', fontFamily: "'Roboto Mono', monospace" }}>✕</button>
+                          <button onClick={() => acceptRequest(r.relId)} style={{ background: 'transparent', border: '1px solid #00ff88', color: '#00ff88', padding: '5px 10px', cursor: 'pointer', fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace" }}>✓</button>
+                          <button onClick={() => declineRequest(r.relId)} style={{ background: 'transparent', border: '1px solid var(--lose)', color: 'var(--lose)', padding: '5px 10px', cursor: 'pointer', fontSize: '0.75rem', fontFamily: "'IBM Plex Mono', monospace" }}>✕</button>
                         </div>
                       </div>
                     ))
@@ -680,8 +680,8 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                 <div style={{ display: 'flex', alignItems: 'center', gap: '15px', padding: '15px', background: 'rgba(255,0,127,0.05)', border: '1px solid rgba(255,0,127,0.2)', borderRadius: '8px' }}>
                    <CyberAvatar username={session?.user?.user_metadata?.username || 'AGENT'} size={50} />
                    <div>
-                      <div style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.4rem', color: 'var(--apex-pink)', fontWeight: 700, letterSpacing: '2px' }}>{session?.user?.user_metadata?.username || 'AGENT'}</div>
-                      <div className="mono" style={{ fontSize: '0.6rem', color: '#888' }}>ID: {session?.user?.id.split('-')[0]}</div>
+                      <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '1.4rem', color: 'var(--apex-pink)', fontWeight: 700, letterSpacing: '2px' }}>{session?.user?.user_metadata?.username || 'AGENT'}</div>
+                      <div className="mono" style={{ fontSize: '0.75rem', color: '#888' }}>ID: {session?.user?.id.split('-')[0]}</div>
                    </div>
                 </div>
 
@@ -689,14 +689,14 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, overflowY: 'auto', paddingRight: '5px' }}>
                    {!metaStats?.match_history || metaStats.match_history.length === 0 ? (
-                      <div className="mono" style={{ color: '#555', fontSize: '0.7rem', textAlign: 'center', padding: '20px' }}>KEINE DATEN VERFÜGBAR</div>
+                      <div className="mono" style={{ color: '#555', fontSize: '0.75rem', textAlign: 'center', padding: '20px' }}>KEINE DATEN VERFÜGBAR</div>
                    ) : (
                       metaStats.match_history.map(match => (
                          <div key={match.id} className={`gn-match-history-item ${match.result.toLowerCase()}`} style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '10px', background: 'rgba(0,0,0,0.4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                               <div className="mono" style={{ fontSize: '0.6rem', color: '#888' }}>{new Date(match.date).toLocaleString()}</div>
+                               <div className="mono" style={{ fontSize: '0.75rem', color: '#888' }}>{new Date(match.date).toLocaleString()}</div>
                                <div className="mono" style={{ fontSize: '0.75rem', color: '#fff', fontWeight: 'bold' }}>{match.mode}</div>
-                               <div className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,255,255,0.5)' }}>vs {match.opponent}</div>
+                               <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>vs {match.opponent}</div>
                             </div>
                             <div className="mono" style={{ fontSize: '1rem', fontWeight: 900, color: match.result === 'WIN' ? 'var(--win)' : (match.result === 'LOSS' ? 'var(--lose)' : '#888') }}>
                                {match.result}

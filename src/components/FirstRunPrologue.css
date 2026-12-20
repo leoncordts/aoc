@@ -1,0 +1,247 @@
+.prologue.ui-screen {
+  padding: var(--space-4) var(--page-gutter) var(--space-5);
+  overflow: auto;
+}
+
+.prologue .ui-screen__inner {
+  width: min(100%, 96rem);
+}
+
+.prologue-topbar,
+.prologue-resources {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.prologue-topbar {
+  min-height: var(--control-lg);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-brand {
+  font: 800 1.5rem/1 var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.prologue-resources {
+  justify-content: center;
+  min-height: 3.5rem;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-stage {
+  min-height: calc(100vh - 10rem);
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(26rem, 38rem) minmax(13rem, 17rem);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1.5rem, 4vw, 5rem);
+  padding: var(--space-5) 0;
+}
+
+.prologue-card {
+  min-width: 0;
+}
+
+.prologue-card--enemy {
+  opacity: 0.58;
+}
+
+.prologue-decision {
+  align-self: center;
+}
+
+.prologue-kicker {
+  display: block;
+  margin: 0 0 var(--space-2);
+  color: var(--ui-accent);
+  font: 600 var(--type-meta)/1 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.prologue-decision h1,
+.prologue-identity h1 {
+  margin: 0;
+  font: 800 clamp(2.5rem, 5vw, 4.5rem)/0.88 var(--font-display);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+}
+
+.prologue-decision > p,
+.prologue-identity > p {
+  margin: var(--space-3) 0 var(--space-5);
+  color: var(--ui-muted);
+  font: 400 var(--type-body)/1.55 var(--font-ui);
+}
+
+.prologue-control {
+  margin-bottom: var(--space-3);
+}
+
+.prologue-control > span {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--ui-muted);
+  font: 500 var(--type-meta)/1 var(--font-ui);
+}
+
+.prologue-control .ui-choice {
+  min-height: var(--control-lg);
+}
+
+.prologue-control .ui-choice-group[style*='2'] .ui-choice:nth-child(n+3) {
+  min-height: var(--control-sm);
+}
+
+.prologue-preview {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-preview svg {
+  color: var(--ui-accent);
+}
+
+.prologue-preview div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.prologue-preview strong,
+.prologue-preview span,
+.prologue-result__score span,
+.prologue-result__score strong {
+  font: 500 var(--type-meta)/1.4 var(--font-ui);
+}
+
+.prologue-preview span,
+.prologue-result__score span {
+  color: var(--ui-muted);
+}
+
+.prologue-decision > .ui-button,
+.prologue-result > .ui-button,
+.prologue-identity > .ui-button {
+  width: 100%;
+}
+
+.prologue-result {
+  margin-top: var(--space-5);
+}
+
+.prologue-result__score {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-result__score strong {
+  color: var(--ui-paper);
+  font-size: 1rem;
+}
+
+.prologue-result > p {
+  margin: var(--space-4) 0;
+  color: var(--ui-muted);
+  font: 400 var(--type-meta)/1.55 var(--font-ui);
+}
+
+.prologue--identity .ui-screen__inner {
+  min-height: calc(100vh - var(--space-9));
+  display: grid;
+  place-items: center;
+}
+
+.prologue-identity {
+  width: min(100%, 32rem);
+}
+
+.prologue-identity .ui-field {
+  margin-bottom: var(--space-3);
+}
+
+@media (max-width: 80rem) {
+  .prologue-stage {
+    grid-template-columns: minmax(11rem, 14rem) minmax(25rem, 36rem);
+  }
+
+  .prologue-card--enemy {
+    display: none;
+  }
+}
+
+@media (max-width: 56rem) {
+  .prologue-stage {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .prologue-card {
+    display: none;
+  }
+
+  .prologue-resources {
+    justify-content: space-between;
+  }
+}
+
+/* A 720px desktop viewport is a first-class target. Keep the decision and its
+   primary action visible instead of spending the height on decorative cards. */
+@media (max-height: 47.5rem) and (min-width: 57rem) {
+  .prologue.ui-screen {
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+  }
+
+  .prologue-topbar,
+  .prologue-resources {
+    min-height: var(--control-sm);
+  }
+
+  .prologue-stage {
+    min-height: 0;
+    grid-template-columns: minmax(28rem, 40rem);
+    align-items: start;
+    gap: 0;
+    padding: var(--space-2) 0;
+  }
+
+  .prologue-card {
+    display: none;
+  }
+
+  .prologue-decision h1 {
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
+  }
+
+  .prologue-decision > p {
+    margin: var(--space-1) 0 var(--space-2);
+  }
+
+  .prologue-control {
+    margin-bottom: var(--space-2);
+  }
+
+  .prologue-control > span {
+    margin-bottom: var(--space-1);
+  }
+
+  .prologue-control .ui-choice {
+    min-height: var(--control-sm);
+  }
+
+  .prologue-preview {
+    margin: var(--space-2) 0;
+    padding: var(--space-2) 0;
+  }
+}

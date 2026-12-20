@@ -71,7 +71,7 @@ export default function Leaderboard({ credits, username, onOpenShop, onBack }) {
     <div className="screen active" style={{ display: 'block', padding: '60px 30px 30px 30px', overflowY: 'auto' }}>
       
       {/* HUD STATUS BAR (Standard) */}
-      <div style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
+      <div className="legacy-global-hud" style={{ position: 'absolute', top: '15px', right: '35px', display: 'flex', filter: 'drop-shadow(0 0 10px rgba(0,0,0,0.5))', zIndex: 1000 }}>
         <div className="hud-status-module funds" onClick={() => { playSound('click'); if(onOpenShop) onOpenShop(); }} title="Shop öffnen" style={{ cursor: 'pointer', transition: '0.3s' }}>
           <span className="hud-label">CREDITS</span>
           <span className="hud-value">{credits ?? 0}</span>
@@ -88,8 +88,8 @@ export default function Leaderboard({ credits, username, onOpenShop, onBack }) {
 
       <div className="top-bar" style={{ marginBottom: '30px' }}>
         <div>
-          <div className="game-title-small" style={{ color: 'var(--ep)', textShadow: '0 0 15px var(--ep)' }}>🏆 GLOBAL LEADERBOARD</div>
-          <div className="mono" style={{ fontSize: '0.65rem', color: 'rgba(255,215,0,0.5)', letterSpacing: '3px', marginTop: '4px' }}>
+          <div className="game-title-small" style={{ color: 'var(--ep)', textShadow: '0 0 15px var(--ep)' }}>RANGLISTE</div>
+          <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,215,0,0.5)', letterSpacing: '3px', marginTop: '4px' }}>
             ARCHITECTS OF CHAOS // RANKING-SYSTEM
           </div>
         </div>
@@ -106,7 +106,7 @@ export default function Leaderboard({ credits, username, onOpenShop, onBack }) {
                         key={mode} 
                         onClick={() => handleModeSwitch(mode)}
                         style={{
-                            flex: 1, padding: '12px', cursor: 'pointer', fontFamily: "'Rajdhani', sans-serif", fontWeight: 900, letterSpacing: '3px', transition: '0.2s',
+                            flex: 1, padding: '12px', cursor: 'pointer', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 900, letterSpacing: '3px', transition: '0.2s',
                             background: 'transparent',
                             border: 'none',
                             borderBottom: isActive ? '3px solid var(--ep)' : '3px solid transparent',
@@ -129,7 +129,7 @@ export default function Leaderboard({ credits, username, onOpenShop, onBack }) {
                 key={cat.id} 
                 onClick={() => { playSound('click'); setCategory(cat.id); }}
                 style={{
-                  flex: 1, padding: '10px', cursor: 'pointer', fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, letterSpacing: '2px', transition: '0.2s', fontSize: '0.85rem',
+                  flex: 1, padding: '10px', cursor: 'pointer', fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, letterSpacing: '2px', transition: '0.2s', fontSize: '0.85rem',
                   background: isActive ? 'rgba(0,229,255,0.15)' : 'rgba(0,0,0,0.4)',
                   border: `1px solid ${isActive ? 'var(--win)' : '#333'}`,
                   color: isActive ? 'var(--win)' : '#888',
@@ -164,21 +164,21 @@ export default function Leaderboard({ credits, username, onOpenShop, onBack }) {
                   return (
                     <tr key={index}>
                       <td className={`mono ${rankClass}`}>#{index + 1}</td>
-                      <td style={{ fontFamily: "'Rajdhani', sans-serif", fontWeight: 700, fontSize: '1.2rem', color: index === 0 ? 'var(--ep)' : '#fff' }}>
+                      <td style={{ fontFamily: "'Barlow Condensed', sans-serif", fontWeight: 700, fontSize: '1.2rem', color: index === 0 ? 'var(--ep)' : '#fff' }}>
                         {player.username}
                       </td>
                       <td>
                         {player.avatar_card ? (
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
                             <span style={{ color: '#bc13fe', fontWeight: 700, fontSize: '0.9rem' }}>{player.avatar_card.name}</span>
-                            <span className="mono" style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.6rem' }}>GTI {player.avatar_card.gti} // {player.avatar_card.archetype?.toUpperCase()}</span>
+                            <span className="mono" style={{ color: 'rgba(255,255,255,0.3)', fontSize: '0.75rem' }}>GTI {player.avatar_card.gti} // {player.avatar_card.archetype?.toUpperCase()}</span>
                           </div>
                         ) : (
-                          <span className="mono" style={{ color: '#444', fontSize: '0.7rem' }}>KEIN AVATAR</span>
+                          <span className="mono" style={{ color: '#444', fontSize: '0.75rem' }}>KEIN AVATAR</span>
                         )}
                       </td>
                       <td className="mono" style={{ textAlign: 'right', fontWeight: 900, color: index === 0 ? 'var(--ep)' : 'var(--win)', fontSize: '1.1rem', whiteSpace: 'nowrap' }}>
-                        {activeCatObj.format ? activeCatObj.format(player.meta_stats[category]) : player.meta_stats[category].toLocaleString()} <span style={{ fontSize: '0.6rem', opacity: 0.6 }}>{activeCatObj.suffix}</span>
+                        {activeCatObj.format ? activeCatObj.format(player.meta_stats[category]) : player.meta_stats[category].toLocaleString()} <span style={{ fontSize: '0.75rem', opacity: 0.6 }}>{activeCatObj.suffix}</span>
                       </td>
                     </tr>
                   );
