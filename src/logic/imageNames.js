@@ -27,6 +27,12 @@ export function getSafeImageName(name) {
 }
 
 export function getCardImageName(card) {
+  if (card?.imageName) return String(card.imageName).trim().toLowerCase();
   const isEffect = card?.type === 'effect' || card?.buff !== undefined;
   return isEffect ? getSafeImageName(card?.name) : getSmartImageName(card?.name);
+}
+
+/** Porträt einer Person: explizites Bild (z. B. bei Moment-Karten) oder Nachname. */
+export function getPortraitName(card) {
+  return card?.imageName ? String(card.imageName).trim().toLowerCase() : getSmartImageName(card?.name);
 }

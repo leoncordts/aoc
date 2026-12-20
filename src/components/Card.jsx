@@ -10,7 +10,7 @@ import {
   getCombatValueBreakdown,
   getAuraValue,
 } from '../logic/combatEngine';
-import { getSafeImageName, getSmartImageName } from '../logic/imageNames';
+import { getSafeImageName, getPortraitName } from '../logic/imageNames';
 import { playSound } from '../logic/audio';
 import { STAT_META } from '../logic/gameTerms';
 import { GameTerm } from './HelpSystem';
@@ -309,7 +309,7 @@ const Card = memo(function Card({
     : null;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
-  const fileName  = isEffect ? getSafeImageName(card.name) : getSmartImageName(card.name);
+  const fileName  = isEffect ? getSafeImageName(card.name) : getPortraitName(card);
   
   // FIX: Wir erzwingen für Electron immer den relativen Pfad (.)
   const cleanBase = '.';
@@ -342,9 +342,8 @@ const Card = memo(function Card({
   };
 
   // â”€â”€ Titel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-  let displayTitle = card.title;
-  if (isApex)        displayTitle = `${card.year || ''} // ${card.event || card.title || ''}`.toUpperCase();
-  else if (isLegacy) displayTitle = card.year || card.date || card.title;
+  // Bauchbinde: wer ist diese Person? (Titel aus dem Sheet, bei Legacy inkl. Jahreszahl)
+  const displayTitle = card.title || '';
 
   // â”€â”€ RÃ¼ckseiten-Inhalt â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const typeLabel  = isAnomaly ? '⚠  SYSTEM ANOMALY ⚠ '
@@ -387,11 +386,17 @@ const Card = memo(function Card({
               <><span className="cb-hl">EFFEKT:</span>{' '}
               +{getTacticBonus(card, null)} {CAT_CONFIG[getTacticStat(card)]?.name || "Unbekannt"} — Kosten: {getTacticCost(card)}⚡
               {card.syn && <><br/><span className="cb-muted">SIGNATUR +{card.synergyBonus || 6}: {Array.isArray(card.syn) ? card.syn.join(', ') : card.syn.toString()}</span></>}</>
-            ) : (isApex || isAnomaly) && card.passiveBuff ? (
-              <><span className="cb-hl-gold">{isAnomaly ? 'ANOMALY-KOMPETENZ:' : 'PASSIV-KOMPETENZ:'}</span>{' '}
-              +{card.passiveBuff.val} {CAT_CONFIG[card.passiveBuff.stat]?.name}
-              {(card.backText || card.bio) && <><br/><br/>{card.backText || card.bio}</>}</>
-            ) : (card.backText || card.bio || '— Keine weiteren Informationen verfügbar —')}
+            ) : (
+              <>
+                {(isApex || isAnomaly) && card.passiveBuff && (
+                  <><span className="cb-hl-gold">{card.moment ? `${card.moment}:` : (isAnomaly ? 'ANOMALY-AURA:' : 'APEX-AURA:')}</span>{' '}
+                  +{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat]?.name} für deine Hand<br/><br/></>
+                )}
+                {card.bio && <span className="cb-bio">„{card.bio}“</span>}
+                {card.bio && card.backText && <><br/><br/></>}
+                {card.backText || (!card.bio && '— Keine weiteren Informationen verfügbar —')}
+              </>
+            )}
           </div>
           <div className="cb-datapad-footer mono">
             <span>NODE_SYS</span><span>▸¸▸¸▸¸</span><span>AUTH: GRANTED</span>
@@ -581,7 +586,7 @@ const Card = memo(function Card({
                       <div className="card-title" style={!isFailed ? { textShadow:'0 2px 8px rgba(0,0,0,1)' } : {}}>{displayTitle}</div>
                       {(isApex || isAnomaly) && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
                         <div className={`card-aura-chip ${isAnomaly ? 'is-anomaly' : ''}`} title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
-                          <span className="card-aura-chip__kind">{isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura'}</span>
+                          <span className="card-aura-chip__kind">{card.moment || (isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura')}</span>
                           <span className="card-aura-chip__value">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</span>
                         </div>
                       )}

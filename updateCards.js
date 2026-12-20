@@ -27,7 +27,7 @@ import { execFileSync } from 'child_process';
 import { getCardImageName as imageNameFor } from './src/logic/imageNames.js';
 
 // Bildname (ohne Endung) – dieselbe Logik wie im Spiel (src/logic/imageNames.js).
-const getCardImageName = (name, isEffect) => imageNameFor({ name, type: isEffect ? 'effect' : 'std' });
+const getCardImageName = (name, isEffect, imageName) => imageNameFor({ name, type: isEffect ? 'effect' : 'std', imageName });
 
 const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzKlmRan47WB5juYx5_Gd8WaGgbfB_KODYY6Y8K-0fVvgfS_R375kB6ASujd58b6y5DCmMjUx3sgdR/pub?gid=1566842489&single=true&output=csv';
 const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxw5VYdKotZ2hKlM0M2Sfhq2_2Gr5EcKPGWvlggoUK_M9FS5ua2m-ZQaGb0jMfbvX9U/exec';
@@ -106,6 +106,8 @@ function headerToKey(rawHeader) {
   const gameStat = { 'spiel tech': 'game_tech', 'spiel kapital': 'game_capital', 'spiel einfluss': 'game_influence', 'spiel intrige': 'game_intrigue', 'spiel sabotage': 'game_sabotage', 'spiel gewalt': 'game_force' }[key];
   if (gameStat) key = gameStat;
   if (key === 'begründung' || key === 'begruendung') key = 'statNote';
+  if (key === 'bild') key = 'imageName';
+  if (key === 'moment') key = 'moment';
   return key;
 }
 
@@ -221,8 +223,9 @@ function validate(cards, keys, previousCount) {
         errors.push(`${where}: PassiveStat "${card.passiveBuff.stat}" ist keiner der Werte ${STATS.join('/')}.`);
       }
 
-      const img = getCardImageName(card.name, false);
-      if (imageOwners.has(img)) warnings.push(`${where}: Bildname "${img}" kollidiert mit "${imageOwners.get(img)}" – beide Karten zeigen dasselbe Bild.`);
+      const img = getCardImageName(card.name, false, card.imageName);
+      // Moment-Karten teilen sich bewusst das Porträt der Basiskarte
+      if (imageOwners.has(img) && !card.imageName) warnings.push(`${where}: Bildname "${img}" kollidiert mit "${imageOwners.get(img)}" – beide Karten zeigen dasselbe Bild.`);
       else imageOwners.set(img, card.name);
     }
 
@@ -237,7 +240,7 @@ function checkImages(cards) {
   for (const card of cards) {
     const isEffect = card.type === 'effect';
     const dir = isEffect ? path.join(IMG_BASE_DIR, 'effects') : IMG_BASE_DIR;
-    const base = getCardImageName(card.name, isEffect);
+    const base = getCardImageName(card.name, isEffect, card.imageName);
     if (!IMAGE_EXTS.some(ext => fs.existsSync(path.join(dir, base + ext)))) {
       missing.push(`${card.name} → ${path.posix.join(isEffect ? 'photos/effects' : 'photos', base)}.png/.jpg/.jpeg`);
     }
@@ -314,6 +317,25 @@ async function updateCards() {
     fs.rmSync(tmp, { force: true });
   }
 
+  // Schutz vor verrutschten Spalten (z. B. Tab sortiert, aber nicht alle Spalten mitgenommen):
+  // Haben auf einmal viele bestehende Karten fast komplett andere Werte, wird nichts übernommen.
+  if (previous.raw && !FORCE) {
+    try {
+      const before = new Map(JSON.parse(previous.raw).characters.map(card => [card.name, card.stats]));
+      const after = JSON.parse(json).characters;
+      const scrambled = after.filter(card => {
+        const old = before.get(card.name);
+        if (!old || !card.stats) return false;
+        return Object.keys(card.stats).filter(stat => Math.abs((card.stats[stat] ?? 0) - (old[stat] ?? 0)) >= 15).length >= 3;
+      });
+      if (scrambled.length > 15) {
+        errors.push(`${scrambled.length} Karten haben auf einmal völlig andere Werte (z. B. ${scrambled.slice(0, 3).map(card => card.name).join(', ')}). `
+          + 'Vermutlich sind Spalten im Sheet verrutscht (Sortierung?). Falls die Änderung gewollt ist: mit --force ausführen.');
+        return cards;
+      }
+    } catch { /* alte Datei unlesbar: keine Prüfung */ }
+  }
+
   if (json.replace(/\r\n/g, '\n') === (previous.raw || '').replace(/\r\n/g, '\n')) {
     console.log(`✅ Karten unverändert (${characters.length} Charaktere, ${effects.length} Taktik-Karten).`);
   } else {
@@ -356,7 +378,7 @@ async function syncDriveImages(cards) {
     return;
   }
 
-  const expected = new Set((cards || []).map(c => getCardImageName(c.name, c.type === 'effect')));
+  const expected = new Set((cards || []).map(c => getCardImageName(c.name, c.type === 'effect', c.imageName)));
   let downloaded = 0;
 
   for (const file of files) {

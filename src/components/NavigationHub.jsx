@@ -1,7 +1,7 @@
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import cardsData from '../data/cards.json';
-import { getSmartImageName } from '../logic/imageNames';
+import { getPortraitName } from '../logic/imageNames';
 
 const BACKDROP_EXTS = ['.png', '.jpg', '.jpeg'];
 
@@ -13,7 +13,7 @@ function HubBackdrop() {
   });
   const [extIndex, setExtIndex] = useState(0);
   if (!card || extIndex >= BACKDROP_EXTS.length) return null;
-  const src = `${import.meta.env.BASE_URL}photos/${getSmartImageName(card.name)}${BACKDROP_EXTS[extIndex]}`;
+  const src = `${import.meta.env.BASE_URL}photos/${getPortraitName(card)}${BACKDROP_EXTS[extIndex]}`;
   return (
     <div className="nav-hub-backdrop" aria-hidden="true">
       <img src={src} alt="" onError={() => setExtIndex(index => index + 1)} />

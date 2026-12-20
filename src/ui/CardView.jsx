@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { STAT_META } from '../logic/gameTerms';
-import { getSmartImageName } from '../logic/imageNames';
+import { getPortraitName } from '../logic/imageNames';
 import { Stat } from './index';
 
 const EXTENSIONS = ['.png', '.jpg', '.jpeg'];
@@ -12,7 +12,7 @@ export default function CardView({ card, size = 'full', className = '' }) {
   const customArt = card?.customArt;
   const image = customArt
     ? `${base.replace(/\/$/, '')}${customArt.startsWith('.') ? customArt.slice(1) : customArt}`
-    : `${base}photos/${getSmartImageName(card?.name)}${EXTENSIONS[extensionIndex]}`;
+    : `${base}photos/${getPortraitName(card)}${EXTENSIONS[extensionIndex]}`;
   const faction = Array.isArray(card?.faction) ? card.faction.join(' · ') : card?.faction;
 
   return (

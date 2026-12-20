@@ -541,3 +541,30 @@
 @media (prefers-reduced-motion: reduce) {
   .card-ui.character-card-overhaul.type-apex::after { animation: none; opacity: 0; }
 }
+
+/* ── Bauchbinde: wer ist diese Person? ── */
+.character-card-overhaul .card-title {
+  display: block !important;
+  max-width: 100%;
+  margin-top: 6px;
+  overflow: hidden;
+  color: rgb(238 233 223 / 72%) !important;
+  font-family: var(--font-ui), monospace !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-card-overhaul .card-title:empty {
+  display: none !important;
+}
+
+/* Rückseite: Bio als Zitat über dem Text */
+.card-back .cb-bio {
+  color: #f2efe6;
+  font-style: italic;
+}

@@ -1,0 +1,2943 @@
+[
+ {
+  "id": 177,
+  "name": "Stephen Hawking",
+  "type": "std",
+  "oldGti": 78,
+  "stats": {
+   "tech": 79,
+   "capital": 34,
+   "influence": 72,
+   "intrigue": 27,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 54.2,
+  "why": "Weltberühmter Physiker, enorme Strahlkraft, keine Macht über Geld oder Gewalt",
+  "gti": 73
+ },
+ {
+  "id": 176,
+  "name": "Alfred Nobel",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 81,
+   "capital": 83,
+   "influence": 60,
+   "intrigue": 42,
+   "sabotage": 52,
+   "force": 63
+  },
+  "power": 70.8,
+  "why": "Dynamit-Erfinder und Rüstungsindustrieller mit riesigem Vermögen",
+  "gti": 88
+ },
+ {
+  "id": 175,
+  "name": "Joe Biden",
+  "type": "std",
+  "oldGti": 84,
+  "stats": {
+   "tech": 45,
+   "capital": 60,
+   "influence": 72,
+   "intrigue": 63,
+   "sabotage": 38,
+   "force": 83
+  },
+  "power": 67.66666666666667,
+  "why": "US-Präsident: Oberbefehl über das stärkste Militär, solide Netzwerke, wenig Charisma",
+  "gti": 85
+ },
+ {
+  "id": 174,
+  "name": "Kaiser Wilhelm II.",
+  "type": "legacy",
+  "oldGti": 93,
+  "stats": {
+   "tech": 49,
+   "capital": 67,
+   "influence": 65,
+   "intrigue": 49,
+   "sabotage": 45,
+   "force": 82
+  },
+  "power": 66.6,
+  "why": "Deutscher Kaiser mit großer Armee und Flotte vor 1914",
+  "gti": 84
+ },
+ {
+  "id": 173,
+  "name": "Vlad the Impaler",
+  "type": "legacy",
+  "oldGti": 90,
+  "stats": {
+   "tech": 26,
+   "capital": 42,
+   "influence": 49,
+   "intrigue": 52,
+   "sabotage": 60,
+   "force": 78
+  },
+  "power": 58.46666666666667,
+  "why": "Grausamer Fürst, Terror als Herrschaftsmittel, kleines Fürstentum",
+  "gti": 76
+ },
+ {
+  "id": 172,
+  "name": "Pope Francis II.",
+  "type": "legendary",
+  "oldGti": 95,
+  "stats": {
+   "tech": 27,
+   "capital": 70,
+   "influence": 85,
+   "intrigue": 70,
+   "sabotage": 27,
+   "force": 24
+  },
+  "power": 65.2,
+  "why": "Oberhaupt von 1,3 Mrd. Katholiken, Vatikan-Vermögen und Netzwerke",
+  "gti": 83
+ },
+ {
+  "id": 171,
+  "name": "Bill Gates",
+  "type": "legendary",
+  "oldGti": 96,
+  "stats": {
+   "tech": 88,
+   "capital": 88,
+   "influence": 78,
+   "intrigue": 60,
+   "sabotage": 31,
+   "force": 24
+  },
+  "power": 75.4,
+  "why": "Microsoft-Gründer, einer der Reichsten, Stiftung mit globalem Einfluss",
+  "gti": 92
+ },
+ {
+  "id": 170,
+  "name": "König Balduin IV.",
+  "type": "legacy",
+  "oldGti": 89,
+  "stats": {
+   "tech": 27,
+   "capital": 52,
+   "influence": 63,
+   "intrigue": 60,
+   "sabotage": 34,
+   "force": 72
+  },
+  "power": 59.53333333333333,
+  "why": "König von Jerusalem, Feldherr trotz Lepra",
+  "gti": 77
+ },
+ {
+  "id": 169,
+  "name": "Joseph Goebbels",
+  "type": "legacy",
+  "oldGti": 94,
+  "stats": {
+   "tech": 52,
+   "capital": 49,
+   "influence": 85,
+   "intrigue": 67,
+   "sabotage": 78,
+   "force": 45
+  },
+  "power": 71.06666666666666,
+  "why": "Propagandaminister: Medienmacht und Zersetzung der Demokratie",
+  "gti": 88
+ },
+ {
+  "id": 168,
+  "name": "Hermann Göring",
+  "type": "legacy",
+  "oldGti": 95,
+  "stats": {
+   "tech": 52,
+   "capital": 67,
+   "influence": 63,
+   "intrigue": 74,
+   "sabotage": 60,
+   "force": 81
+  },
+  "power": 70.86666666666667,
+  "why": "Luftwaffenchef, Gestapo-Gründer, plünderte Vermögen",
+  "gti": 88
+ },
+ {
+  "id": 167,
+  "name": "Maria Theresia",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 34,
+   "capital": 70,
+   "influence": 76,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 70
+  },
+  "power": 66.13333333333333,
+  "why": "Habsburger Herrscherin, Reformen und Kriege gegen Preußen",
+  "gti": 83
+ },
+ {
+  "id": 166,
+  "name": "Josef Stalin",
+  "type": "legacy",
+  "oldGti": 99,
+  "stats": {
+   "tech": 52,
+   "capital": 60,
+   "influence": 74,
+   "intrigue": 88,
+   "sabotage": 78,
+   "force": 91
+  },
+  "power": 80.93333333333334,
+  "why": "Diktator der Sowjetunion: Geheimpolizei, Säuberungen, Rote Armee",
+  "gti": 97
+ },
+ {
+  "id": 165,
+  "name": "Johannes Paul II.",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 27,
+   "capital": 63,
+   "influence": 88,
+   "intrigue": 72,
+   "sabotage": 42,
+   "force": 24
+  },
+  "power": 65.66666666666666,
+  "why": "Charismatischer Papst, half den Ostblock zu stürzen",
+  "gti": 83
+ },
+ {
+  "id": 164,
+  "name": "Jeanne d’Arc",
+  "type": "legacy",
+  "oldGti": 89,
+  "stats": {
+   "tech": 22,
+   "capital": 24,
+   "influence": 83,
+   "intrigue": 31,
+   "sabotage": 38,
+   "force": 72
+  },
+  "power": 56.599999999999994,
+  "why": "Bauernmädchen, das Armeen begeisterte und anführte",
+  "gti": 75
+ },
+ {
+  "id": 163,
+  "name": "Friedrich der Große",
+  "type": "legacy",
+  "oldGti": 93,
+  "stats": {
+   "tech": 45,
+   "capital": 63,
+   "influence": 70,
+   "intrigue": 60,
+   "sabotage": 34,
+   "force": 85
+  },
+  "power": 67.4,
+  "why": "Preußischer König und Feldherr",
+  "gti": 85
+ },
+ {
+  "id": 162,
+  "name": "Francisco Franco",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 42,
+   "capital": 56,
+   "influence": 63,
+   "intrigue": 70,
+   "sabotage": 63,
+   "force": 81
+  },
+  "power": 67.8,
+  "why": "Spanischer Diktator nach Bürgerkrieg",
+  "gti": 85
+ },
+ {
+  "id": 160,
+  "name": "Vladimir Iljic Lenin",
+  "type": "legacy",
+  "oldGti": 95,
+  "stats": {
+   "tech": 42,
+   "capital": 38,
+   "influence": 81,
+   "intrigue": 81,
+   "sabotage": 88,
+   "force": 74
+  },
+  "power": 76.93333333333332,
+  "why": "Revolutionär, stürzte das Zarenreich",
+  "gti": 93
+ },
+ {
+  "id": 107,
+  "name": "John D. Rockefeller",
+  "type": "legacy",
+  "oldGti": 97,
+  "stats": {
+   "tech": 60,
+   "capital": 91,
+   "influence": 60,
+   "intrigue": 70,
+   "sabotage": 56,
+   "force": 27
+  },
+  "power": 68.46666666666667,
+  "why": "Ölmagnat, reichster Mensch der Geschichte, Monopolist",
+  "gti": 85
+ },
+ {
+  "id": 157,
+  "name": "Bob Iger",
+  "type": "legendary",
+  "oldGti": 90,
+  "stats": {
+   "tech": 67,
+   "capital": 78,
+   "influence": 79,
+   "intrigue": 52,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 66.46666666666667,
+  "why": "Disney-Chef, kontrolliert Film- und Medienimperium",
+  "gti": 84
+ },
+ {
+  "id": 35,
+  "name": "Larry Fink",
+  "type": "legendary",
+  "oldGti": 95,
+  "stats": {
+   "tech": 63,
+   "capital": 91,
+   "influence": 67,
+   "intrigue": 70,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 68.73333333333333,
+  "why": "BlackRock: verwaltet über 10 Billionen Dollar",
+  "gti": 86
+ },
+ {
+  "id": 155,
+  "name": "Larry Page",
+  "type": "legendary",
+  "oldGti": 93,
+  "stats": {
+   "tech": 88,
+   "capital": 86,
+   "influence": 63,
+   "intrigue": 60,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 70.46666666666667,
+  "why": "Google-Gründer: Suchmaschine der Welt",
+  "gti": 87
+ },
+ {
+  "id": 154,
+  "name": "Michail Gorbatschow",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 78,
+   "intrigue": 63,
+   "sabotage": 60,
+   "force": 74
+  },
+  "power": 67.6,
+  "why": "Letzter Sowjetführer, löste das System auf",
+  "gti": 85
+ },
+ {
+  "id": 152,
+  "name": "Erich Honecker",
+  "type": "legacy",
+  "oldGti": 85,
+  "stats": {
+   "tech": 38,
+   "capital": 45,
+   "influence": 49,
+   "intrigue": 78,
+   "sabotage": 42,
+   "force": 67
+  },
+  "power": 60.06666666666667,
+  "why": "DDR-Staatschef mit Stasi und Mauer",
+  "gti": 78
+ },
+ {
+  "id": 151,
+  "name": "Karl Marx",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 34,
+   "capital": 24,
+   "influence": 83,
+   "intrigue": 34,
+   "sabotage": 86,
+   "force": 22
+  },
+  "power": 59.46666666666667,
+  "why": "Denker, dessen Ideen Systeme stürzten",
+  "gti": 77
+ },
+ {
+  "id": 149,
+  "name": "George Washington",
+  "type": "legacy",
+  "oldGti": 94,
+  "stats": {
+   "tech": 38,
+   "capital": 63,
+   "influence": 83,
+   "intrigue": 56,
+   "sabotage": 49,
+   "force": 79
+  },
+  "power": 69.53333333333333,
+  "why": "Revolutionsgeneral und erster US-Präsident",
+  "gti": 86
+ },
+ {
+  "id": 148,
+  "name": "Ernesto Che Guevara",
+  "type": "legacy",
+  "oldGti": 89,
+  "stats": {
+   "tech": 31,
+   "capital": 27,
+   "influence": 81,
+   "intrigue": 52,
+   "sabotage": 78,
+   "force": 72
+  },
+  "power": 68.93333333333334,
+  "why": "Guerillaführer und Revolutions-Ikone",
+  "gti": 86
+ },
+ {
+  "id": 146,
+  "name": "Fidel Castro",
+  "type": "legacy",
+  "oldGti": 93,
+  "stats": {
+   "tech": 34,
+   "capital": 42,
+   "influence": 76,
+   "intrigue": 74,
+   "sabotage": 70,
+   "force": 72
+  },
+  "power": 68.93333333333334,
+  "why": "Revolutionär, regierte Kuba ein halbes Jahrhundert",
+  "gti": 86
+ },
+ {
+  "id": 145,
+  "name": "Mahatma Gandhi",
+  "type": "legacy",
+  "oldGti": 90,
+  "stats": {
+   "tech": 24,
+   "capital": 24,
+   "influence": 89,
+   "intrigue": 38,
+   "sabotage": 63,
+   "force": 22
+  },
+  "power": 55.333333333333336,
+  "why": "Gewaltloser Widerstand befreite Indien",
+  "gti": 74
+ },
+ {
+  "id": 144,
+  "name": "Martin Luther",
+  "type": "legacy",
+  "oldGti": 89,
+  "stats": {
+   "tech": 42,
+   "capital": 34,
+   "influence": 83,
+   "intrigue": 45,
+   "sabotage": 83,
+   "force": 24
+  },
+  "power": 62.93333333333333,
+  "why": "Reformator, spaltete die Kirche, Buchdruck als Waffe",
+  "gti": 80
+ },
+ {
+  "id": 143,
+  "name": "Benito Mussolini",
+  "type": "legacy",
+  "oldGti": 93,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 74,
+   "intrigue": 63,
+   "sabotage": 60,
+   "force": 76
+  },
+  "power": 67.06666666666666,
+  "why": "Faschistischer Diktator Italiens",
+  "gti": 84
+ },
+ {
+  "id": 142,
+  "name": "Jack the Ripper",
+  "type": "std",
+  "oldGti": 79,
+  "stats": {
+   "tech": 22,
+   "capital": 22,
+   "influence": 38,
+   "intrigue": 70,
+   "sabotage": 42,
+   "force": 60
+  },
+  "power": 51.33333333333333,
+  "why": "Nie gefasster Serienmörder: Mythos des Unbekannten",
+  "gti": 70
+ },
+ {
+  "id": 141,
+  "name": "Tutankhamun",
+  "type": "legacy",
+  "oldGti": 90,
+  "stats": {
+   "tech": 27,
+   "capital": 81,
+   "influence": 60,
+   "intrigue": 49,
+   "sabotage": 24,
+   "force": 56
+  },
+  "power": 59.2,
+  "why": "Kindpharao, legendär durch Gold und Grab",
+  "gti": 77
+ },
+ {
+  "id": 140,
+  "name": "Abraham Lincoln",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 38,
+   "capital": 52,
+   "influence": 85,
+   "intrigue": 60,
+   "sabotage": 45,
+   "force": 78
+  },
+  "power": 68.46666666666667,
+  "why": "Präsident im Bürgerkrieg, beendete die Sklaverei",
+  "gti": 85
+ },
+ {
+  "id": 139,
+  "name": "Alice Weidel",
+  "type": "std",
+  "oldGti": 83,
+  "stats": {
+   "tech": 34,
+   "capital": 60,
+   "influence": 72,
+   "intrigue": 60,
+   "sabotage": 70,
+   "force": 24
+  },
+  "power": 61.733333333333334,
+  "why": "AfD-Chefin, Ex-Banken-Ökonomin, polarisiert",
+  "gti": 79
+ },
+ {
+  "id": 138,
+  "name": "Winston Churchill",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 85,
+   "intrigue": 70,
+   "sabotage": 45,
+   "force": 83
+  },
+  "power": 72.73333333333333,
+  "why": "Kriegspremier, Redner, Weltkriegsstratege",
+  "gti": 89
+ },
+ {
+  "id": 137,
+  "name": "Barack Obama",
+  "type": "legendary",
+  "oldGti": 96,
+  "stats": {
+   "tech": 52,
+   "capital": 63,
+   "influence": 88,
+   "intrigue": 67,
+   "sabotage": 34,
+   "force": 81
+  },
+  "power": 72.86666666666667,
+  "why": "Charismatischer US-Präsident mit Oberbefehl",
+  "gti": 89
+ },
+ {
+  "id": 136,
+  "name": "Albert Einstein",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 81,
+   "capital": 31,
+   "influence": 81,
+   "intrigue": 27,
+   "sabotage": 27,
+   "force": 24
+  },
+  "power": 56.66666666666666,
+  "why": "Genie der Physik, Weltikone",
+  "gti": 75
+ },
+ {
+  "id": 135,
+  "name": "Konrad Adenauer",
+  "type": "legacy",
+  "oldGti": 86,
+  "stats": {
+   "tech": 38,
+   "capital": 60,
+   "influence": 76,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 45
+  },
+  "power": 60.666666666666664,
+  "why": "Gründungskanzler der Bundesrepublik",
+  "gti": 78
+ },
+ {
+  "id": 134,
+  "name": "Katharina II.",
+  "type": "legacy",
+  "oldGti": 88,
+  "stats": {
+   "tech": 45,
+   "capital": 74,
+   "influence": 74,
+   "intrigue": 78,
+   "sabotage": 45,
+   "force": 78
+  },
+  "power": 72.26666666666667,
+  "why": "Zarin, Aufklärung, Expansion und Hofintrigen",
+  "gti": 89
+ },
+ {
+  "id": 133,
+  "name": "Otto von Bismarck",
+  "type": "legacy",
+  "oldGti": 86,
+  "stats": {
+   "tech": 45,
+   "capital": 60,
+   "influence": 72,
+   "intrigue": 86,
+   "sabotage": 49,
+   "force": 79
+  },
+  "power": 73.46666666666667,
+  "why": "Meister der Realpolitik, einigte Deutschland",
+  "gti": 90
+ },
+ {
+  "id": 132,
+  "name": "Nikolaus Romanow II.",
+  "type": "legacy",
+  "oldGti": 85,
+  "stats": {
+   "tech": 34,
+   "capital": 78,
+   "influence": 45,
+   "intrigue": 49,
+   "sabotage": 31,
+   "force": 63
+  },
+  "power": 58,
+  "why": "Letzter Zar: reich, aber glücklos",
+  "gti": 76
+ },
+ {
+  "id": 131,
+  "name": "Isaac Newton",
+  "type": "legacy",
+  "oldGti": 82,
+  "stats": {
+   "tech": 78,
+   "capital": 52,
+   "influence": 70,
+   "intrigue": 31,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 58.46666666666667,
+  "why": "Begründer der Physik, Münzmeister",
+  "gti": 76
+ },
+ {
+  "id": 130,
+  "name": "Christopher Columbus",
+  "type": "legacy",
+  "oldGti": 82,
+  "stats": {
+   "tech": 52,
+   "capital": 52,
+   "influence": 60,
+   "intrigue": 49,
+   "sabotage": 52,
+   "force": 52
+  },
+  "power": 53.93333333333334,
+  "why": "Seefahrer, Entdeckung mit verheerenden Folgen",
+  "gti": 72
+ },
+ {
+  "id": 129,
+  "name": "Martin Luther King",
+  "type": "std",
+  "oldGti": 83,
+  "stats": {
+   "tech": 27,
+   "capital": 27,
+   "influence": 88,
+   "intrigue": 38,
+   "sabotage": 60,
+   "force": 22
+  },
+  "power": 54.66666666666666,
+  "why": "Bürgerrechtsführer, gewaltlos",
+  "gti": 73
+ },
+ {
+  "id": 128,
+  "name": "Napoleon Bonaparte",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 49,
+   "capital": 67,
+   "influence": 81,
+   "intrigue": 67,
+   "sabotage": 56,
+   "force": 91
+  },
+  "power": 75.2,
+  "why": "Kaiser und genialer Feldherr",
+  "gti": 92
+ },
+ {
+  "id": 127,
+  "name": "Dschingis Khan",
+  "type": "legacy",
+  "oldGti": 88,
+  "stats": {
+   "tech": 27,
+   "capital": 63,
+   "influence": 67,
+   "intrigue": 60,
+   "sabotage": 63,
+   "force": 91
+  },
+  "power": 68.93333333333334,
+  "why": "Größtes zusammenhängendes Reich der Geschichte",
+  "gti": 86
+ },
+ {
+  "id": 34,
+  "name": "George Soros",
+  "type": "std",
+  "oldGti": 95,
+  "stats": {
+   "tech": 45,
+   "capital": 86,
+   "influence": 70,
+   "intrigue": 70,
+   "sabotage": 78,
+   "force": 22
+  },
+  "power": 71.53333333333333,
+  "why": "Spekulant, der die Bank of England sprengte",
+  "gti": 88
+ },
+ {
+  "id": 125,
+  "name": "Lisa Tzwu-Fang Su",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 86,
+   "capital": 70,
+   "influence": 52,
+   "intrigue": 42,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 61.53333333333333,
+  "why": "AMD-Chefin, Halbleiter-Turnaround",
+  "gti": 79
+ },
+ {
+  "id": 124,
+  "name": "Jeffrey Epstein",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 31,
+   "capital": 78,
+   "influence": 49,
+   "intrigue": 88,
+   "sabotage": 70,
+   "force": 27
+  },
+  "power": 70.06666666666666,
+  "why": "Erpresserisches Netzwerk in die Elite",
+  "gti": 87
+ },
+ {
+  "id": 123,
+  "name": "Kleopatra",
+  "type": "legacy",
+  "oldGti": 87,
+  "stats": {
+   "tech": 31,
+   "capital": 81,
+   "influence": 78,
+   "intrigue": 83,
+   "sabotage": 45,
+   "force": 60
+  },
+  "power": 73.6,
+  "why": "Pharaonin: Reichtum Ägyptens, Bündnisse mit Caesar und Antonius",
+  "gti": 90
+ },
+ {
+  "id": 122,
+  "name": "Theodore 'Ted' Bundy",
+  "type": "std",
+  "oldGti": 77,
+  "stats": {
+   "tech": 24,
+   "capital": 24,
+   "influence": 52,
+   "intrigue": 67,
+   "sabotage": 45,
+   "force": 60
+  },
+  "power": 53.93333333333334,
+  "why": "Charmanter Serienmörder, täuschte alle",
+  "gti": 72
+ },
+ {
+  "id": 121,
+  "name": "Charles Manson",
+  "type": "std",
+  "oldGti": 78,
+  "stats": {
+   "tech": 22,
+   "capital": 24,
+   "influence": 67,
+   "intrigue": 60,
+   "sabotage": 63,
+   "force": 52
+  },
+  "power": 57.2,
+  "why": "Sektenführer, ließ andere morden",
+  "gti": 75
+ },
+ {
+  "id": 120,
+  "name": "Zheng Yisao",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 31,
+   "capital": 70,
+   "influence": 60,
+   "intrigue": 63,
+   "sabotage": 70,
+   "force": 78
+  },
+  "power": 68.4,
+  "why": "Piratenkönigin mit Flotte von 70.000 Mann",
+  "gti": 85
+ },
+ {
+  "id": 119,
+  "name": "Mao Zedong",
+  "type": "legacy",
+  "oldGti": 96,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 83,
+   "intrigue": 78,
+   "sabotage": 86,
+   "force": 88
+  },
+  "power": 80,
+  "why": "Revolutionär und Diktator: Kulturrevolution, Volksbefreiungsarmee",
+  "gti": 96
+ },
+ {
+  "id": 118,
+  "name": "Adolf Hitler",
+  "type": "anomaly",
+  "oldGti": 101,
+  "stats": {
+   "tech": 52,
+   "capital": 60,
+   "influence": 85,
+   "intrigue": 74,
+   "sabotage": 88,
+   "force": 91
+  },
+  "power": 82.8,
+  "why": "Diktator, Weltkrieg, Völkermord",
+  "gti": 98
+ },
+ {
+  "id": 117,
+  "name": "Benjamin Netanyahu",
+  "type": "std",
+  "oldGti": 95,
+  "stats": {
+   "tech": 63,
+   "capital": 60,
+   "influence": 74,
+   "intrigue": 81,
+   "sabotage": 60,
+   "force": 81
+  },
+  "power": 75.13333333333334,
+  "why": "Israels Premier: Geheimdienste und Militär",
+  "gti": 91
+ },
+ {
+  "id": 116,
+  "name": "J. Edgar Hoover",
+  "type": "legacy",
+  "oldGti": 82,
+  "stats": {
+   "tech": 52,
+   "capital": 49,
+   "influence": 63,
+   "intrigue": 90,
+   "sabotage": 70,
+   "force": 52
+  },
+  "power": 69.66666666666666,
+  "why": "FBI-Chef, Akten über jeden Mächtigen",
+  "gti": 87
+ },
+ {
+  "id": 115,
+  "name": "Al Capone",
+  "type": "legacy",
+  "oldGti": 89,
+  "stats": {
+   "tech": 27,
+   "capital": 78,
+   "influence": 63,
+   "intrigue": 70,
+   "sabotage": 74,
+   "force": 74
+  },
+  "power": 70.93333333333334,
+  "why": "Chicago-Mafia: Alkohol, Bestechung, Gewalt",
+  "gti": 88
+ },
+ {
+  "id": 114,
+  "name": "Thomas Edison",
+  "type": "legacy",
+  "oldGti": 90,
+  "stats": {
+   "tech": 86,
+   "capital": 74,
+   "influence": 67,
+   "intrigue": 45,
+   "sabotage": 42,
+   "force": 22
+  },
+  "power": 67.8,
+  "why": "Erfinder und Unternehmer",
+  "gti": 85
+ },
+ {
+  "id": 113,
+  "name": "Grigori Rasputin",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 22,
+   "capital": 38,
+   "influence": 78,
+   "intrigue": 85,
+   "sabotage": 74,
+   "force": 27
+  },
+  "power": 69,
+  "why": "Mystiker mit Macht über die Zarenfamilie",
+  "gti": 86
+ },
+ {
+  "id": 112,
+  "name": "Pablo Escobar",
+  "type": "legacy",
+  "oldGti": 92,
+  "stats": {
+   "tech": 34,
+   "capital": 88,
+   "influence": 63,
+   "intrigue": 74,
+   "sabotage": 85,
+   "force": 81
+  },
+  "power": 79.13333333333334,
+  "why": "Medellín-Kartell: Milliarden, Terror gegen den Staat",
+  "gti": 95
+ },
+ {
+  "id": 111,
+  "name": "J. Robert Oppenheimer",
+  "type": "apex",
+  "oldGti": 95,
+  "stats": {
+   "tech": 91,
+   "capital": 34,
+   "influence": 60,
+   "intrigue": 52,
+   "sabotage": 42,
+   "force": 74
+  },
+  "power": 68.53333333333333,
+  "why": "Vater der Atombombe",
+  "gti": 86
+ },
+ {
+  "id": 110,
+  "name": "Alexander the Great",
+  "type": "legacy",
+  "oldGti": 96,
+  "stats": {
+   "tech": 34,
+   "capital": 74,
+   "influence": 81,
+   "intrigue": 56,
+   "sabotage": 52,
+   "force": 91
+  },
+  "power": 75.06666666666666,
+  "why": "Eroberte die damals bekannte Welt",
+  "gti": 91
+ },
+ {
+  "id": 109,
+  "name": "Julius Caesar",
+  "type": "legacy",
+  "oldGti": 96,
+  "stats": {
+   "tech": 34,
+   "capital": 70,
+   "influence": 85,
+   "intrigue": 78,
+   "sabotage": 60,
+   "force": 88
+  },
+  "power": 77.86666666666667,
+  "why": "Feldherr und Diktator Roms",
+  "gti": 94
+ },
+ {
+  "id": 108,
+  "name": "Sun Tzu",
+  "type": "legacy",
+  "oldGti": 95,
+  "stats": {
+   "tech": 45,
+   "capital": 27,
+   "influence": 70,
+   "intrigue": 85,
+   "sabotage": 70,
+   "force": 81
+  },
+  "power": 72.4,
+  "why": "Kriegsstratege: Die Kunst des Krieges",
+  "gti": 89
+ },
+ {
+  "id": 21,
+  "name": "Peter Thiel",
+  "type": "std",
+  "oldGti": 94,
+  "stats": {
+   "tech": 81,
+   "capital": 83,
+   "influence": 60,
+   "intrigue": 81,
+   "sabotage": 60,
+   "force": 27
+  },
+  "power": 75.13333333333333,
+  "why": "Palantir, PayPal, politische Netzwerke",
+  "gti": 91
+ },
+ {
+  "id": 106,
+  "name": "Queen Victoria",
+  "type": "legacy",
+  "oldGti": 98,
+  "stats": {
+   "tech": 45,
+   "capital": 85,
+   "influence": 81,
+   "intrigue": 60,
+   "sabotage": 27,
+   "force": 81
+  },
+  "power": 74.66666666666666,
+  "why": "Herrscherin über das britische Weltreich",
+  "gti": 91
+ },
+ {
+  "id": 105,
+  "name": "Hannibal Barca",
+  "type": "legacy",
+  "oldGti": 91,
+  "stats": {
+   "tech": 42,
+   "capital": 45,
+   "influence": 70,
+   "intrigue": 67,
+   "sabotage": 60,
+   "force": 88
+  },
+  "power": 69.8,
+  "why": "Zog mit Elefanten über die Alpen",
+  "gti": 87
+ },
+ {
+  "id": 104,
+  "name": "Angela Merkel",
+  "type": "apex",
+  "oldGti": 92,
+  "stats": {
+   "tech": 60,
+   "capital": 63,
+   "influence": 81,
+   "intrigue": 74,
+   "sabotage": 31,
+   "force": 52
+  },
+  "power": 67.66666666666667,
+  "why": "16 Jahre Kanzlerin, Krisenmanagerin",
+  "gti": 85
+ },
+ {
+  "id": 103,
+  "name": "Edward Snowden",
+  "type": "apex",
+  "oldGti": 94,
+  "stats": {
+   "tech": 85,
+   "capital": 24,
+   "influence": 70,
+   "intrigue": 78,
+   "sabotage": 78,
+   "force": 22
+  },
+  "power": 72,
+  "why": "Enthüllte die NSA-Massenüberwachung",
+  "gti": 89
+ },
+ {
+  "id": 102,
+  "name": "Steve Jobs",
+  "type": "apex",
+  "oldGti": 96,
+  "stats": {
+   "tech": 86,
+   "capital": 83,
+   "influence": 85,
+   "intrigue": 45,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 74.46666666666667,
+  "why": "Apple-Gründer, Präsentationsgenie",
+  "gti": 91
+ },
+ {
+  "id": 101,
+  "name": "Sam Altman",
+  "type": "apex",
+  "oldGti": 97,
+  "stats": {
+   "tech": 88,
+   "capital": 78,
+   "influence": 78,
+   "intrigue": 67,
+   "sabotage": 49,
+   "force": 22
+  },
+  "power": 74.26666666666667,
+  "why": "OpenAI-Chef, KI-Revolution",
+  "gti": 91
+ },
+ {
+  "id": 100,
+  "name": "Donald Trump",
+  "type": "apex",
+  "oldGti": 97,
+  "stats": {
+   "tech": 45,
+   "capital": 81,
+   "influence": 88,
+   "intrigue": 60,
+   "sabotage": 78,
+   "force": 83
+  },
+  "power": 79.4,
+  "why": "Präsident, Medienmagnet, Disruptor",
+  "gti": 95
+ },
+ {
+  "id": 99,
+  "name": "Julian Assange",
+  "type": "apex",
+  "oldGti": 98,
+  "stats": {
+   "tech": 83,
+   "capital": 31,
+   "influence": 70,
+   "intrigue": 74,
+   "sabotage": 86,
+   "force": 22
+  },
+  "power": 73,
+  "why": "WikiLeaks: Geheimnisse der Mächtigen veröffentlicht",
+  "gti": 90
+ },
+ {
+  "id": 98,
+  "name": "Satoshi Nakamoto",
+  "type": "apex",
+  "oldGti": 99,
+  "stats": {
+   "tech": 91,
+   "capital": 83,
+   "influence": 56,
+   "intrigue": 88,
+   "sabotage": 81,
+   "force": 22
+  },
+  "power": 80.46666666666667,
+  "why": "Unbekannter Erfinder von Bitcoin",
+  "gti": 96
+ },
+ {
+  "id": 97,
+  "name": "Vladimir Putin",
+  "type": "apex",
+  "oldGti": 98,
+  "stats": {
+   "tech": 56,
+   "capital": 74,
+   "influence": 74,
+   "intrigue": 91,
+   "sabotage": 81,
+   "force": 88
+  },
+  "power": 82.93333333333334,
+  "why": "KGB-Offizier, Präsident Russlands",
+  "gti": 99
+ },
+ {
+  "id": 96,
+  "name": "Xi Jinping",
+  "type": "apex",
+  "oldGti": 99,
+  "stats": {
+   "tech": 78,
+   "capital": 86,
+   "influence": 74,
+   "intrigue": 86,
+   "sabotage": 60,
+   "force": 88
+  },
+  "power": 83.46666666666667,
+  "why": "Präsident Chinas: Staat, Partei und Armee",
+  "gti": 99
+ },
+ {
+  "id": 95,
+  "name": "Kim Jong Un",
+  "type": "legendary",
+  "oldGti": 96,
+  "stats": {
+   "tech": 52,
+   "capital": 45,
+   "influence": 60,
+   "intrigue": 78,
+   "sabotage": 78,
+   "force": 81
+  },
+  "power": 73.66666666666667,
+  "why": "Nordkoreas Diktator mit Atomwaffen",
+  "gti": 90
+ },
+ {
+  "id": 94,
+  "name": "El Chapo",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 34,
+   "capital": 85,
+   "influence": 52,
+   "intrigue": 74,
+   "sabotage": 81,
+   "force": 78
+  },
+  "power": 75.73333333333333,
+  "why": "Sinaloa-Kartell, Tunnel-Ausbrecher",
+  "gti": 92
+ },
+ {
+  "id": 93,
+  "name": "Ghislaine Maxwell",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 34,
+   "capital": 70,
+   "influence": 60,
+   "intrigue": 85,
+   "sabotage": 63,
+   "force": 24
+  },
+  "power": 66,
+  "why": "Epsteins Komplizin, Elitennetzwerk",
+  "gti": 83
+ },
+ {
+  "id": 92,
+  "name": "Idi Amin",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 27,
+   "capital": 45,
+   "influence": 60,
+   "intrigue": 52,
+   "sabotage": 74,
+   "force": 78
+  },
+  "power": 64.8,
+  "why": "Ugandas Gewaltherrscher",
+  "gti": 82
+ },
+ {
+  "id": 91,
+  "name": "Kiyoshi Takayama",
+  "type": "std",
+  "oldGti": 78,
+  "stats": {
+   "tech": 27,
+   "capital": 70,
+   "influence": 45,
+   "intrigue": 78,
+   "sabotage": 63,
+   "force": 70
+  },
+  "power": 67.13333333333334,
+  "why": "Yakuza-Boss der Yamaguchi-gumi",
+  "gti": 84
+ },
+ {
+  "id": 90,
+  "name": "Evgeniy Bogachev",
+  "type": "std",
+  "oldGti": 79,
+  "stats": {
+   "tech": 86,
+   "capital": 67,
+   "influence": 27,
+   "intrigue": 70,
+   "sabotage": 86,
+   "force": 22
+  },
+  "power": 72.26666666666667,
+  "why": "Meistgesuchter Cyberkrimineller der Welt",
+  "gti": 89
+ },
+ {
+  "id": 89,
+  "name": "Khalifa Haftar",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 34,
+   "capital": 52,
+   "influence": 49,
+   "intrigue": 60,
+   "sabotage": 67,
+   "force": 79
+  },
+  "power": 63.93333333333334,
+  "why": "Warlord in Libyen",
+  "gti": 81
+ },
+ {
+  "id": 88,
+  "name": "Viktor Bout",
+  "type": "std",
+  "oldGti": 84,
+  "stats": {
+   "tech": 42,
+   "capital": 78,
+   "influence": 34,
+   "intrigue": 74,
+   "sabotage": 78,
+   "force": 74
+  },
+  "power": 71.33333333333334,
+  "why": "Waffenhändler, Händler des Todes",
+  "gti": 88
+ },
+ {
+  "id": 87,
+  "name": "Dawood Ibrahim",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 31,
+   "capital": 78,
+   "influence": 45,
+   "intrigue": 81,
+   "sabotage": 81,
+   "force": 70
+  },
+  "power": 73.73333333333333,
+  "why": "Unterwelt-Boss, Anschläge von Mumbai",
+  "gti": 90
+ },
+ {
+  "id": 86,
+  "name": "El Mayo",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 31,
+   "capital": 86,
+   "influence": 42,
+   "intrigue": 83,
+   "sabotage": 78,
+   "force": 78
+  },
+  "power": 75.93333333333334,
+  "why": "Sinaloa-Mitgründer, nie verhaftet",
+  "gti": 92
+ },
+ {
+  "id": 85,
+  "name": "Erik Prince",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 49,
+   "capital": 78,
+   "influence": 56,
+   "intrigue": 70,
+   "sabotage": 60,
+   "force": 85
+  },
+  "power": 73.13333333333333,
+  "why": "Blackwater: Söldnerarmee zu mieten",
+  "gti": 90
+ },
+ {
+  "id": 84,
+  "name": "Semion Mogilevich",
+  "type": "std",
+  "oldGti": 93,
+  "stats": {
+   "tech": 60,
+   "capital": 85,
+   "influence": 31,
+   "intrigue": 88,
+   "sabotage": 83,
+   "force": 67
+  },
+  "power": 78.8,
+  "why": "Boss der Bosse der Russenmafia",
+  "gti": 95
+ },
+ {
+  "id": 83,
+  "name": "Mario Draghi",
+  "type": "std",
+  "oldGti": 94,
+  "stats": {
+   "tech": 52,
+   "capital": 86,
+   "influence": 74,
+   "intrigue": 74,
+   "sabotage": 34,
+   "force": 24
+  },
+  "power": 69.73333333333333,
+  "why": "EZB-Chef: whatever it takes",
+  "gti": 87
+ },
+ {
+  "id": 82,
+  "name": "Janet Yellen",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 49,
+   "capital": 85,
+   "influence": 67,
+   "intrigue": 63,
+   "sabotage": 27,
+   "force": 24
+  },
+  "power": 64,
+  "why": "US-Finanzministerin, Ex-Fed-Chefin",
+  "gti": 81
+ },
+ {
+  "id": 81,
+  "name": "Margrethe Vestager",
+  "type": "std",
+  "oldGti": 80,
+  "stats": {
+   "tech": 60,
+   "capital": 67,
+   "influence": 70,
+   "intrigue": 60,
+   "sabotage": 52,
+   "force": 24
+  },
+  "power": 61.6,
+  "why": "EU-Wettbewerbskommissarin gegen Big Tech",
+  "gti": 79
+ },
+ {
+  "id": 80,
+  "name": "Rafael Grossi",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 78,
+   "capital": 42,
+   "influence": 63,
+   "intrigue": 67,
+   "sabotage": 27,
+   "force": 42
+  },
+  "power": 62.86666666666666,
+  "why": "Chef der Atomaufsicht IAEA",
+  "gti": 80
+ },
+ {
+  "id": 79,
+  "name": "Ngozi Okonjo-Iweala",
+  "type": "std",
+  "oldGti": 83,
+  "stats": {
+   "tech": 45,
+   "capital": 74,
+   "influence": 69,
+   "intrigue": 60,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 60.400000000000006,
+  "why": "WTO-Generaldirektorin",
+  "gti": 78
+ },
+ {
+  "id": 78,
+  "name": "Tedros Ghebreyesus",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 52,
+   "capital": 60,
+   "influence": 74,
+   "intrigue": 56,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 57.400000000000006,
+  "why": "WHO-Chef in der Pandemie",
+  "gti": 75
+ },
+ {
+  "id": 77,
+  "name": "Kristalina Georgieva",
+  "type": "std",
+  "oldGti": 87,
+  "stats": {
+   "tech": 45,
+   "capital": 86,
+   "influence": 67,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 64.13333333333333,
+  "why": "IWF-Chefin, vergibt Milliardenkredite",
+  "gti": 82
+ },
+ {
+  "id": 76,
+  "name": "Jens Stoltenberg",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 49,
+   "capital": 52,
+   "influence": 70,
+   "intrigue": 67,
+   "sabotage": 27,
+   "force": 81
+  },
+  "power": 66.66666666666667,
+  "why": "NATO-Generalsekretär",
+  "gti": 84
+ },
+ {
+  "id": 75,
+  "name": "Klaus Schwab",
+  "type": "std",
+  "oldGti": 90,
+  "stats": {
+   "tech": 56,
+   "capital": 78,
+   "influence": 74,
+   "intrigue": 85,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 70.66666666666666,
+  "why": "WEF-Gründer, Davos-Netzwerk",
+  "gti": 87
+ },
+ {
+  "id": 74,
+  "name": "António Guterres",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 78,
+   "intrigue": 63,
+   "sabotage": 27,
+   "force": 31
+  },
+  "power": 58.133333333333326,
+  "why": "UN-Generalsekretär",
+  "gti": 76
+ },
+ {
+  "id": 73,
+  "name": "Christine Lagarde",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 45,
+   "capital": 88,
+   "influence": 72,
+   "intrigue": 67,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 66.8,
+  "why": "EZB-Präsidentin",
+  "gti": 84
+ },
+ {
+  "id": 72,
+  "name": "Von der Leyen",
+  "type": "std",
+  "oldGti": 90,
+  "stats": {
+   "tech": 52,
+   "capital": 78,
+   "influence": 76,
+   "intrigue": 70,
+   "sabotage": 31,
+   "force": 49
+  },
+  "power": 68.53333333333333,
+  "why": "EU-Kommissionspräsidentin",
+  "gti": 86
+ },
+ {
+  "id": 71,
+  "name": "William Burns",
+  "type": "legendary",
+  "oldGti": 92,
+  "stats": {
+   "tech": 56,
+   "capital": 52,
+   "influence": 60,
+   "intrigue": 88,
+   "sabotage": 60,
+   "force": 52
+  },
+  "power": 66.13333333333333,
+  "why": "CIA-Direktor, Diplomat",
+  "gti": 83
+ },
+ {
+  "id": 70,
+  "name": "Mike Pompeo",
+  "type": "std",
+  "oldGti": 90,
+  "stats": {
+   "tech": 52,
+   "capital": 56,
+   "influence": 67,
+   "intrigue": 81,
+   "sabotage": 60,
+   "force": 67
+  },
+  "power": 68.53333333333333,
+  "why": "Ex-CIA-Chef und Außenminister",
+  "gti": 86
+ },
+ {
+  "id": 69,
+  "name": "Alex Karp",
+  "type": "std",
+  "oldGti": 93,
+  "stats": {
+   "tech": 86,
+   "capital": 78,
+   "influence": 60,
+   "intrigue": 81,
+   "sabotage": 52,
+   "force": 42
+  },
+  "power": 75.6,
+  "why": "Palantir-Chef: Überwachungssoftware für Geheimdienste",
+  "gti": 92
+ },
+ {
+  "id": 68,
+  "name": "Ronen Bar",
+  "type": "std",
+  "oldGti": 80,
+  "stats": {
+   "tech": 67,
+   "capital": 42,
+   "influence": 45,
+   "intrigue": 81,
+   "sabotage": 67,
+   "force": 60
+  },
+  "power": 67.13333333333334,
+  "why": "Chef des Shin Bet",
+  "gti": 84
+ },
+ {
+  "id": 67,
+  "name": "Gina Haspel",
+  "type": "std",
+  "oldGti": 81,
+  "stats": {
+   "tech": 56,
+   "capital": 42,
+   "influence": 49,
+   "intrigue": 83,
+   "sabotage": 63,
+   "force": 52
+  },
+  "power": 63.4,
+  "why": "Ex-CIA-Direktorin, verdeckte Operationen",
+  "gti": 81
+ },
+ {
+  "id": 66,
+  "name": "James Comey",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 49,
+   "capital": 42,
+   "influence": 70,
+   "intrigue": 78,
+   "sabotage": 56,
+   "force": 34
+  },
+  "power": 62.733333333333334,
+  "why": "Ex-FBI-Direktor",
+  "gti": 80
+ },
+ {
+  "id": 65,
+  "name": "Bruno Kahl",
+  "type": "std",
+  "oldGti": 84,
+  "stats": {
+   "tech": 60,
+   "capital": 45,
+   "influence": 49,
+   "intrigue": 78,
+   "sabotage": 52,
+   "force": 34
+  },
+  "power": 59.2,
+  "why": "BND-Präsident",
+  "gti": 77
+ },
+ {
+  "id": 64,
+  "name": "Kyrylo Budanov",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 70,
+   "capital": 42,
+   "influence": 60,
+   "intrigue": 81,
+   "sabotage": 81,
+   "force": 70
+  },
+  "power": 73.33333333333333,
+  "why": "Ukrainischer Militärgeheimdienst",
+  "gti": 90
+ },
+ {
+  "id": 63,
+  "name": "Chen Wenqing",
+  "type": "std",
+  "oldGti": 87,
+  "stats": {
+   "tech": 70,
+   "capital": 49,
+   "influence": 45,
+   "intrigue": 86,
+   "sabotage": 70,
+   "force": 52
+  },
+  "power": 70,
+  "why": "Chinas Ministerium für Staatssicherheit",
+  "gti": 87
+ },
+ {
+  "id": 62,
+  "name": "Richard Moore",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 63,
+   "capital": 45,
+   "influence": 56,
+   "intrigue": 83,
+   "sabotage": 60,
+   "force": 42
+  },
+  "power": 64.46666666666667,
+  "why": "MI6-Chef",
+  "gti": 82
+ },
+ {
+  "id": 61,
+  "name": "Alexander Bortnikov",
+  "type": "std",
+  "oldGti": 93,
+  "stats": {
+   "tech": 70,
+   "capital": 52,
+   "influence": 45,
+   "intrigue": 88,
+   "sabotage": 78,
+   "force": 67
+  },
+  "power": 73.86666666666667,
+  "why": "FSB-Direktor",
+  "gti": 90
+ },
+ {
+  "id": 60,
+  "name": "David Barnea",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 78,
+   "capital": 49,
+   "influence": 45,
+   "intrigue": 88,
+   "sabotage": 78,
+   "force": 63
+  },
+  "power": 75.53333333333333,
+  "why": "Mossad-Chef",
+  "gti": 92
+ },
+ {
+  "id": 59,
+  "name": "Bernard Arnault",
+  "type": "std",
+  "oldGti": 94,
+  "stats": {
+   "tech": 45,
+   "capital": 91,
+   "influence": 70,
+   "intrigue": 63,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 66,
+  "why": "LVMH: zeitweise reichster Mensch",
+  "gti": 83
+ },
+ {
+  "id": 58,
+  "name": "Mukesh Ambani",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 70,
+   "capital": 90,
+   "influence": 67,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 24
+  },
+  "power": 68.4,
+  "why": "Reliance, reichster Asiat",
+  "gti": 85
+ },
+ {
+  "id": 57,
+  "name": "Wael Sawan",
+  "type": "std",
+  "oldGti": 77,
+  "stats": {
+   "tech": 63,
+   "capital": 78,
+   "influence": 52,
+   "intrigue": 52,
+   "sabotage": 34,
+   "force": 24
+  },
+  "power": 58.8,
+  "why": "Shell-Chef",
+  "gti": 77
+ },
+ {
+  "id": 56,
+  "name": "Gina Rinehart",
+  "type": "std",
+  "oldGti": 79,
+  "stats": {
+   "tech": 52,
+   "capital": 86,
+   "influence": 52,
+   "intrigue": 60,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 59.800000000000004,
+  "why": "Bergbau-Milliardärin",
+  "gti": 78
+ },
+ {
+  "id": 55,
+  "name": "Harold Hamm",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 67,
+   "capital": 81,
+   "influence": 49,
+   "intrigue": 49,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 59.53333333333333,
+  "why": "Fracking-Pionier",
+  "gti": 77
+ },
+ {
+  "id": 54,
+  "name": "Mike Wirth",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 63,
+   "capital": 83,
+   "influence": 52,
+   "intrigue": 52,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 60,
+  "why": "Chevron-Chef",
+  "gti": 78
+ },
+ {
+  "id": 53,
+  "name": "Patrick Pouyanné",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 63,
+   "capital": 83,
+   "influence": 56,
+   "intrigue": 56,
+   "sabotage": 34,
+   "force": 22
+  },
+  "power": 61.333333333333336,
+  "why": "TotalEnergies-Chef",
+  "gti": 79
+ },
+ {
+  "id": 52,
+  "name": "Vagit Alekperov",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 56,
+   "capital": 85,
+   "influence": 45,
+   "intrigue": 70,
+   "sabotage": 45,
+   "force": 31
+  },
+  "power": 64.33333333333333,
+  "why": "Lukoil-Oligarch",
+  "gti": 82
+ },
+ {
+  "id": 51,
+  "name": "Gautam Adani",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 60,
+   "capital": 88,
+   "influence": 60,
+   "intrigue": 67,
+   "sabotage": 49,
+   "force": 24
+  },
+  "power": 66.2,
+  "why": "Adani-Konzern, Häfen und Energie",
+  "gti": 83
+ },
+ {
+  "id": 50,
+  "name": "Darren Woods",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 63,
+   "capital": 86,
+   "influence": 52,
+   "intrigue": 56,
+   "sabotage": 42,
+   "force": 22
+  },
+  "power": 62.39999999999999,
+  "why": "ExxonMobil-Chef",
+  "gti": 80
+ },
+ {
+  "id": 49,
+  "name": "Amin Nasser",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 67,
+   "capital": 90,
+   "influence": 52,
+   "intrigue": 60,
+   "sabotage": 34,
+   "force": 24
+  },
+  "power": 65.2,
+  "why": "Saudi Aramco, wertvollster Ölkonzern",
+  "gti": 83
+ },
+ {
+  "id": 48,
+  "name": "Prince Abdulaziz",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 52,
+   "capital": 88,
+   "influence": 63,
+   "intrigue": 74,
+   "sabotage": 45,
+   "force": 49
+  },
+  "power": 69.73333333333333,
+  "why": "Saudischer Energieminister, OPEC-Lenker",
+  "gti": 87
+ },
+ {
+  "id": 47,
+  "name": "Rupert Murdoch",
+  "type": "legendary",
+  "oldGti": 96,
+  "stats": {
+   "tech": 52,
+   "capital": 83,
+   "influence": 86,
+   "intrigue": 74,
+   "sabotage": 70,
+   "force": 22
+  },
+  "power": 74.4,
+  "why": "Medienimperium von Fox bis Sun",
+  "gti": 91
+ },
+ {
+  "id": 46,
+  "name": "Mark Zuckerberg",
+  "type": "legendary",
+  "oldGti": 97,
+  "stats": {
+   "tech": 86,
+   "capital": 89,
+   "influence": 83,
+   "intrigue": 67,
+   "sabotage": 60,
+   "force": 24
+  },
+  "power": 78.86666666666667,
+  "why": "Meta: 3 Mrd. Nutzer",
+  "gti": 95
+ },
+ {
+  "id": 45,
+  "name": "Kanye West",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 45,
+   "capital": 70,
+   "influence": 81,
+   "intrigue": 34,
+   "sabotage": 67,
+   "force": 24
+  },
+  "power": 65,
+  "why": "Musiker, Chaos-Ikone",
+  "gti": 82
+ },
+ {
+  "id": 44,
+  "name": "Kim Kardashian",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 38,
+   "capital": 78,
+   "influence": 85,
+   "intrigue": 45,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 61.53333333333333,
+  "why": "Influencerin, Milliardärin",
+  "gti": 79
+ },
+ {
+  "id": 43,
+  "name": "Andrew Tate",
+  "type": "std",
+  "oldGti": 76,
+  "stats": {
+   "tech": 42,
+   "capital": 67,
+   "influence": 72,
+   "intrigue": 45,
+   "sabotage": 63,
+   "force": 52
+  },
+  "power": 63.13333333333333,
+  "why": "Provokateur, Ex-Kickboxer",
+  "gti": 81
+ },
+ {
+  "id": 42,
+  "name": "Alex Jones",
+  "type": "std",
+  "oldGti": 78,
+  "stats": {
+   "tech": 34,
+   "capital": 60,
+   "influence": 70,
+   "intrigue": 49,
+   "sabotage": 81,
+   "force": 24
+  },
+  "power": 63.4,
+  "why": "Infowars: Verschwörungsmythen",
+  "gti": 81
+ },
+ {
+  "id": 41,
+  "name": "David Zaslav",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 60,
+   "capital": 81,
+   "influence": 67,
+   "intrigue": 52,
+   "sabotage": 42,
+   "force": 22
+  },
+  "power": 63.199999999999996,
+  "why": "Warner Bros. Discovery",
+  "gti": 81
+ },
+ {
+  "id": 40,
+  "name": "MrBeast",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 60,
+   "capital": 78,
+   "influence": 86,
+   "intrigue": 34,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 65.26666666666668,
+  "why": "Größter YouTuber der Welt",
+  "gti": 83
+ },
+ {
+  "id": 39,
+  "name": "Taylor Swift",
+  "type": "std",
+  "oldGti": 87,
+  "stats": {
+   "tech": 38,
+   "capital": 81,
+   "influence": 89,
+   "intrigue": 42,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 62.13333333333333,
+  "why": "Größter Popstar der Gegenwart",
+  "gti": 80
+ },
+ {
+  "id": 38,
+  "name": "Tucker Carlson",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 38,
+   "capital": 60,
+   "influence": 81,
+   "intrigue": 56,
+   "sabotage": 67,
+   "force": 22
+  },
+  "power": 63.199999999999996,
+  "why": "Polit-Moderator",
+  "gti": 81
+ },
+ {
+  "id": 37,
+  "name": "Joe Rogan",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 42,
+   "capital": 67,
+   "influence": 83,
+   "intrigue": 38,
+   "sabotage": 45,
+   "force": 45
+  },
+  "power": 60.333333333333336,
+  "why": "Größter Podcaster, Kampfsport-Kommentator",
+  "gti": 78
+ },
+ {
+  "id": 36,
+  "name": "Oprah Winfrey",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 38,
+   "capital": 81,
+   "influence": 88,
+   "intrigue": 49,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 63.733333333333334,
+  "why": "Medien-Ikone",
+  "gti": 81
+ },
+ {
+  "id": 25,
+  "name": "Jamie Dimon",
+  "type": "std",
+  "oldGti": 93,
+  "stats": {
+   "tech": 52,
+   "capital": 89,
+   "influence": 67,
+   "intrigue": 70,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 67.26666666666667,
+  "why": "JPMorgan, größte Bank der USA",
+  "gti": 84
+ },
+ {
+  "id": 24,
+  "name": "Jerome Powell",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 49,
+   "capital": 88,
+   "influence": 70,
+   "intrigue": 60,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 64.66666666666667,
+  "why": "Fed-Chef: druckt den Dollar",
+  "gti": 82
+ },
+ {
+  "id": 156,
+  "name": "Carlos Slim Helu",
+  "type": "legendary",
+  "oldGti": 91,
+  "stats": {
+   "tech": 63,
+   "capital": 89,
+   "influence": 56,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 64.6,
+  "why": "Telekom-Milliardär Mexikos",
+  "gti": 82
+ },
+ {
+  "id": 26,
+  "name": "Warren Buffett",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 42,
+   "capital": 91,
+   "influence": 74,
+   "intrigue": 49,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 62.93333333333334,
+  "why": "Größter Investor aller Zeiten",
+  "gti": 80
+ },
+ {
+  "id": 22,
+  "name": "Vitalik Buterin",
+  "type": "std",
+  "oldGti": 90,
+  "stats": {
+   "tech": 88,
+   "capital": 78,
+   "influence": 63,
+   "intrigue": 45,
+   "sabotage": 60,
+   "force": 22
+  },
+  "power": 69.53333333333333,
+  "why": "Ethereum-Erfinder",
+  "gti": 86
+ },
+ {
+  "id": 27,
+  "name": "Ken Griffin",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 67,
+   "capital": 86,
+   "influence": 49,
+   "intrigue": 60,
+   "sabotage": 42,
+   "force": 22
+  },
+  "power": 64.33333333333334,
+  "why": "Citadel, Hedgefonds-Milliardär",
+  "gti": 82
+ },
+ {
+  "id": 33,
+  "name": "Nassim Taleb",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 52,
+   "capital": 70,
+   "influence": 63,
+   "intrigue": 42,
+   "sabotage": 63,
+   "force": 24
+  },
+  "power": 60.13333333333333,
+  "why": "Schwarzer-Schwan-Denker, Crash-Profiteur",
+  "gti": 78
+ },
+ {
+  "id": 158,
+  "name": "Gianni Infantino",
+  "type": "std",
+  "oldGti": 87,
+  "stats": {
+   "tech": 34,
+   "capital": 83,
+   "influence": 74,
+   "intrigue": 78,
+   "sabotage": 49,
+   "force": 22
+  },
+  "power": 69.66666666666666,
+  "why": "FIFA-Chef, Milliarden aus WM-Rechten",
+  "gti": 87
+ },
+ {
+  "id": 126,
+  "name": "Mansa Musa I.",
+  "type": "legacy",
+  "oldGti": 87,
+  "stats": {
+   "tech": 27,
+   "capital": 91,
+   "influence": 74,
+   "intrigue": 49,
+   "sabotage": 27,
+   "force": 60
+  },
+  "power": 66.86666666666667,
+  "why": "Reichster Herrscher der Geschichte",
+  "gti": 84
+ },
+ {
+  "id": 28,
+  "name": "Jane Fraser",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 52,
+   "capital": 85,
+   "influence": 60,
+   "intrigue": 56,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 60.33333333333333,
+  "why": "Citigroup-Chefin",
+  "gti": 78
+ },
+ {
+  "id": 29,
+  "name": "Ray Dalio",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 60,
+   "capital": 86,
+   "influence": 63,
+   "intrigue": 56,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 63.00000000000001,
+  "why": "Bridgewater, größter Hedgefonds",
+  "gti": 81
+ },
+ {
+  "id": 30,
+  "name": "Abigail Johnson",
+  "type": "std",
+  "oldGti": 84,
+  "stats": {
+   "tech": 60,
+   "capital": 86,
+   "influence": 45,
+   "intrigue": 52,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 59.06666666666667,
+  "why": "Fidelity-Chefin",
+  "gti": 77
+ },
+ {
+  "id": 23,
+  "name": "Elon Musk",
+  "type": "legendary",
+  "oldGti": 98,
+  "stats": {
+   "tech": 90,
+   "capital": 91,
+   "influence": 83,
+   "intrigue": 52,
+   "sabotage": 67,
+   "force": 45
+  },
+  "power": 81.33333333333333,
+  "why": "Tesla, SpaceX, X: reichster Mensch der Welt",
+  "gti": 97
+ },
+ {
+  "id": 32,
+  "name": "Cathie Wood",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 63,
+   "capital": 78,
+   "influence": 67,
+   "intrigue": 42,
+   "sabotage": 38,
+   "force": 22
+  },
+  "power": 62.266666666666666,
+  "why": "ARK Invest, Tech-Wetten",
+  "gti": 80
+ },
+ {
+  "id": 31,
+  "name": "David Solomon",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 52,
+   "capital": 86,
+   "influence": 52,
+   "intrigue": 60,
+   "sabotage": 31,
+   "force": 22
+  },
+  "power": 59.800000000000004,
+  "why": "Goldman-Sachs-Chef",
+  "gti": 78
+ },
+ {
+  "id": 20,
+  "name": "Reed Hastings",
+  "type": "std",
+  "oldGti": 75,
+  "stats": {
+   "tech": 81,
+   "capital": 78,
+   "influence": 67,
+   "intrigue": 38,
+   "sabotage": 42,
+   "force": 22
+  },
+  "power": 67.06666666666666,
+  "why": "Netflix-Gründer, zerstörte die Videothek",
+  "gti": 84
+ },
+ {
+  "id": 19,
+  "name": "Demis Hassabis",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 91,
+   "capital": 67,
+   "influence": 60,
+   "intrigue": 42,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 64.2,
+  "why": "DeepMind, Nobelpreis für KI-Forschung",
+  "gti": 82
+ },
+ {
+  "id": 18,
+  "name": "Pavel Durov",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 85,
+   "capital": 78,
+   "influence": 60,
+   "intrigue": 60,
+   "sabotage": 70,
+   "force": 22
+  },
+  "power": 71.6,
+  "why": "Telegram, unkontrollierbarer Messenger",
+  "gti": 88
+ },
+ {
+  "id": 17,
+  "name": "Sundar Pichai",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 83,
+   "capital": 81,
+   "influence": 67,
+   "intrigue": 52,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 68.33333333333333,
+  "why": "Alphabet-Chef",
+  "gti": 85
+ },
+ {
+  "id": 16,
+  "name": "Satya Nadella",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 85,
+   "capital": 83,
+   "influence": 63,
+   "intrigue": 52,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 68.33333333333333,
+  "why": "Microsoft-Chef, KI-Partner von OpenAI",
+  "gti": 85
+ },
+ {
+  "id": 15,
+  "name": "Masayoshi Son",
+  "type": "std",
+  "oldGti": 90,
+  "stats": {
+   "tech": 67,
+   "capital": 86,
+   "influence": 60,
+   "intrigue": 60,
+   "sabotage": 49,
+   "force": 22
+  },
+  "power": 65.53333333333333,
+  "why": "SoftBank, Milliardenwetten auf Tech",
+  "gti": 83
+ },
+ {
+  "id": 14,
+  "name": "Tim Cook",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 78,
+   "capital": 86,
+   "influence": 67,
+   "intrigue": 52,
+   "sabotage": 24,
+   "force": 22
+  },
+  "power": 68.13333333333333,
+  "why": "Apple-Chef, Lieferketten-Meister",
+  "gti": 85
+ },
+ {
+  "id": 13,
+  "name": "Jeff Bezos",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 83,
+   "capital": 91,
+   "influence": 67,
+   "intrigue": 60,
+   "sabotage": 52,
+   "force": 24
+  },
+  "power": 73.33333333333333,
+  "why": "Amazon, Weltraum, Washington Post",
+  "gti": 90
+ },
+ {
+  "id": 12,
+  "name": "Jensen Huang",
+  "type": "std",
+  "oldGti": 93,
+  "stats": {
+   "tech": 90,
+   "capital": 88,
+   "influence": 67,
+   "intrigue": 49,
+   "sabotage": 27,
+   "force": 22
+  },
+  "power": 71.86666666666667,
+  "why": "NVIDIA: liefert die Chips der KI",
+  "gti": 89
+ },
+ {
+  "id": 11,
+  "name": "Prince Andrew",
+  "type": "std",
+  "oldGti": 70,
+  "stats": {
+   "tech": 24,
+   "capital": 63,
+   "influence": 45,
+   "intrigue": 60,
+   "sabotage": 34,
+   "force": 45
+  },
+  "power": 51.66666666666667,
+  "why": "Royal mit Skandalen, ehemaliger Marineoffizier",
+  "gti": 70
+ },
+ {
+  "id": 10,
+  "name": "Friedrich Merz",
+  "type": "std",
+  "oldGti": 83,
+  "stats": {
+   "tech": 45,
+   "capital": 70,
+   "influence": 67,
+   "intrigue": 60,
+   "sabotage": 31,
+   "force": 52
+  },
+  "power": 61.06666666666666,
+  "why": "Bundeskanzler, Ex-BlackRock",
+  "gti": 79
+ },
+ {
+  "id": 9,
+  "name": "Justin Trudeau",
+  "type": "std",
+  "oldGti": 75,
+  "stats": {
+   "tech": 42,
+   "capital": 52,
+   "influence": 72,
+   "intrigue": 52,
+   "sabotage": 31,
+   "force": 45
+  },
+  "power": 54.8,
+  "why": "Kanadas Ex-Premier",
+  "gti": 73
+ },
+ {
+  "id": 8,
+  "name": "Yoon Suk-yeol",
+  "type": "std",
+  "oldGti": 78,
+  "stats": {
+   "tech": 45,
+   "capital": 52,
+   "influence": 60,
+   "intrigue": 63,
+   "sabotage": 60,
+   "force": 60
+  },
+  "power": 59.266666666666666,
+  "why": "Südkoreas Präsident, verhängte Kriegsrecht",
+  "gti": 77
+ },
+ {
+  "id": 7,
+  "name": "Viktor Orban",
+  "type": "std",
+  "oldGti": 82,
+  "stats": {
+   "tech": 38,
+   "capital": 60,
+   "influence": 70,
+   "intrigue": 74,
+   "sabotage": 67,
+   "force": 45
+  },
+  "power": 65.8,
+  "why": "Ungarns Premier, illiberale Demokratie",
+  "gti": 83
+ },
+ {
+  "id": 6,
+  "name": "Lula da Silva",
+  "type": "std",
+  "oldGti": 84,
+  "stats": {
+   "tech": 38,
+   "capital": 60,
+   "influence": 81,
+   "intrigue": 63,
+   "sabotage": 38,
+   "force": 45
+  },
+  "power": 62.46666666666667,
+  "why": "Brasiliens Präsident",
+  "gti": 80
+ },
+ {
+  "id": 5,
+  "name": "Giorgia Meloni",
+  "type": "std",
+  "oldGti": 85,
+  "stats": {
+   "tech": 38,
+   "capital": 52,
+   "influence": 76,
+   "intrigue": 63,
+   "sabotage": 49,
+   "force": 52
+  },
+  "power": 60.199999999999996,
+  "why": "Italiens Premierministerin",
+  "gti": 78
+ },
+ {
+  "id": 4,
+  "name": "Keir Starmer",
+  "type": "std",
+  "oldGti": 86,
+  "stats": {
+   "tech": 42,
+   "capital": 56,
+   "influence": 63,
+   "intrigue": 60,
+   "sabotage": 27,
+   "force": 60
+  },
+  "power": 57.13333333333334,
+  "why": "Britischer Premier",
+  "gti": 75
+ },
+ {
+  "id": 3,
+  "name": "Emmanuel Macron",
+  "type": "std",
+  "oldGti": 88,
+  "stats": {
+   "tech": 49,
+   "capital": 63,
+   "influence": 74,
+   "intrigue": 63,
+   "sabotage": 31,
+   "force": 67
+  },
+  "power": 63.93333333333334,
+  "why": "Frankreichs Präsident mit Atomwaffen",
+  "gti": 81
+ },
+ {
+  "id": 2,
+  "name": "Mohammed bin Zayed",
+  "type": "std",
+  "oldGti": 91,
+  "stats": {
+   "tech": 60,
+   "capital": 89,
+   "influence": 63,
+   "intrigue": 81,
+   "sabotage": 60,
+   "force": 70
+  },
+  "power": 76.2,
+  "why": "Präsident der VAE, Staatsfonds",
+  "gti": 92
+ },
+ {
+  "id": 1,
+  "name": "Recep Erdogan",
+  "type": "std",
+  "oldGti": 92,
+  "stats": {
+   "tech": 52,
+   "capital": 60,
+   "influence": 79,
+   "intrigue": 76,
+   "sabotage": 63,
+   "force": 74
+  },
+  "power": 72.73333333333333,
+  "why": "Türkischer Präsident, NATO-Armee",
+  "gti": 89
+ },
+ {
+  "id": 0,
+  "name": "Narendra Modi",
+  "type": "std",
+  "oldGti": 89,
+  "stats": {
+   "tech": 60,
+   "capital": 70,
+   "influence": 85,
+   "intrigue": 70,
+   "sabotage": 52,
+   "force": 78
+  },
+  "power": 74.26666666666668,
+  "why": "Indiens Premier, Atommacht",
+  "gti": 91
+ }
+]

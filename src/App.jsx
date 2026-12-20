@@ -25,7 +25,7 @@ import {
   shuffleForRun,
 } from './logic/roguelikeEngine';
 import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
-import { getCardImageName, getSmartImageName } from './logic/imageNames';
+import { getCardImageName, getPortraitName } from './logic/imageNames';
 import { getTacticCost } from './logic/combatEngine';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode } from './logic/navigation';
@@ -682,7 +682,7 @@ export default function App() {
   const [menuBackdropExt, setMenuBackdropExt] = useState('.png');
   const menuBackdropSrc = menuBackdropExt === 'fallback'
     ? `${import.meta.env.BASE_URL}photos/snowden.png`
-    : `${import.meta.env.BASE_URL}photos/${getSmartImageName(menuBackdrop?.name)}${menuBackdropExt}`;
+    : `${import.meta.env.BASE_URL}photos/${getPortraitName(menuBackdrop)}${menuBackdropExt}`;
   const handleMenuBackdropError = () => setMenuBackdropExt(current => (
     current === '.png' ? '.jpg' : current === '.jpg' ? '.jpeg' : 'fallback'
   ));
