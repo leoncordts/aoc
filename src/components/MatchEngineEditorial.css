@@ -988,6 +988,15 @@
     grid-template-columns: minmax(230px, 300px) minmax(420px, 820px) minmax(170px, 250px) !important;
   }
 
+  /* Aktionen stehen links: Hinweise klappen nach rechts aus statt aus dem Bild. */
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .combat-action-hint {
+    right: auto;
+    left: calc(100% + 14px);
+    border-left: 1px solid var(--match-line);
+    border-right: 2px solid var(--match-paper);
+    transform: translate(-8px, -50%);
+  }
+
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .cockpit-action-column {
     grid-column: 1 !important;
     grid-row: 1 !important;
@@ -1085,27 +1094,32 @@
     height: min(21vh, 210px) !important;
   }
 
-  body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid {
-    gap: 0 !important;
-    padding: 0 12px !important;
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-hub {
+    margin-top: 22px !important;
   }
 
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid {
+    gap: 10px !important;
+    padding: 0 !important;
+  }
+
+  /* Leichter Fächer ohne Überlappung: Karten liegen nebeneinander, nur minimal gedreht. */
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid .hand-card-wrapper {
-    margin: 0 -9px !important;
-    transform: translateY(calc(var(--fan-abs, 0) * 9px)) rotate(calc(var(--fan, 0) * 5deg)) !important;
-    transform-origin: 50% 130% !important;
-    box-shadow: 0 -10px 26px rgb(0 0 0 / 55%);
+    margin: 0 !important;
+    transform: translateY(calc(var(--fan-abs, 0) * 4px)) rotate(calc(var(--fan, 0) * 2.5deg)) !important;
+    transform-origin: 50% 100% !important;
+    box-shadow: 0 8px 20px rgb(0 0 0 / 45%);
     transition: transform 220ms cubic-bezier(.22,1,.36,1), filter 180ms ease !important;
   }
 
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid .hand-card-wrapper:hover {
     z-index: 20 !important;
-    transform: translateY(-14px) rotate(calc(var(--fan, 0) * 2deg)) !important;
+    transform: translateY(-6px) rotate(0deg) !important;
   }
 
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid .hand-card-wrapper.active {
     z-index: 21 !important;
-    transform: translateY(-20px) rotate(0deg) !important;
+    transform: translateY(-10px) rotate(0deg) !important;
   }
 }
 
@@ -1239,4 +1253,58 @@
   line-height: 1.45;
   text-align: center;
   letter-spacing: 0.02em;
+}
+
+/* Einblendung nach Erholen */
+.match-center-stage .match-recover-notice {
+  position: fixed;
+  left: 50%;
+  top: 38%;
+  z-index: 900;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 300px;
+  padding: 18px 28px;
+  border: 1px solid var(--ep, #d1ae55);
+  background: rgb(8 8 7 / 96%);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 70%);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  cursor: pointer;
+  animation: match-recover-in 2400ms ease both;
+}
+
+.match-center-stage .match-recover-notice__title {
+  color: var(--ep, #d1ae55);
+  font: 800 2.25rem/1 'Barlow Condensed', sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.match-center-stage .match-recover-notice__energy {
+  color: var(--match-paper);
+  font: 600 1rem/1.3 'IBM Plex Mono', monospace;
+}
+
+.match-center-stage .match-recover-notice__energy small {
+  color: var(--match-muted);
+  font-size: 0.8rem;
+}
+
+.match-center-stage .match-recover-notice__cards,
+.match-center-stage .match-recover-notice__next {
+  color: var(--match-muted);
+  font: 500 0.75rem/1.4 'IBM Plex Mono', monospace;
+}
+
+@keyframes match-recover-in {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.96); }
+  10% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  85% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -52%) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-center-stage .match-recover-notice { animation: none; }
 }

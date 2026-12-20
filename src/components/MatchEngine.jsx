@@ -181,6 +181,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   // Prolog: der echte Kampf, nach `tutorialClashes` Clashes ist Schluss.
   const isTutorial = tutorialClashes > 0;
   const [tutorialDone, setTutorialDone] = useState(0);
+  // Kurze Einblendung nach Erholen (kein Clash, aber sichtbares Feedback)
+  const [recoverNotice, setRecoverNotice] = useState(null);
+  useEffect(() => {
+    if (!recoverNotice) return undefined;
+    const timer = setTimeout(() => setRecoverNotice(null), 2400);
+    return () => clearTimeout(timer);
+  }, [recoverNotice]);
   // Shuffle ONCE, then split — avoids duplicates across hand/deck (Bug #011)
   const [_sc] = useState(() => shuffle([...(Array.isArray(playerChars) ? playerChars : [])], createSeededRandom(resolvedMatchSeed, 'player-cards')));
   const [_se] = useState(() => shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])], createSeededRandom(resolvedMatchSeed, 'player-tactics')));
@@ -1307,12 +1314,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         if (nextDeck.length === 0) {
           nextDeck = shuffle(playerChars.filter(card => !nextHand.some(handCard => handCard?.name === card.name)), createSeededRandom(resolvedMatchSeed, 'recover-draw', matchStatsRef.current.turns));
         }
+        const drawnCard = nextDeck.length > 0 && nextHand.length < 3 ? nextDeck[0] : null;
         while (nextDeck.length > 0 && nextHand.length < 3) nextHand.push(nextDeck.shift());
         setPHand(nextHand);
         setPDeck(nextDeck);
         setActiveIdx(0);
         setActiveEffObj(null);
         const nextEnergy = getEnergyAfterPhase({ energy: pEP, recovered: true });
+        setRecoverNotice({ id: Date.now(), from: pEP, to: nextEnergy, discarded: activeCard?.name || null, drawn: drawnCard?.name || null });
         setPEP(nextEnergy);
         setAEP(getEnergyAfterPhase({ energy: aEP }));
         setPTurn(false);
@@ -1322,7 +1331,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           netSend({ type: 'RECOVERY', energy: nextEnergy, epoch: epochRef.current, nextEpoch });
           setMatchEpoch(nextEpoch);
         }
-        playSound('upgrade');
+        playSound('recover');
         return;
     }
 
@@ -2494,6 +2503,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                         : 'Wähle jetzt eine Aktion: ANGREIFEN ist sicher, ALL-IN stark, aber riskant.')
                     : 'Der Gegner greift an. Wähle unten deine Abwehrkarte, dann BLOCKEN (gratis) oder KONTER (2 Energie, schlägt zurück, wenn deine Karte gewinnt).'}
               </span>
+            </div>
+          )}
+
+          {recoverNotice && (
+            <div key={recoverNotice.id} className="match-recover-notice" role="status" onClick={() => setRecoverNotice(null)}>
+              <span className="match-recover-notice__title">Erholt</span>
+              <span className="match-recover-notice__energy">+{recoverNotice.to - recoverNotice.from} Energie <small>({recoverNotice.from} → {recoverNotice.to})</small></span>
+              {(recoverNotice.discarded || recoverNotice.drawn) && (
+                <span className="match-recover-notice__cards">
+                  {recoverNotice.discarded && <>{recoverNotice.discarded} abgelegt</>}
+                  {recoverNotice.discarded && recoverNotice.drawn && ' · '}
+                  {recoverNotice.drawn && <>neu: {recoverNotice.drawn}</>}
+                </span>
+              )}
+              <span className="match-recover-notice__next">Der Gegner ist am Zug</span>
             </div>
           )}
 

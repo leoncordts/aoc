@@ -147,6 +147,39 @@ export function playSound(type) {
         o.start(t + (i * 0.05)); o.stop(t + 0.5 + (i * 0.05));
       });
     }
+    else if (type === 'upgrade') {
+      // Heller Zweiklang: Bestätigung, Upgrade, Sektorwechsel
+      [523, 784].forEach((freq, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination); o.type = 'triangle';
+        o.frequency.setValueAtTime(freq, t + (i * 0.08));
+        g.gain.setValueAtTime(0, t);
+        g.gain.setValueAtTime(0.12 * sfxVol, t + (i * 0.08));
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.35 + (i * 0.08));
+        o.start(t + (i * 0.08)); o.stop(t + 0.4 + (i * 0.08));
+      });
+    }
+    else if (type === 'recover') {
+      // Aufsteigender Lade-Sound für Erholen (Energie füllt sich)
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination); o.type = 'sine';
+      o.frequency.setValueAtTime(180, t);
+      o.frequency.exponentialRampToValueAtTime(720, t + 0.45);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(0.14 * sfxVol, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+      o.start(t); o.stop(t + 0.62);
+      [880, 1175].forEach((freq, i) => {
+        const o2 = audioCtx.createOscillator(), g2 = audioCtx.createGain();
+        o2.connect(g2); g2.connect(audioCtx.destination); o2.type = 'triangle';
+        const start = t + 0.42 + (i * 0.07);
+        o2.frequency.setValueAtTime(freq, start);
+        g2.gain.setValueAtTime(0, t);
+        g2.gain.setValueAtTime(0.08 * sfxVol, start);
+        g2.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+        o2.start(start); o2.stop(start + 0.32);
+      });
+    }
     else if (type === 'error') {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.connect(g); g.connect(audioCtx.destination); o.type = 'square';
