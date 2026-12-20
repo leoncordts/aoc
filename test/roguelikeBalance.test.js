@@ -46,3 +46,18 @@ test('elite bonus upgrades the strongest non-avatar card', () => {
 test('draft upgrade chance is 30 %', () => {
   assert.equal(ROGUE_DRAFT_UPGRADE_CHANCE, 0.3);
 });
+
+test('enemy cards get stronger (higher GTI) with every sector, bosses strongest', async () => {
+  const { getRogueEnemyGtiBand } = await import('../src/logic/roguelikeEngine.js');
+  for (const nodeType of ['standard', 'elite', 'boss']) {
+    let previous = [0, 0];
+    for (let sector = 1; sector <= 5; sector += 1) {
+      const band = getRogueEnemyGtiBand({ sector, nodeType });
+      assert.ok(band[0] >= previous[0] && band[1] >= previous[1], `${nodeType} S${sector}`);
+      previous = band;
+    }
+  }
+  for (let sector = 1; sector <= 5; sector += 1) {
+    assert.ok(getRogueEnemyGtiBand({ sector, nodeType: 'boss' })[0] > getRogueEnemyGtiBand({ sector, nodeType: 'standard' })[0]);
+  }
+});

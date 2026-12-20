@@ -10,15 +10,16 @@
       "type": "std",
       "bio": "Der Erfinder von Zeit & Raum",
       "backText": "Ein genialer Astrophysiker, dessen gebrechliche Gestalt im starken Kontrast zu seinem beinahe grenzenlosen Verstand steht. Aus seinem Rollstuhl heraus blickt er tiefer in die Dunkelheit des Universums als jeder andere und wirkt dabei wie ein stiller Herrscher über schwarze Löcher, Zeit und die letzten Geheimnisse der Realität.",
-      "gti": 78,
+      "gti": 73,
+      "statNote": "Weltberühmter Physiker, enorme Strahlkraft, keine Macht über Geld oder Gewalt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 88,
-        "capital": 54,
-        "influence": 38,
-        "intrigue": 33,
-        "sabotage": 33,
-        "force": 54
+        "tech": 79,
+        "capital": 34,
+        "influence": 72,
+        "intrigue": 27,
+        "sabotage": 24,
+        "force": 22
       }
     },
     {
@@ -31,15 +32,16 @@
       "type": "legacy",
       "bio": "Der Erfinder der Fließband-Bombe",
       "backText": "Ein brillanter Erfinder und Industrieller, dessen Vermögen auf explosiven Entdeckungen beruht, die die Welt zugleich vorangebracht und erschüttert haben. Hinter seiner ruhigen, melancholischen Fassade steht ein Mann, der von Schuld, Vermächtnis und dem Wunsch getrieben wird, am Ende nicht als Zerstörer, sondern als Stifter von Fortschritt und Frieden in Erinnerung zu bleiben.",
-      "gti": 92,
+      "gti": 88,
+      "statNote": "Dynamit-Erfinder und Rüstungsindustrieller mit riesigem Vermögen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 75,
-        "capital": 67,
-        "influence": 20,
-        "intrigue": 20,
-        "sabotage": 50,
-        "force": 80
+        "tech": 81,
+        "capital": 83,
+        "influence": 60,
+        "intrigue": 42,
+        "sabotage": 52,
+        "force": 63
       }
     },
     {
@@ -52,15 +54,16 @@
       "type": "std",
       "bio": "He couldn't prevent the rise of the right",
       "backText": "Ein erfahrener Machtpolitiker mit freundlichem Lächeln, dunkler Sonnenbrille und jahrzehntelangem Gespür für Washingtons Hinterzimmer. Hinter seiner optimistischen, volksnahen Fassade steht ein altgedienter Stratege, der Krisen mit ruhiger Hand aussitzt und genau weiß, wann ein einziger Daumen nach oben mehr Wirkung hat als jede Rede.",
-      "gti": 84,
+      "gti": 85,
+      "statNote": "US-Präsident: Oberbefehl über das stärkste Militär, solide Netzwerke, wenig Charisma",
       "balanceVersion": 3,
       "stats": {
-        "tech": 72,
-        "capital": 61,
-        "influence": 40,
-        "intrigue": 24,
-        "sabotage": 27,
-        "force": 82
+        "tech": 45,
+        "capital": 60,
+        "influence": 72,
+        "intrigue": 63,
+        "sabotage": 38,
+        "force": 83
       }
     },
     {
@@ -72,15 +75,16 @@
       ],
       "type": "legacy",
       "bio": "Mörderständer",
-      "gti": 93,
+      "gti": 84,
+      "statNote": "Deutscher Kaiser mit großer Armee und Flotte vor 1914",
       "balanceVersion": 3,
       "stats": {
-        "tech": 84,
-        "capital": 61,
-        "influence": 26,
-        "intrigue": 26,
-        "sabotage": 30,
-        "force": 85
+        "tech": 49,
+        "capital": 67,
+        "influence": 65,
+        "intrigue": 49,
+        "sabotage": 45,
+        "force": 82
       }
     },
     {
@@ -93,15 +97,16 @@
       "type": "legacy",
       "bio": "Terror as statecraft",
       "backText": "He ruled a fractured principality caught between Ottomans and Hungarians, and held it together through a brutality that shocked even his contemporaries. His power rested on merciless discipline, calculated terror, and impalement as political signal — against boyars, traitors, and Ottoman armies alike. The West cast him as a monster; Romania remembers him as a defender of Christendom. Few rulers have weaponized fear with such precision.",
-      "gti": 90,
+      "gti": 76,
+      "statNote": "Grausamer Fürst, Terror als Herrschaftsmittel, kleines Fürstentum",
       "balanceVersion": 3,
       "stats": {
-        "tech": 31,
-        "capital": 27,
-        "influence": 57,
-        "intrigue": 37,
-        "sabotage": 85,
-        "force": 75
+        "tech": 26,
+        "capital": 42,
+        "influence": 49,
+        "intrigue": 52,
+        "sabotage": 60,
+        "force": 78
       }
     },
     {
@@ -114,15 +119,16 @@
       "type": "legendary",
       "bio": "Best Boi",
       "backText": "Mashallah",
-      "gti": 95,
+      "gti": 83,
+      "statNote": "Oberhaupt von 1,3 Mrd. Katholiken, Vatikan-Vermögen und Netzwerke",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 81,
-        "influence": 52,
-        "intrigue": 62,
-        "sabotage": 83,
-        "force": 20
+        "tech": 27,
+        "capital": 70,
+        "influence": 85,
+        "intrigue": 70,
+        "sabotage": 27,
+        "force": 24
       }
     },
     {
@@ -135,15 +141,16 @@
       "type": "legendary",
       "bio": "Mein Penis ist micro + soft",
       "backText": "Microsoft Mann",
-      "gti": 96,
+      "gti": 92,
+      "statNote": "Microsoft-Gründer, einer der Reichsten, Stiftung mit globalem Einfluss",
       "balanceVersion": 3,
       "stats": {
-        "tech": 70,
-        "capital": 80,
-        "influence": 80,
-        "intrigue": 20,
-        "sabotage": 20,
-        "force": 48
+        "tech": 88,
+        "capital": 88,
+        "influence": 78,
+        "intrigue": 60,
+        "sabotage": 31,
+        "force": 24
       }
     },
     {
@@ -156,15 +163,16 @@
       "type": "legacy",
       "bio": "Crowned against collapse",
       "backText": "He ruled a fragile kingdom under permanent siege while his own body steadily failed him. His authority came from courage, dynastic legitimacy, and the ability to hold together a state surrounded by stronger forces. He could not stop the tide forever, but for a time he kept collapse from becoming immediate.",
-      "gti": 89,
+      "gti": 77,
+      "statNote": "König von Jerusalem, Feldherr trotz Lepra",
       "balanceVersion": 3,
       "stats": {
         "tech": 27,
-        "capital": 35,
-        "influence": 66,
-        "intrigue": 62,
-        "sabotage": 42,
-        "force": 80
+        "capital": 52,
+        "influence": 63,
+        "intrigue": 60,
+        "sabotage": 34,
+        "force": 72
       }
     },
     {
@@ -177,15 +185,16 @@
       "type": "legacy",
       "bio": "Words weaponized at scale",
       "backText": "He turned language, media, and ritual into instruments of mass obedience and ideological saturation. His power was not based on battlefield command, but on shaping perception until lies felt like atmosphere. Few modern figures show more clearly how propaganda can become a governing weapon.",
-      "gti": 94,
+      "gti": 88,
+      "statNote": "Propagandaminister: Medienmacht und Zersetzung der Demokratie",
       "balanceVersion": 3,
       "stats": {
-        "tech": 30,
-        "capital": 33,
-        "influence": 43,
-        "intrigue": 80,
-        "sabotage": 80,
-        "force": 46
+        "tech": 52,
+        "capital": 49,
+        "influence": 85,
+        "intrigue": 67,
+        "sabotage": 78,
+        "force": 45
       }
     },
     {
@@ -198,15 +207,16 @@
       "type": "legacy",
       "bio": "Luxury wrapped around terror",
       "backText": "He combined spectacle, plunder, and institutional violence into one of the regime’s broadest centers of power. His authority reached through the police state, the Luftwaffe, and the economic machinery of war and theft. Behind the medals and excess stood a man deeply embedded in organized destruction.",
-      "gti": 95,
+      "gti": 88,
+      "statNote": "Luftwaffenchef, Gestapo-Gründer, plünderte Vermögen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 22,
-        "capital": 53,
-        "influence": 30,
-        "intrigue": 71,
-        "sabotage": 80,
-        "force": 62
+        "tech": 52,
+        "capital": 67,
+        "influence": 63,
+        "intrigue": 74,
+        "sabotage": 60,
+        "force": 81
       }
     },
     {
@@ -219,15 +229,16 @@
       "type": "legacy",
       "bio": "Dynasty under pressure",
       "backText": "She held together a contested inheritance and turned dynastic crisis into durable state consolidation. Her strength lay in reform, succession politics, and the disciplined management of empire. Beneath the maternal image stood one of the hardest strategic minds of eighteenth-century Europe.",
-      "gti": 91,
+      "gti": 83,
+      "statNote": "Habsburger Herrscherin, Reformen und Kriege gegen Preußen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 22,
-        "capital": 47,
-        "influence": 66,
-        "intrigue": 80,
-        "sabotage": 36,
-        "force": 61
+        "tech": 34,
+        "capital": 70,
+        "influence": 76,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 70
       }
     },
     {
@@ -240,15 +251,16 @@
       "type": "legacy",
       "bio": "Steel rule, engineered fear",
       "backText": "He fused bureaucracy, terror, and industrial ambition into one of the most formidable power structures of the twentieth century. His rule transformed the Soviet Union into a superpower at catastrophic human cost. Fear was not a byproduct of the system, but one of its main operating principles.",
-      "gti": 99,
+      "gti": 97,
+      "statNote": "Diktator der Sowjetunion: Geheimpolizei, Säuberungen, Rote Armee",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 43,
-        "influence": 50,
-        "intrigue": 80,
-        "sabotage": 67,
-        "force": 58
+        "tech": 52,
+        "capital": 60,
+        "influence": 74,
+        "intrigue": 88,
+        "sabotage": 78,
+        "force": 91
       }
     },
     {
@@ -261,15 +273,16 @@
       "type": "legacy",
       "bio": "Pilgrim of spiritual power",
       "backText": "He projected moral authority on a planetary scale and made the papacy intensely visible in world affairs. His reach came through faith, symbolism, and relentless presence across borders. Few religious leaders of the modern age shaped politics so far beyond their formal territory.",
-      "gti": 92,
+      "gti": 83,
+      "statNote": "Charismatischer Papst, half den Ostblock zu stürzen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 29,
-        "capital": 29,
-        "influence": 77,
-        "intrigue": 82,
-        "sabotage": 64,
-        "force": 31
+        "tech": 27,
+        "capital": 63,
+        "influence": 88,
+        "intrigue": 72,
+        "sabotage": 42,
+        "force": 24
       }
     },
     {
@@ -282,15 +295,16 @@
       "type": "legacy",
       "bio": "Vision became momentum",
       "backText": "She carried conviction like a weapon and changed the morale of a kingdom under siege. Her authority did not come from rank, but from belief intense enough to move armies and crowns. She died young, but the symbol outlived the war.",
-      "gti": 89,
+      "gti": 75,
+      "statNote": "Bauernmädchen, das Armeen begeisterte und anführte",
       "balanceVersion": 3,
       "stats": {
-        "tech": 27,
-        "capital": 21,
-        "influence": 80,
-        "intrigue": 68,
-        "sabotage": 50,
-        "force": 66
+        "tech": 22,
+        "capital": 24,
+        "influence": 83,
+        "intrigue": 31,
+        "sabotage": 38,
+        "force": 72
       }
     },
     {
@@ -303,15 +317,16 @@
       "type": "legacy",
       "bio": "Flute, steel, and statecraft",
       "backText": "He turned Prussia into a great power through discipline, war, and administrative precision. His rule fused enlightened style with hard military calculation. Culture refined the image, but the state was built on iron.",
-      "gti": 93,
+      "gti": 85,
+      "statNote": "Preußischer König und Feldherr",
       "balanceVersion": 3,
       "stats": {
-        "tech": 23,
-        "capital": 38,
-        "influence": 63,
-        "intrigue": 64,
-        "sabotage": 44,
-        "force": 80
+        "tech": 45,
+        "capital": 63,
+        "influence": 70,
+        "intrigue": 60,
+        "sabotage": 34,
+        "force": 85
       }
     },
     {
@@ -324,15 +339,16 @@
       "type": "legacy",
       "bio": "Order through iron silence",
       "backText": "He held Spain through military victory, repression, and the slow hardening of authoritarian order. His power was less theatrical than durable, built on control, fear, and the management of a wounded country. He lasted by making the regime feel permanent long after the war itself had ended.",
-      "gti": 92,
+      "gti": 85,
+      "statNote": "Spanischer Diktator nach Bürgerkrieg",
       "balanceVersion": 3,
       "stats": {
-        "tech": 21,
-        "capital": 31,
-        "influence": 49,
-        "intrigue": 63,
-        "sabotage": 80,
-        "force": 68
+        "tech": 42,
+        "capital": 56,
+        "influence": 63,
+        "intrigue": 70,
+        "sabotage": 63,
+        "force": 81
       }
     },
     {
@@ -345,15 +361,16 @@
       "type": "legacy",
       "bio": "Theory seized the state",
       "backText": "He turned doctrine into seizure, party discipline into state power, and collapse into revolution. His strength lay in timing, ideological clarity, and the ruthless ability to convert crisis into a new order. He did not merely take power in Russia, he built the template for a century of revolutionary rule.",
-      "gti": 95,
+      "gti": 93,
+      "statNote": "Revolutionär, stürzte das Zarenreich",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 32,
-        "influence": 62,
-        "intrigue": 80,
-        "sabotage": 71,
-        "force": 53
+        "tech": 42,
+        "capital": 38,
+        "influence": 81,
+        "intrigue": 81,
+        "sabotage": 88,
+        "force": 74
       }
     },
     {
@@ -366,15 +383,16 @@
       "type": "legacy",
       "bio": "Der Mann, der das Monopol erfand.",
       "backText": "Sein Name steht für die totale vertikale Integration und die Geburtsstunde der modernen Finanzmacht.",
-      "gti": 97,
+      "gti": 85,
+      "statNote": "Ölmagnat, reichster Mensch der Geschichte, Monopolist",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 80,
-        "influence": 59,
-        "intrigue": 67,
-        "sabotage": 63,
-        "force": 29
+        "tech": 60,
+        "capital": 91,
+        "influence": 60,
+        "intrigue": 70,
+        "sabotage": 56,
+        "force": 27
       }
     },
     {
@@ -387,15 +405,16 @@
       "type": "legendary",
       "bio": "Curator of cultural machinery",
       "backText": "He mastered succession, acquisition, and brand consolidation at the highest level of entertainment power. His influence came from controlling franchises, distribution, and the emotional economy of mass culture. He did not invent the kingdom, but he made it larger and more integrated.",
-      "gti": 90,
+      "gti": 84,
+      "statNote": "Disney-Chef, kontrolliert Film- und Medienimperium",
       "balanceVersion": 3,
       "stats": {
-        "tech": 42,
-        "capital": 65,
-        "influence": 60,
-        "intrigue": 80,
+        "tech": 67,
+        "capital": 78,
+        "influence": 79,
+        "intrigue": 52,
         "sabotage": 27,
-        "force": 38
+        "force": 22
       }
     },
     {
@@ -408,15 +427,16 @@
       "type": "legendary",
       "bio": "Er besitzt ein Stück von allem.",
       "backText": "Als Chef von BlackRock ist er der eigentliche Aufsichtsrat des globalen Kapitalismus.",
-      "gti": 95,
+      "gti": 86,
+      "statNote": "BlackRock: verwaltet über 10 Billionen Dollar",
       "balanceVersion": 3,
       "stats": {
-        "tech": 56,
-        "capital": 75,
-        "influence": 33,
-        "intrigue": 80,
-        "sabotage": 48,
-        "force": 26
+        "tech": 63,
+        "capital": 91,
+        "influence": 67,
+        "intrigue": 70,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -429,15 +449,16 @@
       "type": "legendary",
       "bio": "Search turned into empire",
       "backText": "He helped turn information retrieval into one of the central infrastructures of modern life. His power came from code, scale, and the quiet architecture behind everyday decisions online. Few founders shaped the digital environment so deeply while remaining so personally distant.",
-      "gti": 93,
+      "gti": 87,
+      "statNote": "Google-Gründer: Suchmaschine der Welt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 60,
-        "influence": 52,
-        "intrigue": 57,
-        "sabotage": 43,
-        "force": 20
+        "tech": 88,
+        "capital": 86,
+        "influence": 63,
+        "intrigue": 60,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -450,15 +471,16 @@
       "type": "legacy",
       "bio": "Reform that broke the empire",
       "backText": "He tried to save the system by opening it, and in doing so dissolved the fear that kept it standing. His reforms changed East-West relations, weakened party monopoly, and accelerated the end of the Soviet order. He remains the rare ruler whose greatest act of power was to loosen it.",
-      "gti": 91,
+      "gti": 85,
+      "statNote": "Letzter Sowjetführer, löste das System auf",
       "balanceVersion": 3,
       "stats": {
-        "tech": 26,
-        "capital": 42,
-        "influence": 55,
-        "intrigue": 55,
-        "sabotage": 80,
-        "force": 54
+        "tech": 42,
+        "capital": 52,
+        "influence": 78,
+        "intrigue": 63,
+        "sabotage": 60,
+        "force": 74
       }
     },
     {
@@ -471,15 +493,16 @@
       "type": "legacy",
       "bio": "Concrete rule, sealed borders",
       "backText": "He preserved a rigid state through surveillance, party discipline, and the management of a closed society. His order looked stable until history moved faster than the regime could adapt. In the end, the wall outlived the man only by weeks.",
-      "gti": 85,
+      "gti": 78,
+      "statNote": "DDR-Staatschef mit Stasi und Mauer",
       "balanceVersion": 3,
       "stats": {
-        "tech": 35,
-        "capital": 38,
-        "influence": 45,
-        "intrigue": 47,
-        "sabotage": 80,
-        "force": 61
+        "tech": 38,
+        "capital": 45,
+        "influence": 49,
+        "intrigue": 78,
+        "sabotage": 42,
+        "force": 67
       }
     },
     {
@@ -492,15 +515,16 @@
       "type": "legacy",
       "bio": "Theory as detonation",
       "backText": "He built no state himself, yet his ideas entered states, parties, and revolutions across continents. His strength was to turn critique into doctrine and doctrine into a durable political engine. Few men wielded so much power through text alone.",
-      "gti": 91,
+      "gti": 77,
+      "statNote": "Denker, dessen Ideen Systeme stürzten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 23,
-        "capital": 30,
-        "influence": 80,
-        "intrigue": 78,
-        "sabotage": 72,
-        "force": 29
+        "tech": 34,
+        "capital": 24,
+        "influence": 83,
+        "intrigue": 34,
+        "sabotage": 86,
+        "force": 22
       }
     },
     {
@@ -513,15 +537,16 @@
       "type": "legacy",
       "bio": "The first pillar",
       "backText": "He turned military victory into constitutional order and personal authority into institutional precedent. His greatest strength was restraint, which gave the new republic durability and form. By stepping back from absolute power, he made the system stronger than the man.",
-      "gti": 94,
+      "gti": 86,
+      "statNote": "Revolutionsgeneral und erster US-Präsident",
       "balanceVersion": 3,
       "stats": {
-        "tech": 22,
-        "capital": 37,
-        "influence": 59,
-        "intrigue": 80,
-        "sabotage": 42,
-        "force": 72
+        "tech": 38,
+        "capital": 63,
+        "influence": 83,
+        "intrigue": 56,
+        "sabotage": 49,
+        "force": 79
       }
     },
     {
@@ -534,15 +559,16 @@
       "type": "legacy",
       "bio": "Guerrilla turned symbol",
       "backText": "He transformed insurgency into image and martyrdom into global symbolism. His direct power was limited, but his myth traveled farther than many states ever could. He remains a face of rebellion long after the battlefield was lost.",
-      "gti": 89,
+      "gti": 86,
+      "statNote": "Guerillaführer und Revolutions-Ikone",
       "balanceVersion": 3,
       "stats": {
-        "tech": 35,
-        "capital": 23,
-        "influence": 73,
-        "intrigue": 50,
-        "sabotage": 51,
-        "force": 80
+        "tech": 31,
+        "capital": 27,
+        "influence": 81,
+        "intrigue": 52,
+        "sabotage": 78,
+        "force": 72
       }
     },
     {
@@ -555,15 +581,16 @@
       "type": "legacy",
       "bio": "Revolution in uniform",
       "backText": "He fused revolution, state power, and personal myth into one enduring machine. His rule survived through discipline, symbolism, and relentless ideological control. Even in isolation, he made defiance look like permanence.",
-      "gti": 93,
+      "gti": 86,
+      "statNote": "Revolutionär, regierte Kuba ein halbes Jahrhundert",
       "balanceVersion": 3,
       "stats": {
-        "tech": 22,
-        "capital": 26,
-        "influence": 80,
-        "intrigue": 61,
-        "sabotage": 64,
-        "force": 59
+        "tech": 34,
+        "capital": 42,
+        "influence": 76,
+        "intrigue": 74,
+        "sabotage": 70,
+        "force": 72
       }
     },
     {
@@ -576,15 +603,16 @@
       "type": "legacy",
       "bio": "Nonviolence as force",
       "backText": "He turned refusal into pressure and discipline into mass political force. His authority came not from weapons or office, but from moral legitimacy, sacrifice, and symbolic power. By making resistance visible and collective, he changed the grammar of empire.",
-      "gti": 90,
+      "gti": 74,
+      "statNote": "Gewaltloser Widerstand befreite Indien",
       "balanceVersion": 3,
       "stats": {
-        "tech": 26,
-        "capital": 26,
-        "influence": 78,
-        "intrigue": 81,
-        "sabotage": 72,
-        "force": 29
+        "tech": 24,
+        "capital": 24,
+        "influence": 89,
+        "intrigue": 38,
+        "sabotage": 63,
+        "force": 22
       }
     },
     {
@@ -597,15 +625,16 @@
       "type": "legacy",
       "bio": "Hammer of reform",
       "backText": "He cracked the unity of Western Christendom with words, doctrine, and defiance. His challenge to Rome became a force that reordered faith, authority, and political power across Europe. What began as reform became rupture, and rupture became a new system.",
-      "gti": 89,
+      "gti": 80,
+      "statNote": "Reformator, spaltete die Kirche, Buchdruck als Waffe",
       "balanceVersion": 3,
       "stats": {
-        "tech": 29,
-        "capital": 26,
-        "influence": 80,
-        "intrigue": 64,
-        "sabotage": 69,
-        "force": 44
+        "tech": 42,
+        "capital": 34,
+        "influence": 83,
+        "intrigue": 45,
+        "sabotage": 83,
+        "force": 24
       }
     },
     {
@@ -618,15 +647,16 @@
       "type": "legacy",
       "bio": "Theatrics of the state",
       "backText": "He staged power as spectacle and turned politics into ritual, posture, and command. His regime fed on myth, coercion, and the performance of national revival. Behind the grand image stood a brittle system that depended on fear and momentum.",
-      "gti": 93,
+      "gti": 84,
+      "statNote": "Faschistischer Diktator Italiens",
       "balanceVersion": 3,
       "stats": {
-        "tech": 24,
-        "capital": 29,
-        "influence": 54,
+        "tech": 42,
+        "capital": 52,
+        "influence": 74,
         "intrigue": 63,
-        "sabotage": 80,
-        "force": 62
+        "sabotage": 60,
+        "force": 76
       }
     },
     {
@@ -639,15 +669,16 @@
       "type": "std",
       "bio": "Fog, fear, and faceless violence",
       "backText": "He became powerful not through office or wealth, but through terror without a face. The killings fed panic, myth, and endless projection, turning absence into legend. His true identity vanished, but the fear stayed in circulation.",
-      "gti": 79,
+      "gti": 70,
+      "statNote": "Nie gefasster Serienmörder: Mythos des Unbekannten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 46,
-        "capital": 34,
-        "influence": 42,
-        "intrigue": 39,
-        "sabotage": 51,
-        "force": 88
+        "tech": 22,
+        "capital": 22,
+        "influence": 38,
+        "intrigue": 70,
+        "sabotage": 42,
+        "force": 60
       }
     },
     {
@@ -660,15 +691,16 @@
       "type": "legacy",
       "bio": "King Tut",
       "backText": "He ruled briefly, but his name outlived empires through symbol, burial, and myth. His power in life was constrained by court forces larger than himself, yet his image became immortal. The boy king faded early, but the tomb made him eternal.",
-      "gti": 90,
+      "gti": 77,
+      "statNote": "Kindpharao, legendär durch Gold und Grab",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 57,
-        "influence": 64,
-        "intrigue": 37,
-        "sabotage": 54,
-        "force": 80
+        "tech": 27,
+        "capital": 81,
+        "influence": 60,
+        "intrigue": 49,
+        "sabotage": 24,
+        "force": 56
       }
     },
     {
@@ -681,15 +713,16 @@
       "type": "legacy",
       "bio": "Union under fire",
       "backText": "He carried the Union through fracture, war, and moral transformation. His authority came from endurance, constitutional force, and a growing sense of historical necessity. Under the weight of civil war, he turned preservation into reinvention.",
-      "gti": 92,
+      "gti": 85,
+      "statNote": "Präsident im Bürgerkrieg, beendete die Sklaverei",
       "balanceVersion": 3,
       "stats": {
-        "tech": 27,
-        "capital": 34,
-        "influence": 80,
-        "intrigue": 61,
-        "sabotage": 50,
-        "force": 60
+        "tech": 38,
+        "capital": 52,
+        "influence": 85,
+        "intrigue": 60,
+        "sabotage": 45,
+        "force": 78
       }
     },
     {
@@ -702,15 +735,16 @@
       "type": "std",
       "bio": "Cold message, sharp edge",
       "backText": "She turns grievance into discipline and message control into political momentum. Her strength lies less in state command than in pressure, provocation, and ideological sharpening. She advances by hardening the line and forcing the room to react.",
-      "gti": 83,
+      "gti": 79,
+      "statNote": "AfD-Chefin, Ex-Banken-Ökonomin, polarisiert",
       "balanceVersion": 3,
       "stats": {
-        "tech": 54,
-        "capital": 39,
-        "influence": 80,
-        "intrigue": 27,
-        "sabotage": 59,
-        "force": 47
+        "tech": 34,
+        "capital": 60,
+        "influence": 72,
+        "intrigue": 60,
+        "sabotage": 70,
+        "force": 24
       }
     },
     {
@@ -723,15 +757,16 @@
       "type": "legacy",
       "bio": "Bulldog of Britain",
       "backText": "He spoke like the last wall before collapse. His power came from language, resolve, and wartime myth. Behind the defiance stood an imperial mind shaped by old order.",
-      "gti": 91,
+      "gti": 89,
+      "statNote": "Kriegspremier, Redner, Weltkriegsstratege",
       "balanceVersion": 3,
       "stats": {
-        "tech": 25,
-        "capital": 36,
-        "influence": 59,
-        "intrigue": 49,
-        "sabotage": 63,
-        "force": 80
+        "tech": 42,
+        "capital": 52,
+        "influence": 85,
+        "intrigue": 70,
+        "sabotage": 45,
+        "force": 83
       }
     },
     {
@@ -744,15 +779,16 @@
       "type": "legendary",
       "bio": "Yes we can!",
       "backText": "Hermit king.",
-      "gti": 96,
+      "gti": 89,
+      "statNote": "Charismatischer US-Präsident mit Oberbefehl",
       "balanceVersion": 3,
       "stats": {
-        "tech": 58,
-        "capital": 56,
-        "influence": 80,
-        "intrigue": 20,
-        "sabotage": 40,
-        "force": 64
+        "tech": 52,
+        "capital": 63,
+        "influence": 88,
+        "intrigue": 67,
+        "sabotage": 34,
+        "force": 81
       }
     },
     {
@@ -765,15 +801,16 @@
       "type": "std",
       "bio": "Zeit ist relativ.",
       "backText": "Begründer der modernen theoretischen Physik, der mit der Relativitätstheorie unser Verständnis von Raum, Zeit und Materie revolutionierte. Seine Arbeit schuf die theoretische Grundlage für die Nutzung der Kernenergie und lieferte einen beispiellosen Tech-Hebel für das 20. Jahrhundert, während er gleichzeitig als prominenter Verfechter für Frieden und globale Legitimität eintrat.",
-      "gti": 85,
+      "gti": 75,
+      "statNote": "Genie der Physik, Weltikone",
       "balanceVersion": 3,
       "stats": {
-        "tech": 84,
-        "capital": 41,
-        "influence": 64,
-        "intrigue": 56,
-        "sabotage": 22,
-        "force": 39
+        "tech": 81,
+        "capital": 31,
+        "influence": 81,
+        "intrigue": 27,
+        "sabotage": 27,
+        "force": 24
       }
     },
     {
@@ -786,15 +823,16 @@
       "type": "legacy",
       "bio": "first Chancellor of the BRD",
       "backText": "Erster Bundeskanzler der Bundesrepublik, der Deutschland durch Westbindung und europäische Integration aus den Trümmern des Krieges zurück in die Weltgemeinschaft führte. Er schuf das Fundament für das 'Wirtschaftswunder' und die langfristige demokratische Stabilität.",
-      "gti": 86,
+      "gti": 78,
+      "statNote": "Gründungskanzler der Bundesrepublik",
       "balanceVersion": 3,
       "stats": {
-        "tech": 53,
-        "capital": 49,
-        "influence": 82,
-        "intrigue": 56,
-        "sabotage": 22,
-        "force": 44
+        "tech": 38,
+        "capital": 60,
+        "influence": 76,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 45
       }
     },
     {
@@ -807,15 +845,16 @@
       "type": "legacy",
       "bio": "Katharina the great, Tarist of russia",
       "backText": "Aufgeklärte Monarchin, die Russland durch tiefgreifende Reformen und massive territoriale Expansion zur europäischen Großmacht transformierte. Sie festigte die autokratische Macht, während sie Kunst, Wissenschaft und die kulturelle Anbindung an den Westen forcierte.",
-      "gti": 88,
+      "gti": 89,
+      "statNote": "Zarin, Aufklärung, Expansion und Hofintrigen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 23,
-        "capital": 73,
-        "influence": 80,
-        "intrigue": 44,
-        "sabotage": 35,
-        "force": 57
+        "tech": 45,
+        "capital": 74,
+        "influence": 74,
+        "intrigue": 78,
+        "sabotage": 45,
+        "force": 78
       }
     },
     {
@@ -828,15 +867,16 @@
       "type": "legacy",
       "bio": "Eiserner Kanzler",
       "backText": "Architekt der deutschen Einheit, der durch eine Politik von 'Blut und Eisen' sowie geschickte Diplomatie das europäische Gleichgewicht dominierte. Er begründete den modernen Sozialstaat, um innere Spannungen durch strategische Reformen zu befrieden.",
-      "gti": 86,
+      "gti": 90,
+      "statNote": "Meister der Realpolitik, einigte Deutschland",
       "balanceVersion": 3,
       "stats": {
-        "tech": 27,
-        "capital": 54,
-        "influence": 80,
-        "intrigue": 39,
-        "sabotage": 40,
-        "force": 66
+        "tech": 45,
+        "capital": 60,
+        "influence": 72,
+        "intrigue": 86,
+        "sabotage": 49,
+        "force": 79
       }
     },
     {
@@ -849,15 +889,16 @@
       "type": "legacy",
       "bio": "last tsar of russia",
       "backText": "Letzter Herrscher der Romanow-Dynastie, dessen Unfähigkeit zu politischen Reformen angesichts revolutionärer Umbrüche zum Sturz der Monarchie führte. Sein Zögern und die Last des Ersten Weltkriegs besiegelten das Ende der imperialen Ordnung in Russland.",
-      "gti": 85,
+      "gti": 76,
+      "statNote": "Letzter Zar: reich, aber glücklos",
       "balanceVersion": 3,
       "stats": {
-        "tech": 26,
-        "capital": 62,
-        "influence": 57,
-        "intrigue": 41,
-        "sabotage": 40,
-        "force": 80
+        "tech": 34,
+        "capital": 78,
+        "influence": 45,
+        "intrigue": 49,
+        "sabotage": 31,
+        "force": 63
       }
     },
     {
@@ -870,15 +911,16 @@
       "type": "legacy",
       "bio": "Father of Gravity",
       "backText": "Wegbereiter der klassischen Physik, der mit den Gravitationsgesetzen das moderne naturwissenschaftliche Weltbild begründete. Er entwickelte die Infinitesimalrechnung und lieferte durch seine Arbeit in der Optik und Mechanik den entscheidenden Tech-Hebel für die industrielle und wissenschaftliche Revolution.",
-      "gti": 82,
+      "gti": 76,
+      "statNote": "Begründer der Physik, Münzmeister",
       "balanceVersion": 3,
       "stats": {
-        "tech": 88,
-        "capital": 47,
-        "influence": 66,
-        "intrigue": 33,
-        "sabotage": 28,
-        "force": 44
+        "tech": 78,
+        "capital": 52,
+        "influence": 70,
+        "intrigue": 31,
+        "sabotage": 24,
+        "force": 22
       }
     },
     {
@@ -891,15 +933,16 @@
       "type": "legacy",
       "bio": "Explorer of the New World",
       "backText": "Pionier der physischen Netzerweiterung, dessen Navigations-Fehler zur Entdeckung gigantischer Ressourcen-Nodes führte. Ein High-Risk-Agent, der maximale Finanzmacht durch radikale Erosion lokaler Sektoren erzwang.",
-      "gti": 82,
+      "gti": 72,
+      "statNote": "Seefahrer, Entdeckung mit verheerenden Folgen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 27,
-        "capital": 39,
-        "influence": 56,
-        "intrigue": 50,
-        "sabotage": 53,
-        "force": 81
+        "tech": 52,
+        "capital": 52,
+        "influence": 60,
+        "intrigue": 49,
+        "sabotage": 52,
+        "force": 52
       }
     },
     {
@@ -912,15 +955,16 @@
       "type": "std",
       "bio": "I have a dream",
       "backText": "Hermit king.",
-      "gti": 83,
+      "gti": 73,
+      "statNote": "Bürgerrechtsführer, gewaltlos",
       "balanceVersion": 3,
       "stats": {
-        "tech": 35,
-        "capital": 42,
+        "tech": 27,
+        "capital": 27,
         "influence": 88,
-        "intrigue": 60,
-        "sabotage": 29,
-        "force": 52
+        "intrigue": 38,
+        "sabotage": 60,
+        "force": 22
       }
     },
     {
@@ -933,15 +977,16 @@
       "type": "legacy",
       "bio": "Das Recht liegt auf der Seite der meisten Bataillone.",
       "backText": "Ein taktisches Genie, dessen Algorithmus der Eroberung das alte System der Aristokratie in Schutt und Asche legte. Er definierte die Parameter des totalen Krieges neu und krönte sich selbst zum absoluten Administrator eines neuen Netzwerks.",
-      "gti": 91,
+      "gti": 92,
+      "statNote": "Kaiser und genialer Feldherr",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 47,
-        "influence": 53,
-        "intrigue": 36,
-        "sabotage": 76,
-        "force": 80
+        "tech": 49,
+        "capital": 67,
+        "influence": 81,
+        "intrigue": 67,
+        "sabotage": 56,
+        "force": 91
       }
     },
     {
@@ -954,15 +999,16 @@
       "type": "legacy",
       "bio": "Founder and first Khan of the Mongol Empire",
       "backText": "Er vereinte die mongolischen Stämme zu einem Großreich und führte sie zum Sieg über viele benachbarte Völker und Ländereien",
-      "gti": 88,
+      "gti": 86,
+      "statNote": "Größtes zusammenhängendes Reich der Geschichte",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 47,
-        "influence": 53,
-        "intrigue": 25,
-        "sabotage": 84,
-        "force": 83
+        "tech": 27,
+        "capital": 63,
+        "influence": 67,
+        "intrigue": 60,
+        "sabotage": 63,
+        "force": 91
       }
     },
     {
@@ -975,15 +1021,16 @@
       "type": "std",
       "bio": "Ein Architekt der offenen Gesellschaft.",
       "backText": "Oder ihr größter Feind, je nachdem, wen man fragt. Er nutzt Währungsspekulation als politisches Werkzeug.",
-      "gti": 95,
+      "gti": 88,
+      "statNote": "Spekulant, der die Bank of England sprengte",
       "balanceVersion": 3,
       "stats": {
-        "tech": 33,
-        "capital": 61,
-        "influence": 67,
-        "intrigue": 80,
-        "sabotage": 56,
-        "force": 21
+        "tech": 45,
+        "capital": 86,
+        "influence": 70,
+        "intrigue": 70,
+        "sabotage": 78,
+        "force": 22
       }
     },
     {
@@ -996,15 +1043,16 @@
       "type": "std",
       "bio": "Das groeßte Risiko ist es, kein Risiko einzugehen",
       "backText": "Seit 2014 ist Sie CEO und Präsidentin des Chipherstellers AMP. 2024 wurde sie von der Time zum CEO of the Year gekuehrt.",
-      "gti": 85,
+      "gti": 79,
+      "statNote": "AMD-Chefin, Halbleiter-Turnaround",
       "balanceVersion": 3,
       "stats": {
         "tech": 86,
-        "capital": 66,
-        "influence": 44,
-        "intrigue": 34,
-        "sabotage": 23,
-        "force": 53
+        "capital": 70,
+        "influence": 52,
+        "intrigue": 42,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -1017,15 +1065,16 @@
       "type": "std",
       "bio": "Symbolbild für ein kaputtes System.",
       "backText": "Er navigiert zwischen der Willkür des Kremls und den globalen Märkten.",
-      "gti": 91,
+      "gti": 87,
+      "statNote": "Erpresserisches Netzwerk in die Elite",
       "balanceVersion": 3,
       "stats": {
-        "tech": 60,
-        "capital": 71,
-        "influence": 24,
-        "intrigue": 80,
-        "sabotage": 46,
-        "force": 31
+        "tech": 31,
+        "capital": 78,
+        "influence": 49,
+        "intrigue": 88,
+        "sabotage": 70,
+        "force": 27
       }
     },
     {
@@ -1038,15 +1087,16 @@
       "type": "legacy",
       "bio": "Diplomatie der Verführung.",
       "backText": "Sie nutzte die Ressourcen ihres Reiches und ihre eigene Person, um die mächtigsten Männer Roms zu Spielfiguren auf ihrem Brett zu machen.",
-      "gti": 87,
+      "gti": 90,
+      "statNote": "Pharaonin: Reichtum Ägyptens, Bündnisse mit Caesar und Antonius",
       "balanceVersion": 3,
       "stats": {
-        "tech": 23,
-        "capital": 65,
-        "influence": 60,
-        "intrigue": 21,
-        "sabotage": 57,
-        "force": 80
+        "tech": 31,
+        "capital": 81,
+        "influence": 78,
+        "intrigue": 83,
+        "sabotage": 45,
+        "force": 60
       }
     },
     {
@@ -1059,15 +1109,16 @@
       "type": "std",
       "bio": "Der Defekt im Code.",
       "backText": "Er tarnte sich als Teil des Systems, während er es von innen heraus durch pure Grausamkeit zerfraß.",
-      "gti": 77,
+      "gti": 72,
+      "statNote": "Charmanter Serienmörder, täuschte alle",
       "balanceVersion": 3,
       "stats": {
-        "tech": 37,
-        "capital": 32,
-        "influence": 88,
-        "intrigue": 33,
-        "sabotage": 53,
-        "force": 57
+        "tech": 24,
+        "capital": 24,
+        "influence": 52,
+        "intrigue": 67,
+        "sabotage": 45,
+        "force": 60
       }
     },
     {
@@ -1080,15 +1131,16 @@
       "type": "std",
       "bio": "Manipulation durch Wahnsinn.",
       "backText": "Er nutzte die Erosion der gesellschaftlichen Werte, um eine Armee aus Schatten zu erschaffen.",
-      "gti": 78,
+      "gti": 75,
+      "statNote": "Sektenführer, ließ andere morden",
       "balanceVersion": 3,
       "stats": {
-        "tech": 38,
-        "capital": 34,
-        "influence": 51,
-        "intrigue": 34,
-        "sabotage": 88,
-        "force": 55
+        "tech": 22,
+        "capital": 24,
+        "influence": 67,
+        "intrigue": 60,
+        "sabotage": 63,
+        "force": 52
       }
     },
     {
@@ -1102,14 +1154,15 @@
       "bio": "Die Piratenkönigin.",
       "backText": "Sie unterwarf zehntausende Gesetzlose einem strengen Kodex und bewies, dass Anarchie eine Organisation braucht.",
       "gti": 85,
+      "statNote": "Piratenkönigin mit Flotte von 70.000 Mann",
       "balanceVersion": 3,
       "stats": {
-        "tech": 23,
-        "capital": 62,
-        "influence": 48,
-        "intrigue": 34,
-        "sabotage": 57,
-        "force": 82
+        "tech": 31,
+        "capital": 70,
+        "influence": 60,
+        "intrigue": 63,
+        "sabotage": 70,
+        "force": 78
       }
     },
     {
@@ -1123,14 +1176,15 @@
       "bio": "Architekt des roten Sturms.",
       "backText": "Zwischen permanenter Revolution und dem Großen Sprung ins Ungewisse: Wer nicht raucht und trinkt, ist kein anständiger Mensch.",
       "gti": 96,
+      "statNote": "Revolutionär und Diktator: Kulturrevolution, Volksbefreiungsarmee",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 20,
-        "influence": 80,
-        "intrigue": 66,
-        "sabotage": 72,
-        "force": 60
+        "tech": 42,
+        "capital": 52,
+        "influence": 83,
+        "intrigue": 78,
+        "sabotage": 86,
+        "force": 88
       }
     },
     {
@@ -1144,19 +1198,20 @@
       "type": "anomaly",
       "bio": "Ein katastrophaler Fehler im Code der Menschlichkeit.",
       "backText": "Das Dossier ist leer – es gibt keine Erklärung für das Unentschuldbare, nur die Warnung vor der Wiederholung.",
-      "gti": 101,
+      "gti": 98,
+      "statNote": "Diktator, Weltkrieg, Völkermord",
       "passiveBuff": {
         "stat": "sabotage",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 53,
-        "capital": 32,
-        "influence": 20,
-        "intrigue": 56,
-        "sabotage": 80,
-        "force": 65
+        "tech": 52,
+        "capital": 60,
+        "influence": 85,
+        "intrigue": 74,
+        "sabotage": 88,
+        "force": 91
       }
     },
     {
@@ -1169,15 +1224,16 @@
       "type": "std",
       "bio": "Ein politischer Überlebenskünstler.",
       "backText": "Er navigiert durch permanente Krisen, indem er sich selbst zur unverzichtbaren Konstante im Chaos macht.",
-      "gti": 95,
+      "gti": 91,
+      "statNote": "Israels Premier: Geheimdienste und Militär",
       "balanceVersion": 3,
       "stats": {
-        "tech": 52,
-        "capital": 51,
-        "influence": 20,
-        "intrigue": 51,
-        "sabotage": 64,
-        "force": 80
+        "tech": 63,
+        "capital": 60,
+        "influence": 74,
+        "intrigue": 81,
+        "sabotage": 60,
+        "force": 81
       }
     },
     {
@@ -1190,15 +1246,16 @@
       "type": "legacy",
       "bio": "Der Erfinder der Kompromat-Akte.",
       "backText": "Er bewies, dass man keine Armee braucht, wenn man die Geheimnisse der Mächtigen besitzt.",
-      "gti": 82,
+      "gti": 87,
+      "statNote": "FBI-Chef, Akten über jeden Mächtigen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 51,
-        "capital": 20,
-        "influence": 60,
-        "intrigue": 80,
-        "sabotage": 57,
-        "force": 38
+        "tech": 52,
+        "capital": 49,
+        "influence": 63,
+        "intrigue": 90,
+        "sabotage": 70,
+        "force": 52
       }
     },
     {
@@ -1211,15 +1268,16 @@
       "type": "legacy",
       "bio": "Verbrechen als Business-Modell.",
       "backText": "Er systematisierte das Chaos der Prohibition und zeigte, dass illegale Märkte die gleichen Regeln wie legale befolgen.",
-      "gti": 89,
+      "gti": 88,
+      "statNote": "Chicago-Mafia: Alkohol, Bestechung, Gewalt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 68,
-        "influence": 27,
-        "intrigue": 46,
-        "sabotage": 80,
-        "force": 71
+        "tech": 27,
+        "capital": 78,
+        "influence": 63,
+        "intrigue": 70,
+        "sabotage": 74,
+        "force": 74
       }
     },
     {
@@ -1232,15 +1290,16 @@
       "type": "legacy",
       "bio": "Der Urvater des Patentrechts.",
       "backText": "Er verstand früher als alle anderen, dass eine Erfindung ohne Vermarktung wertlos ist.",
-      "gti": 90,
+      "gti": 85,
+      "statNote": "Erfinder und Unternehmer",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 52,
-        "influence": 73,
-        "intrigue": 42,
-        "sabotage": 29,
-        "force": 36
+        "tech": 86,
+        "capital": 74,
+        "influence": 67,
+        "intrigue": 45,
+        "sabotage": 42,
+        "force": 22
       }
     },
     {
@@ -1253,15 +1312,16 @@
       "type": "legacy",
       "bio": "Der dunkle Mystiker.",
       "backText": "Ein Beweis dafür, dass Glaube und Charisma die stärksten Werkzeuge sind, um selbst das Herz der Macht zu infiltrieren.",
-      "gti": 92,
+      "gti": 86,
+      "statNote": "Mystiker mit Macht über die Zarenfamilie",
       "balanceVersion": 3,
       "stats": {
-        "tech": 26,
-        "capital": 24,
-        "influence": 61,
-        "intrigue": 84,
-        "sabotage": 84,
-        "force": 33
+        "tech": 22,
+        "capital": 38,
+        "influence": 78,
+        "intrigue": 85,
+        "sabotage": 74,
+        "force": 27
       }
     },
     {
@@ -1274,15 +1334,16 @@
       "type": "legacy",
       "bio": "Plata o Plomo.",
       "backText": "Er beherrschte den Markt durch Terror und Wohlfahrt gleichermaßen und wurde zum Schattenkönig eines ganzen Staates.",
-      "gti": 92,
+      "gti": 95,
+      "statNote": "Medellín-Kartell: Milliarden, Terror gegen den Staat",
       "balanceVersion": 3,
       "stats": {
-        "tech": 24,
-        "capital": 80,
-        "influence": 20,
-        "intrigue": 56,
-        "sabotage": 70,
-        "force": 62
+        "tech": 34,
+        "capital": 88,
+        "influence": 63,
+        "intrigue": 74,
+        "sabotage": 85,
+        "force": 81
       }
     },
     {
@@ -1295,19 +1356,20 @@
       "type": "apex",
       "bio": "Der Zerstörer der Welten.",
       "backText": "Sein Vermächtnis ist die ultimative technologische Erosion: Die Fähigkeit zur totalen Selbstauslöschung.",
-      "gti": 95,
+      "gti": 86,
+      "statNote": "Vater der Atombombe",
       "passiveBuff": {
         "stat": "force",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 22,
-        "influence": 21,
-        "intrigue": 33,
-        "sabotage": 79,
-        "force": 71
+        "tech": 91,
+        "capital": 34,
+        "influence": 60,
+        "intrigue": 52,
+        "sabotage": 42,
+        "force": 74
       }
     },
     {
@@ -1320,15 +1382,16 @@
       "type": "legacy",
       "bio": "Bis an den Rand der Welt.",
       "backText": "Er suchte die Unsterblichkeit im Kampf und hinterließ ein Erbe, das Kulturen für Jahrtausende verschmolz.",
-      "gti": 96,
+      "gti": 91,
+      "statNote": "Eroberte die damals bekannte Welt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 37,
-        "influence": 56,
-        "intrigue": 62,
-        "sabotage": 63,
-        "force": 80
+        "tech": 34,
+        "capital": 74,
+        "influence": 81,
+        "intrigue": 56,
+        "sabotage": 52,
+        "force": 91
       }
     },
     {
@@ -1341,15 +1404,16 @@
       "type": "legacy",
       "bio": "Veni, Vidi, Vici.",
       "backText": "Er zerstörte die Republik, um das Kaiserreich zu retten, und wurde zum ewigen Prototyp des Autokraten.",
-      "gti": 96,
+      "gti": 94,
+      "statNote": "Feldherr und Diktator Roms",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 36,
-        "influence": 80,
-        "intrigue": 54,
-        "sabotage": 59,
-        "force": 69
+        "tech": 34,
+        "capital": 70,
+        "influence": 85,
+        "intrigue": 78,
+        "sabotage": 60,
+        "force": 88
       }
     },
     {
@@ -1362,15 +1426,16 @@
       "type": "legacy",
       "bio": "Kriege werden gewonnen, bevor sie beginnen.",
       "backText": "Seine Lehren sind das Betriebssystem jedes Architekten in diesem Spiel.",
-      "gti": 95,
+      "gti": 89,
+      "statNote": "Kriegsstratege: Die Kunst des Krieges",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 20,
-        "influence": 82,
-        "intrigue": 76,
-        "sabotage": 48,
-        "force": 72
+        "tech": 45,
+        "capital": 27,
+        "influence": 70,
+        "intrigue": 85,
+        "sabotage": 70,
+        "force": 81
       }
     },
     {
@@ -1383,15 +1448,16 @@
       "type": "std",
       "bio": "Der konträre Architekt.",
       "backText": "Er plant den Ausbruch aus dem gesellschaftlichen Konsens durch Technologie und totale Überwachung.",
-      "gti": 94,
+      "gti": 91,
+      "statNote": "Palantir, PayPal, politische Netzwerke",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 58,
-        "influence": 40,
-        "intrigue": 61,
-        "sabotage": 52,
-        "force": 21
+        "tech": 81,
+        "capital": 83,
+        "influence": 60,
+        "intrigue": 81,
+        "sabotage": 60,
+        "force": 27
       }
     },
     {
@@ -1404,15 +1470,16 @@
       "type": "legacy",
       "bio": "Die Großmutter Europas.",
       "backText": "Ihr Name steht für eine Ära, in der die Ordnung des Empire die Sonne niemals untergehen ließ.",
-      "gti": 98,
+      "gti": 91,
+      "statNote": "Herrscherin über das britische Weltreich",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 80,
-        "influence": 55,
-        "intrigue": 55,
-        "sabotage": 51,
-        "force": 57
+        "tech": 45,
+        "capital": 85,
+        "influence": 81,
+        "intrigue": 60,
+        "sabotage": 27,
+        "force": 81
       }
     },
     {
@@ -1425,15 +1492,16 @@
       "type": "legacy",
       "bio": "Der Mann, der die Alpen bezwang.",
       "backText": "Ein taktisches Genie, das bewies, dass Mut und Innovation selbst das größte Imperium erzittern lassen.",
-      "gti": 91,
+      "gti": 87,
+      "statNote": "Zog mit Elefanten über die Alpen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 20,
-        "influence": 73,
-        "intrigue": 66,
-        "sabotage": 53,
-        "force": 80
+        "tech": 42,
+        "capital": 45,
+        "influence": 70,
+        "intrigue": 67,
+        "sabotage": 60,
+        "force": 88
       }
     },
     {
@@ -1446,19 +1514,20 @@
       "type": "apex",
       "bio": "Die Kanzlerin der Alternativlosigkeit.",
       "backText": "Ihr Erbe ist die Verwaltung des Status Quo bis zur völligen Erstarrung des Systems.",
-      "gti": 92,
+      "gti": 85,
+      "statNote": "16 Jahre Kanzlerin, Krisenmanagerin",
       "passiveBuff": {
         "stat": "influence",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 48,
-        "capital": 80,
-        "influence": 56,
-        "intrigue": 28,
-        "sabotage": 45,
-        "force": 49
+        "tech": 60,
+        "capital": 63,
+        "influence": 81,
+        "intrigue": 74,
+        "sabotage": 31,
+        "force": 52
       }
     },
     {
@@ -1471,19 +1540,20 @@
       "type": "apex",
       "bio": "Der gläserne Bürger bricht aus.",
       "backText": "Er hat die Firewall der Lüge durchbrochen und den Preis des ewigen Exils gezahlt.",
-      "gti": 94,
+      "gti": 89,
+      "statNote": "Enthüllte die NSA-Massenüberwachung",
       "passiveBuff": {
         "stat": "influence",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 74,
-        "capital": 20,
-        "influence": 64,
-        "intrigue": 48,
-        "sabotage": 80,
-        "force": 20
+        "tech": 85,
+        "capital": 24,
+        "influence": 70,
+        "intrigue": 78,
+        "sabotage": 78,
+        "force": 22
       }
     },
     {
@@ -1496,19 +1566,20 @@
       "type": "apex",
       "bio": "Das Reality Distortion Field.",
       "backText": "Er lehrte uns, Dinge zu lieben, die wir nicht brauchen, und schuf die Religion der Benutzerfreundlichkeit.",
-      "gti": 96,
+      "gti": 91,
+      "statNote": "Apple-Gründer, Präsentationsgenie",
       "passiveBuff": {
         "stat": "influence",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 67,
-        "capital": 61,
-        "influence": 80,
-        "intrigue": 58,
-        "sabotage": 20,
-        "force": 20
+        "tech": 86,
+        "capital": 83,
+        "influence": 85,
+        "intrigue": 45,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -1521,19 +1592,20 @@
       "type": "apex",
       "bio": "Das KI-Orakel.",
       "backText": "Er führt uns an den Rand der AGI und verspricht das Paradies, während er die Schlüssel zum Kerker baut.",
-      "gti": 97,
+      "gti": 91,
+      "statNote": "OpenAI-Chef, KI-Revolution",
       "passiveBuff": {
         "stat": "force",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 45,
-        "influence": 56,
-        "intrigue": 51,
-        "sabotage": 54,
-        "force": 20
+        "tech": 88,
+        "capital": 78,
+        "influence": 78,
+        "intrigue": 67,
+        "sabotage": 49,
+        "force": 22
       }
     },
     {
@@ -1546,19 +1618,20 @@
       "type": "apex",
       "bio": "Die pure Eskalation.",
       "backText": "Er hat das Narrativ der Wahrheit zerstört und durch eine endlose Kette von Impulsen und Chaos ersetzt.",
-      "gti": 97,
+      "gti": 95,
+      "statNote": "Präsident, Medienmagnet, Disruptor",
       "passiveBuff": {
         "stat": "influence",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 20,
-        "capital": 36,
-        "influence": 80,
-        "intrigue": 41,
-        "sabotage": 69,
-        "force": 60
+        "tech": 45,
+        "capital": 81,
+        "influence": 88,
+        "intrigue": 60,
+        "sabotage": 78,
+        "force": 83
       }
     },
     {
@@ -1571,19 +1644,20 @@
       "type": "apex",
       "bio": "Die Transparenz als Waffe.",
       "backText": "Er hat bewiesen, dass ein einzelner Server mächtiger sein kann als das Pentagon.",
-      "gti": 98,
+      "gti": 90,
+      "statNote": "WikiLeaks: Geheimnisse der Mächtigen veröffentlicht",
       "passiveBuff": {
         "stat": "influence",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 59,
-        "capital": 20,
-        "influence": 68,
-        "intrigue": 59,
-        "sabotage": 80,
-        "force": 20
+        "tech": 83,
+        "capital": 31,
+        "influence": 70,
+        "intrigue": 74,
+        "sabotage": 86,
+        "force": 22
       }
     },
     {
@@ -1596,19 +1670,20 @@
       "type": "apex",
       "bio": "Die Dezentralisierung des Vertrauens.",
       "backText": "Er hat das Fundament der Finanzwelt gesprengt, ohne jemals sein Gesicht zu zeigen.",
-      "gti": 99,
+      "gti": 96,
+      "statNote": "Unbekannter Erfinder von Bitcoin",
       "passiveBuff": {
         "stat": "capital",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 74,
-        "influence": 20,
-        "intrigue": 47,
-        "sabotage": 65,
-        "force": 20
+        "tech": 91,
+        "capital": 83,
+        "influence": 56,
+        "intrigue": 88,
+        "sabotage": 81,
+        "force": 22
       }
     },
     {
@@ -1621,19 +1696,20 @@
       "type": "apex",
       "bio": "Die totale Kampfansage.",
       "backText": "Er nutzt die Instabilität des Westens als Treibstoff für seinen Traum von der Wiederherstellung der imperialen Größe.",
-      "gti": 98,
+      "gti": 99,
+      "statNote": "KGB-Offizier, Präsident Russlands",
       "passiveBuff": {
         "stat": "force",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 44,
-        "capital": 20,
-        "influence": 51,
-        "intrigue": 51,
-        "sabotage": 60,
-        "force": 80
+        "tech": 56,
+        "capital": 74,
+        "influence": 74,
+        "intrigue": 91,
+        "sabotage": 81,
+        "force": 88
       }
     },
     {
@@ -1647,18 +1723,19 @@
       "bio": "Das geschlossene System.",
       "backText": "Er hat die totale digitale Überwachung mit konfuzianischer Disziplin kombiniert, um ein unzerstörbares Imperium zu schaffen.",
       "gti": 99,
+      "statNote": "Präsident Chinas: Staat, Partei und Armee",
       "passiveBuff": {
         "stat": "sabotage",
         "val": 5
       },
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 20,
-        "influence": 80,
-        "intrigue": 59,
-        "sabotage": 49,
-        "force": 49
+        "tech": 78,
+        "capital": 86,
+        "influence": 74,
+        "intrigue": 86,
+        "sabotage": 60,
+        "force": 88
       }
     },
     {
@@ -1671,15 +1748,16 @@
       "type": "legendary",
       "bio": "Der Einsiedler-König.",
       "backText": "Er nutzt die ultimative Drohung, um ein ganzes Volk in Geiselhaft zu halten und die Welt zu erpressen.",
-      "gti": 96,
+      "gti": 90,
+      "statNote": "Nordkoreas Diktator mit Atomwaffen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 43,
-        "capital": 20,
+        "tech": 52,
+        "capital": 45,
         "influence": 60,
-        "intrigue": 49,
-        "sabotage": 66,
-        "force": 80
+        "intrigue": 78,
+        "sabotage": 78,
+        "force": 81
       }
     },
     {
@@ -1693,14 +1771,15 @@
       "bio": "Der König der Tunnel.",
       "backText": "Er machte das Unmögliche möglich und zeigte, dass Mauern für jemanden, der die Erde besitzt, bedeutungslos sind.",
       "gti": 92,
+      "statNote": "Sinaloa-Kartell, Tunnel-Ausbrecher",
       "balanceVersion": 3,
       "stats": {
-        "tech": 24,
-        "capital": 80,
-        "influence": 20,
-        "intrigue": 57,
-        "sabotage": 66,
-        "force": 65
+        "tech": 34,
+        "capital": 85,
+        "influence": 52,
+        "intrigue": 74,
+        "sabotage": 81,
+        "force": 78
       }
     },
     {
@@ -1713,15 +1792,16 @@
       "type": "std",
       "bio": "Die Netzwerkerin der Elite.",
       "backText": "Sie kannte die schmutzigen Geheimnisse der Mächtigen und nutzte sie, um die Matrix zu schmieren.",
-      "gti": 88,
+      "gti": 83,
+      "statNote": "Epsteins Komplizin, Elitennetzwerk",
       "balanceVersion": 3,
       "stats": {
-        "tech": 37,
-        "capital": 83,
-        "influence": 35,
-        "intrigue": 62,
-        "sabotage": 65,
-        "force": 30
+        "tech": 34,
+        "capital": 70,
+        "influence": 60,
+        "intrigue": 85,
+        "sabotage": 63,
+        "force": 24
       }
     },
     {
@@ -1734,15 +1814,16 @@
       "type": "std",
       "bio": "Das totale Chaos.",
       "backText": "Ein Beispiel dafür, was passiert, wenn die menschliche Psyche im Zentrum der Macht vollkommen erodiert.",
-      "gti": 85,
+      "gti": 82,
+      "statNote": "Ugandas Gewaltherrscher",
       "balanceVersion": 3,
       "stats": {
-        "tech": 34,
-        "capital": 43,
-        "influence": 43,
-        "intrigue": 34,
-        "sabotage": 64,
-        "force": 88
+        "tech": 27,
+        "capital": 45,
+        "influence": 60,
+        "intrigue": 52,
+        "sabotage": 74,
+        "force": 78
       }
     },
     {
@@ -1755,15 +1836,16 @@
       "type": "std",
       "bio": "Die Ehre des Verbrechens.",
       "backText": "Er führt die Yakuza mit eiserner Hand durch eine Ära der Modernisierung und Infiltration.",
-      "gti": 78,
+      "gti": 84,
+      "statNote": "Yakuza-Boss der Yamaguchi-gumi",
       "balanceVersion": 3,
       "stats": {
-        "tech": 30,
-        "capital": 80,
-        "influence": 37,
-        "intrigue": 57,
-        "sabotage": 41,
-        "force": 55
+        "tech": 27,
+        "capital": 70,
+        "influence": 45,
+        "intrigue": 78,
+        "sabotage": 63,
+        "force": 70
       }
     },
     {
@@ -1776,15 +1858,16 @@
       "type": "std",
       "bio": "Die unsichtbare Hand im Netz.",
       "backText": "Er hat Milliarden gestohlen, ohne eine Waffe zu ziehen, und die Verwundbarkeit der digitalen Welt bloßgestellt.",
-      "gti": 79,
+      "gti": 89,
+      "statNote": "Meistgesuchter Cyberkrimineller der Welt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 88,
-        "capital": 54,
-        "influence": 26,
-        "intrigue": 30,
-        "sabotage": 73,
-        "force": 29
+        "tech": 86,
+        "capital": 67,
+        "influence": 27,
+        "intrigue": 70,
+        "sabotage": 86,
+        "force": 22
       }
     },
     {
@@ -1797,15 +1880,16 @@
       "type": "std",
       "bio": "Ein Warlord der alten Schule.",
       "backText": "Er nutzt militärische Gewalt, um sich einen Platz am Verhandlungstisch der Großen zu sichern.",
-      "gti": 82,
+      "gti": 81,
+      "statNote": "Warlord in Libyen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 44,
-        "capital": 40,
-        "influence": 44,
-        "intrigue": 40,
-        "sabotage": 54,
-        "force": 84
+        "tech": 34,
+        "capital": 52,
+        "influence": 49,
+        "intrigue": 60,
+        "sabotage": 67,
+        "force": 79
       }
     },
     {
@@ -1818,15 +1902,16 @@
       "type": "std",
       "bio": "Der Händler des Todes.",
       "backText": "Er hat jeden Konflikt der Welt beliefert und bewiesen, dass Logistik die wichtigste Komponente des Sterbens ist.",
-      "gti": 84,
+      "gti": 88,
+      "statNote": "Waffenhändler, Händler des Todes",
       "balanceVersion": 3,
       "stats": {
-        "tech": 60,
-        "capital": 51,
-        "influence": 26,
-        "intrigue": 44,
-        "sabotage": 42,
-        "force": 83
+        "tech": 42,
+        "capital": 78,
+        "influence": 34,
+        "intrigue": 74,
+        "sabotage": 78,
+        "force": 74
       }
     },
     {
@@ -1839,15 +1924,16 @@
       "type": "std",
       "bio": "Unberührbar in Dubai.",
       "backText": "Ein Phantom, das Terrorismus und organisiertes Verbrechen zu einer unschlagbaren Allianz verschmolzen hat.",
-      "gti": 86,
+      "gti": 90,
+      "statNote": "Unterwelt-Boss, Anschläge von Mumbai",
       "balanceVersion": 3,
       "stats": {
-        "tech": 40,
-        "capital": 80,
-        "influence": 20,
-        "intrigue": 54,
-        "sabotage": 59,
-        "force": 53
+        "tech": 31,
+        "capital": 78,
+        "influence": 45,
+        "intrigue": 81,
+        "sabotage": 81,
+        "force": 70
       }
     },
     {
@@ -1860,15 +1946,16 @@
       "type": "std",
       "bio": "Der ewige Überlebende.",
       "backText": "Während andere fallen, bleibt er im Schatten und kontrolliert die Blutbahnen des globalen Drogenhandels.",
-      "gti": 88,
+      "gti": 92,
+      "statNote": "Sinaloa-Mitgründer, nie verhaftet",
       "balanceVersion": 3,
       "stats": {
-        "tech": 36,
-        "capital": 80,
-        "influence": 23,
-        "intrigue": 46,
-        "sabotage": 62,
-        "force": 65
+        "tech": 31,
+        "capital": 86,
+        "influence": 42,
+        "intrigue": 83,
+        "sabotage": 78,
+        "force": 78
       }
     },
     {
@@ -1881,15 +1968,16 @@
       "type": "std",
       "bio": "Privatisierter Krieg.",
       "backText": "Er beweist, dass Loyalität käuflich ist und dass Armeen effizienter arbeiten, wenn sie profitgetrieben sind.",
-      "gti": 89,
+      "gti": 90,
+      "statNote": "Blackwater: Söldnerarmee zu mieten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 63,
-        "capital": 49,
-        "influence": 20,
-        "intrigue": 48,
-        "sabotage": 52,
-        "force": 80
+        "tech": 49,
+        "capital": 78,
+        "influence": 56,
+        "intrigue": 70,
+        "sabotage": 60,
+        "force": 85
       }
     },
     {
@@ -1902,15 +1990,16 @@
       "type": "std",
       "bio": "Das Gehirn des Verbrechens.",
       "backText": "Er hat die russische Mafia in einen globalen Finanzakteur verwandelt, der die Grenzen zwischen Legalität und Terror verwischt.",
-      "gti": 93,
+      "gti": 95,
+      "statNote": "Boss der Bosse der Russenmafia",
       "balanceVersion": 3,
       "stats": {
-        "tech": 47,
-        "capital": 63,
-        "influence": 20,
-        "intrigue": 80,
-        "sabotage": 59,
-        "force": 43
+        "tech": 60,
+        "capital": 85,
+        "influence": 31,
+        "intrigue": 88,
+        "sabotage": 83,
+        "force": 67
       }
     },
     {
@@ -1923,15 +2012,16 @@
       "type": "std",
       "bio": "Whatever it takes.",
       "backText": "Ein Technokrat, der bewiesen hat, dass ein einziger Satz den Markt beruhigen kann – solange die Drucker laufen.",
-      "gti": 94,
+      "gti": 87,
+      "statNote": "EZB-Chef: whatever it takes",
       "balanceVersion": 3,
       "stats": {
-        "tech": 38,
-        "capital": 80,
-        "influence": 54,
-        "intrigue": 57,
-        "sabotage": 63,
-        "force": 20
+        "tech": 52,
+        "capital": 86,
+        "influence": 74,
+        "intrigue": 74,
+        "sabotage": 34,
+        "force": 24
       }
     },
     {
@@ -1944,15 +2034,16 @@
       "type": "std",
       "bio": "Die fiskalische Architektin.",
       "backText": "Sie versucht, die Schuldenlast des Imperiums durch mathematische Akrobatik stabil zu halten.",
-      "gti": 91,
+      "gti": 81,
+      "statNote": "US-Finanzministerin, Ex-Fed-Chefin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 33,
-        "capital": 80,
-        "influence": 52,
-        "intrigue": 59,
-        "sabotage": 68,
-        "force": 20
+        "tech": 49,
+        "capital": 85,
+        "influence": 67,
+        "intrigue": 63,
+        "sabotage": 27,
+        "force": 24
       }
     },
     {
@@ -1965,15 +2056,16 @@
       "type": "std",
       "bio": "Der Albtraum der Kartelle.",
       "backText": "Sie nutzt Paragraphen als Schwerter gegen die Giganten des Silicon Valley.",
-      "gti": 80,
+      "gti": 79,
+      "statNote": "EU-Wettbewerbskommissarin gegen Big Tech",
       "balanceVersion": 3,
       "stats": {
-        "tech": 85,
-        "capital": 43,
-        "influence": 40,
-        "intrigue": 43,
-        "sabotage": 69,
-        "force": 26
+        "tech": 60,
+        "capital": 67,
+        "influence": 70,
+        "intrigue": 60,
+        "sabotage": 52,
+        "force": 24
       }
     },
     {
@@ -1986,15 +2078,16 @@
       "type": "std",
       "bio": "Der atomare Wachhund.",
       "backText": "Er navigiert zwischen Reaktoren und Raketen, um den ultimativen GAU durch Diplomatie zu verhindern.",
-      "gti": 82,
+      "gti": 80,
+      "statNote": "Chef der Atomaufsicht IAEA",
       "balanceVersion": 3,
       "stats": {
-        "tech": 82,
-        "capital": 28,
-        "influence": 55,
-        "intrigue": 53,
-        "sabotage": 42,
-        "force": 46
+        "tech": 78,
+        "capital": 42,
+        "influence": 63,
+        "intrigue": 67,
+        "sabotage": 27,
+        "force": 42
       }
     },
     {
@@ -2007,15 +2100,16 @@
       "type": "std",
       "bio": "Die Hüterin der Handelsregeln.",
       "backText": "Sie versucht, den Welthandel in einer Ära des Protektionismus am Leben zu erhalten.",
-      "gti": 83,
+      "gti": 78,
+      "statNote": "WTO-Generaldirektorin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 52,
-        "capital": 87,
-        "influence": 42,
-        "intrigue": 44,
-        "sabotage": 53,
-        "force": 28
+        "tech": 45,
+        "capital": 74,
+        "influence": 69,
+        "intrigue": 60,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -2028,15 +2122,16 @@
       "type": "std",
       "bio": "Der Schiedsrichter der Gesundheit.",
       "backText": "Er nutzt globale Pandemien, um die Bürokratie über das Individuum zu erheben.",
-      "gti": 85,
+      "gti": 75,
+      "statNote": "WHO-Chef in der Pandemie",
       "balanceVersion": 3,
       "stats": {
-        "tech": 61,
-        "capital": 46,
-        "influence": 40,
-        "intrigue": 50,
-        "sabotage": 84,
-        "force": 25
+        "tech": 52,
+        "capital": 60,
+        "influence": 74,
+        "intrigue": 56,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -2049,15 +2144,16 @@
       "type": "std",
       "bio": "Die Kreditgeberin der letzten Instanz.",
       "backText": "Sie diktiert die Bedingungen, unter denen scheiternde Staaten überleben dürfen.",
-      "gti": 87,
+      "gti": 82,
+      "statNote": "IWF-Chefin, vergibt Milliardenkredite",
       "balanceVersion": 3,
       "stats": {
-        "tech": 50,
-        "capital": 80,
-        "influence": 36,
-        "intrigue": 49,
-        "sabotage": 65,
-        "force": 26
+        "tech": 45,
+        "capital": 86,
+        "influence": 67,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -2070,15 +2166,16 @@
       "type": "std",
       "bio": "Der Manager der Allianz.",
       "backText": "Er hält die brüchige Einheit des Westens durch permanente Beschwörung äußerer Feinde zusammen.",
-      "gti": 89,
+      "gti": 84,
+      "statNote": "NATO-Generalsekretär",
       "balanceVersion": 3,
       "stats": {
-        "tech": 55,
-        "capital": 41,
-        "influence": 50,
-        "intrigue": 56,
-        "sabotage": 30,
-        "force": 80
+        "tech": 49,
+        "capital": 52,
+        "influence": 70,
+        "intrigue": 67,
+        "sabotage": 27,
+        "force": 81
       }
     },
     {
@@ -2091,15 +2188,16 @@
       "type": "std",
       "bio": "Ein Visionär der Entbesitzung.",
       "backText": "Er plant die Zukunft des Kapitalismus als ein System der totalen Kontrolle und Effizienz.",
-      "gti": 90,
+      "gti": 87,
+      "statNote": "WEF-Gründer, Davos-Netzwerk",
       "balanceVersion": 3,
       "stats": {
-        "tech": 65,
-        "capital": 52,
-        "influence": 34,
-        "intrigue": 80,
-        "sabotage": 58,
-        "force": 23
+        "tech": 56,
+        "capital": 78,
+        "influence": 74,
+        "intrigue": 85,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -2112,15 +2210,16 @@
       "type": "std",
       "bio": "Der Sekretär der Ohnmacht.",
       "backText": "Er verwaltet die Ruinen der alten Weltordnung und warnt vor einem Abgrund, in den wir bereits gefallen sind.",
-      "gti": 91,
+      "gti": 76,
+      "statNote": "UN-Generalsekretär",
       "balanceVersion": 3,
       "stats": {
-        "tech": 50,
-        "capital": 47,
-        "influence": 80,
-        "intrigue": 55,
-        "sabotage": 44,
-        "force": 36
+        "tech": 42,
+        "capital": 52,
+        "influence": 78,
+        "intrigue": 63,
+        "sabotage": 27,
+        "force": 31
       }
     },
     {
@@ -2133,15 +2232,16 @@
       "type": "std",
       "bio": "Die Verwalterin der Inflation.",
       "backText": "Sie jongliert mit Zinssätzen und Worten, um den drohenden Kollaps des Euros zu verschleiern.",
-      "gti": 89,
+      "gti": 84,
+      "statNote": "EZB-Präsidentin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 80,
-        "influence": 32,
-        "intrigue": 61,
-        "sabotage": 67,
-        "force": 23
+        "tech": 45,
+        "capital": 88,
+        "influence": 72,
+        "intrigue": 67,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -2154,15 +2254,16 @@
       "type": "std",
       "bio": "Zentralisierung als Ziel.",
       "backText": "Sie nutzt Krisen, um die Macht in Brüssel zu bündeln und einen neuen europäischen Nationalismus zu formen.",
-      "gti": 90,
+      "gti": 86,
+      "statNote": "EU-Kommissionspräsidentin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 50,
-        "capital": 60,
-        "influence": 28,
-        "intrigue": 80,
-        "sabotage": 57,
-        "force": 37
+        "tech": 52,
+        "capital": 78,
+        "influence": 76,
+        "intrigue": 70,
+        "sabotage": 31,
+        "force": 49
       }
     },
     {
@@ -2175,15 +2276,16 @@
       "type": "legendary",
       "bio": "Der ultimative Diplomat unter den Spionen.",
       "backText": "Er versteht, dass das beste Geheimnis das ist, das man als Wahrheit verpackt verkauft.",
-      "gti": 92,
+      "gti": 83,
+      "statNote": "CIA-Direktor, Diplomat",
       "balanceVersion": 3,
       "stats": {
-        "tech": 66,
-        "capital": 21,
-        "influence": 46,
-        "intrigue": 80,
-        "sabotage": 43,
-        "force": 56
+        "tech": 56,
+        "capital": 52,
+        "influence": 60,
+        "intrigue": 88,
+        "sabotage": 60,
+        "force": 52
       }
     },
     {
@@ -2196,15 +2298,16 @@
       "type": "std",
       "bio": "Diplomatie durch Geheimdienst-Prismen.",
       "backText": "Er nutzt die Logik der CIA, um die Außenpolitik als Machtspiel zu führen.",
-      "gti": 90,
+      "gti": 86,
+      "statNote": "Ex-CIA-Chef und Außenminister",
       "balanceVersion": 3,
       "stats": {
-        "tech": 59,
-        "capital": 29,
-        "influence": 39,
-        "intrigue": 55,
-        "sabotage": 50,
-        "force": 80
+        "tech": 52,
+        "capital": 56,
+        "influence": 67,
+        "intrigue": 81,
+        "sabotage": 60,
+        "force": 67
       }
     },
     {
@@ -2217,15 +2320,16 @@
       "type": "std",
       "bio": "Der Algorithmen-König.",
       "backText": "Mit Palantir hat er die Spionage privatisiert und für das Zeitalter von Big Data perfektioniert.",
-      "gti": 93,
+      "gti": 92,
+      "statNote": "Palantir-Chef: Überwachungssoftware für Geheimdienste",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 52,
-        "influence": 20,
-        "intrigue": 54,
-        "sabotage": 61,
-        "force": 45
+        "tech": 86,
+        "capital": 78,
+        "influence": 60,
+        "intrigue": 81,
+        "sabotage": 52,
+        "force": 42
       }
     },
     {
@@ -2238,15 +2342,16 @@
       "type": "std",
       "bio": "Der Schild aus Feuer.",
       "backText": "Er schützt ein fragiles System durch unaufhörliche Infiltration und Überwachung der Schatten.",
-      "gti": 80,
+      "gti": 84,
+      "statNote": "Chef des Shin Bet",
       "balanceVersion": 3,
       "stats": {
-        "tech": 81,
-        "capital": 30,
-        "influence": 34,
-        "intrigue": 43,
-        "sabotage": 50,
-        "force": 68
+        "tech": 67,
+        "capital": 42,
+        "influence": 45,
+        "intrigue": 81,
+        "sabotage": 67,
+        "force": 60
       }
     },
     {
@@ -2260,14 +2365,15 @@
       "bio": "Veteranin der Black Sites.",
       "backText": "Sie kennt die dunkelsten Ecken der Macht und weiß, dass manche Informationen nur durch Schmerz gewonnen werden.",
       "gti": 81,
+      "statNote": "Ex-CIA-Direktorin, verdeckte Operationen",
       "balanceVersion": 3,
       "stats": {
         "tech": 56,
-        "capital": 31,
-        "influence": 33,
-        "intrigue": 41,
-        "sabotage": 83,
-        "force": 62
+        "capital": 42,
+        "influence": 49,
+        "intrigue": 83,
+        "sabotage": 63,
+        "force": 52
       }
     },
     {
@@ -2280,15 +2386,16 @@
       "type": "std",
       "bio": "Ein Akteur zwischen den Fronten.",
       "backText": "Sein Dossier zeigt, wie Informationen den Ausgang von Wahlen und das Schicksal von Nationen besiegeln können.",
-      "gti": 82,
+      "gti": 80,
+      "statNote": "Ex-FBI-Direktor",
       "balanceVersion": 3,
       "stats": {
-        "tech": 44,
-        "capital": 27,
-        "influence": 59,
-        "intrigue": 82,
-        "sabotage": 52,
-        "force": 42
+        "tech": 49,
+        "capital": 42,
+        "influence": 70,
+        "intrigue": 78,
+        "sabotage": 56,
+        "force": 34
       }
     },
     {
@@ -2301,15 +2408,16 @@
       "type": "std",
       "bio": "Der Sammler von Daten.",
       "backText": "Er versucht, im Rauschen der globalen Kommunikation die Signale zu finden, die den Status Quo retten.",
-      "gti": 84,
+      "gti": 77,
+      "statNote": "BND-Präsident",
       "balanceVersion": 3,
       "stats": {
-        "tech": 84,
-        "capital": 32,
-        "influence": 51,
-        "intrigue": 45,
-        "sabotage": 35,
-        "force": 59
+        "tech": 60,
+        "capital": 45,
+        "influence": 49,
+        "intrigue": 78,
+        "sabotage": 52,
+        "force": 34
       }
     },
     {
@@ -2322,15 +2430,16 @@
       "type": "std",
       "bio": "Ein Meister der asymmetrischen Kriegsführung.",
       "backText": "Er nutzt Informationen, um Chaos tief im Hinterland des Feindes zu stiften.",
-      "gti": 86,
+      "gti": 90,
+      "statNote": "Ukrainischer Militärgeheimdienst",
       "balanceVersion": 3,
       "stats": {
-        "tech": 62,
-        "capital": 20,
-        "influence": 80,
-        "intrigue": 41,
-        "sabotage": 40,
-        "force": 63
+        "tech": 70,
+        "capital": 42,
+        "influence": 60,
+        "intrigue": 81,
+        "sabotage": 81,
+        "force": 70
       }
     },
     {
@@ -2344,14 +2453,15 @@
       "bio": "Stille Expansion.",
       "backText": "Er baut das umfassendste Überwachungssystem der Menschheitsgeschichte auf, Byte für Byte.",
       "gti": 87,
+      "statNote": "Chinas Ministerium für Staatssicherheit",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 28,
-        "influence": 26,
-        "intrigue": 54,
-        "sabotage": 61,
-        "force": 57
+        "tech": 70,
+        "capital": 49,
+        "influence": 45,
+        "intrigue": 86,
+        "sabotage": 70,
+        "force": 52
       }
     },
     {
@@ -2364,15 +2474,16 @@
       "type": "std",
       "bio": "Das freundliche Gesicht des Verrats.",
       "backText": "Er pflegt die Traditionen des MI6 und nutzt moderne Netzwerke für klassische Spionage.",
-      "gti": 88,
+      "gti": 82,
+      "statNote": "MI6-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 30,
-        "influence": 50,
-        "intrigue": 55,
-        "sabotage": 36,
-        "force": 61
+        "tech": 63,
+        "capital": 45,
+        "influence": 56,
+        "intrigue": 83,
+        "sabotage": 60,
+        "force": 42
       }
     },
     {
@@ -2385,15 +2496,16 @@
       "type": "std",
       "bio": "Der Hüter der Kreml-Geheimnisse.",
       "backText": "Er kontrolliert den internen Apparat durch Angst und totale Überwachung.",
-      "gti": 93,
+      "gti": 90,
+      "statNote": "FSB-Direktor",
       "balanceVersion": 3,
       "stats": {
-        "tech": 60,
-        "capital": 24,
-        "influence": 28,
-        "intrigue": 62,
-        "sabotage": 58,
-        "force": 80
+        "tech": 70,
+        "capital": 52,
+        "influence": 45,
+        "intrigue": 88,
+        "sabotage": 78,
+        "force": 67
       }
     },
     {
@@ -2407,14 +2519,15 @@
       "bio": "Die Speerspitze im Nahen Osten.",
       "backText": "Er nutzt Informationen als präventive Waffe, um Bedrohungen zu eliminieren, bevor sie entstehen.",
       "gti": 92,
+      "statNote": "Mossad-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 20,
-        "influence": 35,
-        "intrigue": 65,
-        "sabotage": 51,
-        "force": 61
+        "tech": 78,
+        "capital": 49,
+        "influence": 45,
+        "intrigue": 88,
+        "sabotage": 78,
+        "force": 63
       }
     },
     {
@@ -2427,15 +2540,16 @@
       "type": "std",
       "bio": "Ressourcen des Luxus.",
       "backText": "Er beweist, dass Prestige eine ebenso harte Währung ist wie Öl, wenn man den Markt für Träume beherrscht.",
-      "gti": 94,
+      "gti": 83,
+      "statNote": "LVMH: zeitweise reichster Mensch",
       "balanceVersion": 3,
       "stats": {
-        "tech": 36,
-        "capital": 80,
-        "influence": 69,
-        "intrigue": 56,
-        "sabotage": 41,
-        "force": 30
+        "tech": 45,
+        "capital": 91,
+        "influence": 70,
+        "intrigue": 63,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -2448,15 +2562,16 @@
       "type": "std",
       "bio": "Der Architekt des neuen Indiens.",
       "backText": "Von Daten bis Diesel – er kontrolliert alles, was zum Leben notwendig ist.",
-      "gti": 92,
+      "gti": 85,
+      "statNote": "Reliance, reichster Asiat",
       "balanceVersion": 3,
       "stats": {
-        "tech": 61,
-        "capital": 80,
-        "influence": 47,
-        "intrigue": 55,
-        "sabotage": 25,
-        "force": 44
+        "tech": 70,
+        "capital": 90,
+        "influence": 67,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 24
       }
     },
     {
@@ -2470,14 +2585,15 @@
       "bio": "Ein Riese im Umbruch.",
       "backText": "Er versucht, ein Öl-Imperium durch die stürmische See der Energiewende zu steuern, ohne unterzugehen.",
       "gti": 77,
+      "statNote": "Shell-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 87,
-        "capital": 63,
-        "influence": 28,
-        "intrigue": 31,
+        "tech": 63,
+        "capital": 78,
+        "influence": 52,
+        "intrigue": 52,
         "sabotage": 34,
-        "force": 57
+        "force": 24
       }
     },
     {
@@ -2490,15 +2606,16 @@
       "type": "std",
       "bio": "Die eiserne Lady des Bergbaus.",
       "backText": "Sie kontrolliert die Rohstoffe, die für den Bau der neuen Welt unverzichtbar sind.",
-      "gti": 79,
+      "gti": 78,
+      "statNote": "Bergbau-Milliardärin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 48,
-        "capital": 88,
-        "influence": 30,
-        "intrigue": 37,
-        "sabotage": 32,
-        "force": 65
+        "tech": 52,
+        "capital": 86,
+        "influence": 52,
+        "intrigue": 60,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -2511,15 +2628,16 @@
       "type": "std",
       "bio": "Der Pionier des Fracking-Booms.",
       "backText": "Er hat die energetische Balance der Welt zugunsten des Westens verschoben.",
-      "gti": 82,
+      "gti": 77,
+      "statNote": "Fracking-Pionier",
       "balanceVersion": 3,
       "stats": {
-        "tech": 58,
-        "capital": 53,
-        "influence": 41,
-        "intrigue": 29,
-        "sabotage": 81,
-        "force": 44
+        "tech": 67,
+        "capital": 81,
+        "influence": 49,
+        "intrigue": 49,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -2532,15 +2650,16 @@
       "type": "std",
       "bio": "Bewahrer des Erbes.",
       "backText": "Er sichert die operative Exzellenz eines Imperiums, das auf der Energie von gestern aufgebaut wurde.",
-      "gti": 85,
+      "gti": 78,
+      "statNote": "Chevron-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 84,
-        "capital": 63,
-        "influence": 29,
-        "intrigue": 34,
-        "sabotage": 38,
-        "force": 58
+        "tech": 63,
+        "capital": 83,
+        "influence": 52,
+        "intrigue": 52,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -2553,15 +2672,16 @@
       "type": "std",
       "bio": "Ein Pragmatiker der Macht.",
       "backText": "Er sichert den Einfluss seines Landes durch Energieverträge in den instabilsten Regionen der Welt.",
-      "gti": 86,
+      "gti": 79,
+      "statNote": "TotalEnergies-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 82,
-        "capital": 63,
-        "influence": 32,
-        "intrigue": 37,
-        "sabotage": 35,
-        "force": 57
+        "tech": 63,
+        "capital": 83,
+        "influence": 56,
+        "intrigue": 56,
+        "sabotage": 34,
+        "force": 22
       }
     },
     {
@@ -2574,15 +2694,16 @@
       "type": "std",
       "bio": "Ein Überlebenskünstler im russischen Energiesektor.",
       "backText": "Er navigiert zwischen der Willkür des Kremls und den globalen Märkten.",
-      "gti": 88,
+      "gti": 82,
+      "statNote": "Lukoil-Oligarch",
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 62,
-        "influence": 30,
-        "intrigue": 36,
-        "sabotage": 80,
-        "force": 55
+        "tech": 56,
+        "capital": 85,
+        "influence": 45,
+        "intrigue": 70,
+        "sabotage": 45,
+        "force": 31
       }
     },
     {
@@ -2595,15 +2716,16 @@
       "type": "std",
       "bio": "Der Infrastruktur-König.",
       "backText": "Er baut das Fundament eines neuen Indiens auf Kohle, Häfen und einer tiefen Verflechtung mit der Macht.",
-      "gti": 89,
+      "gti": 83,
+      "statNote": "Adani-Konzern, Häfen und Energie",
       "balanceVersion": 3,
       "stats": {
         "tech": 60,
-        "capital": 80,
-        "influence": 41,
-        "intrigue": 30,
-        "sabotage": 41,
-        "force": 60
+        "capital": 88,
+        "influence": 60,
+        "intrigue": 67,
+        "sabotage": 49,
+        "force": 24
       }
     },
     {
@@ -2616,15 +2738,16 @@
       "type": "std",
       "bio": "Verteidiger der fossilen Ordnung.",
       "backText": "Er nutzt die Trägheit des Systems, um den Wandel so lange wie möglich hinauszuzögern.",
-      "gti": 92,
+      "gti": 80,
+      "statNote": "ExxonMobil-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 64,
-        "capital": 80,
-        "influence": 31,
-        "intrigue": 46,
-        "sabotage": 40,
-        "force": 51
+        "tech": 63,
+        "capital": 86,
+        "influence": 52,
+        "intrigue": 56,
+        "sabotage": 42,
+        "force": 22
       }
     },
     {
@@ -2637,15 +2760,16 @@
       "type": "std",
       "bio": "Der Kopf hinter dem profitabelsten Konzern der Welt.",
       "backText": "Er verwaltet den schwarzen Reichtum, der den Rest des Systems am Laufen hält.",
-      "gti": 91,
+      "gti": 83,
+      "statNote": "Saudi Aramco, wertvollster Ölkonzern",
       "balanceVersion": 3,
       "stats": {
-        "tech": 68,
-        "capital": 81,
-        "influence": 31,
-        "intrigue": 41,
-        "sabotage": 33,
-        "force": 58
+        "tech": 67,
+        "capital": 90,
+        "influence": 52,
+        "intrigue": 60,
+        "sabotage": 34,
+        "force": 24
       }
     },
     {
@@ -2658,15 +2782,16 @@
       "type": "std",
       "bio": "Der Wächter des Ventils.",
       "backText": "Er kontrolliert den Herzschlag der Weltwirtschaft durch die Manipulation der Ölpreise.",
-      "gti": 92,
+      "gti": 87,
+      "statNote": "Saudischer Energieminister, OPEC-Lenker",
       "balanceVersion": 3,
       "stats": {
-        "tech": 45,
-        "capital": 80,
-        "influence": 28,
-        "intrigue": 45,
-        "sabotage": 53,
-        "force": 61
+        "tech": 52,
+        "capital": 88,
+        "influence": 63,
+        "intrigue": 74,
+        "sabotage": 45,
+        "force": 49
       }
     },
     {
@@ -2679,15 +2804,16 @@
       "type": "legendary",
       "bio": "Der Dinosaurier der Information.",
       "backText": "Er hat Jahrzehnte damit verbracht, Regierungen zu stürzen und die öffentliche Meinung nach seinem Willen zu biegen.",
-      "gti": 96,
+      "gti": 91,
+      "statNote": "Medienimperium von Fox bis Sun",
       "balanceVersion": 3,
       "stats": {
-        "tech": 33,
-        "capital": 49,
-        "influence": 67,
-        "intrigue": 80,
-        "sabotage": 69,
-        "force": 20
+        "tech": 52,
+        "capital": 83,
+        "influence": 86,
+        "intrigue": 74,
+        "sabotage": 70,
+        "force": 22
       }
     },
     {
@@ -2700,15 +2826,16 @@
       "type": "legendary",
       "bio": "Der Sozialingenieur.",
       "backText": "Er hat die menschliche Interaktion in verwertbare Datenpunkte zerlegt und die Matrix gebaut, in der wir alle leben.",
-      "gti": 97,
+      "gti": 95,
+      "statNote": "Meta: 3 Mrd. Nutzer",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 52,
-        "influence": 52,
-        "intrigue": 62,
-        "sabotage": 52,
-        "force": 20
+        "tech": 86,
+        "capital": 89,
+        "influence": 83,
+        "intrigue": 67,
+        "sabotage": 60,
+        "force": 24
       }
     },
     {
@@ -2721,15 +2848,16 @@
       "type": "std",
       "bio": "Unberechenbares Genie.",
       "backText": "Er ist die personifizierte Erosion des öffentlichen Diskurses, pendelnd zwischen Inspiration und absolutem Chaos.",
-      "gti": 89,
+      "gti": 82,
+      "statNote": "Musiker, Chaos-Ikone",
       "balanceVersion": 3,
       "stats": {
-        "tech": 65,
-        "capital": 54,
-        "influence": 44,
-        "intrigue": 36,
-        "sabotage": 83,
-        "force": 30
+        "tech": 45,
+        "capital": 70,
+        "influence": 81,
+        "intrigue": 34,
+        "sabotage": 67,
+        "force": 24
       }
     },
     {
@@ -2742,15 +2870,16 @@
       "type": "std",
       "bio": "Eine Ökonomin der Aufmerksamkeit.",
       "backText": "Sie beweist, dass Berühmtheit ohne Inhalt die mächtigste Währung im 21. Jahrhundert ist.",
-      "gti": 85,
+      "gti": 79,
+      "statNote": "Influencerin, Milliardärin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 55,
+        "tech": 38,
         "capital": 78,
-        "influence": 87,
-        "intrigue": 36,
-        "sabotage": 27,
-        "force": 23
+        "influence": 85,
+        "intrigue": 45,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -2763,15 +2892,16 @@
       "type": "std",
       "bio": "Der Provokateur der verlorenen Söhne.",
       "backText": "Er nutzt toxische Narrative, um sich eine eigene Realität und ein Heer von Jüngern zu bauen.",
-      "gti": 76,
+      "gti": 81,
+      "statNote": "Provokateur, Ex-Kickboxer",
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 32,
-        "influence": 50,
-        "intrigue": 28,
-        "sabotage": 86,
-        "force": 55
+        "tech": 42,
+        "capital": 67,
+        "influence": 72,
+        "intrigue": 45,
+        "sabotage": 63,
+        "force": 52
       }
     },
     {
@@ -2784,15 +2914,16 @@
       "type": "std",
       "bio": "Die Stimme des Abgrunds.",
       "backText": "Er hat die Verschwörungstheorie zum lukrativen Geschäftsmodell gemacht und die Realität dauerhaft beschädigt.",
-      "gti": 78,
+      "gti": 81,
+      "statNote": "Infowars: Verschwörungsmythen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 47,
-        "capital": 31,
-        "influence": 63,
-        "intrigue": 32,
-        "sabotage": 82,
-        "force": 45
+        "tech": 34,
+        "capital": 60,
+        "influence": 70,
+        "intrigue": 49,
+        "sabotage": 81,
+        "force": 24
       }
     },
     {
@@ -2805,15 +2936,16 @@
       "type": "std",
       "bio": "Der Schlächter des Erbes.",
       "backText": "Er opfert kulturelles Kapital auf dem Altar der Quartalszahlen und formt das Gesicht der Unterhaltung neu.",
-      "gti": 82,
+      "gti": 81,
+      "statNote": "Warner Bros. Discovery",
       "balanceVersion": 3,
       "stats": {
-        "tech": 50,
-        "capital": 88,
-        "influence": 36,
-        "intrigue": 40,
-        "sabotage": 56,
-        "force": 36
+        "tech": 60,
+        "capital": 81,
+        "influence": 67,
+        "intrigue": 52,
+        "sabotage": 42,
+        "force": 22
       }
     },
     {
@@ -2826,15 +2958,16 @@
       "type": "std",
       "bio": "Philanthropie als Spektakel.",
       "backText": "Er hat die Aufmerksamkeits-Ökonomie gehackt und zeigt, dass Wohltätigkeit in der Matrix nur durch Klicks existiert.",
-      "gti": 86,
+      "gti": 83,
+      "statNote": "Größter YouTuber der Welt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 77,
-        "capital": 60,
-        "influence": 83,
-        "intrigue": 28,
+        "tech": 60,
+        "capital": 78,
+        "influence": 86,
+        "intrigue": 34,
         "sabotage": 27,
-        "force": 31
+        "force": 22
       }
     },
     {
@@ -2847,15 +2980,16 @@
       "type": "std",
       "bio": "Kulturelle Soft Power in Reinform.",
       "backText": "Sie ist nicht nur ein Popstar, sondern ein wirtschaftliches und politisches Ökosystem mit einer ergebenen Armee.",
-      "gti": 87,
+      "gti": 80,
+      "statNote": "Größter Popstar der Gegenwart",
       "balanceVersion": 3,
       "stats": {
-        "tech": 65,
-        "capital": 76,
-        "influence": 81,
-        "intrigue": 41,
-        "sabotage": 22,
-        "force": 21
+        "tech": 38,
+        "capital": 81,
+        "influence": 89,
+        "intrigue": 42,
+        "sabotage": 24,
+        "force": 22
       }
     },
     {
@@ -2868,15 +3002,16 @@
       "type": "std",
       "bio": "Ein Generator für kollektive Empörung.",
       "backText": "Er nutzt Narrative als Brandsätze, um gesellschaftliche Gräben bis zum Bruch zu vertiefen.",
-      "gti": 88,
+      "gti": 81,
+      "statNote": "Polit-Moderator",
       "balanceVersion": 3,
       "stats": {
-        "tech": 46,
-        "capital": 33,
+        "tech": 38,
+        "capital": 60,
         "influence": 81,
-        "intrigue": 44,
-        "sabotage": 70,
-        "force": 38
+        "intrigue": 56,
+        "sabotage": 67,
+        "force": 22
       }
     },
     {
@@ -2889,15 +3024,16 @@
       "type": "std",
       "bio": "Der Titan der modernen Aufmerksamkeitsökonomie.",
       "backText": "Er ist das Lagerfeuer einer orientierungslosen Generation, die nach alternativen Wahrheiten sucht.",
-      "gti": 89,
+      "gti": 78,
+      "statNote": "Größter Podcaster, Kampfsport-Kommentator",
       "balanceVersion": 3,
       "stats": {
-        "tech": 55,
-        "capital": 45,
-        "influence": 85,
-        "intrigue": 37,
-        "sabotage": 48,
-        "force": 42
+        "tech": 42,
+        "capital": 67,
+        "influence": 83,
+        "intrigue": 38,
+        "sabotage": 45,
+        "force": 45
       }
     },
     {
@@ -2910,15 +3046,16 @@
       "type": "std",
       "bio": "Die Königin der Empathie.",
       "backText": "Sie beherrscht die Kunst der emotionalen Manipulation und entscheidet, was die Welt für wahr und wichtig hält.",
-      "gti": 91,
+      "gti": 81,
+      "statNote": "Medien-Ikone",
       "balanceVersion": 3,
       "stats": {
-        "tech": 53,
-        "capital": 73,
+        "tech": 38,
+        "capital": 81,
         "influence": 88,
-        "intrigue": 51,
+        "intrigue": 49,
         "sabotage": 24,
-        "force": 23
+        "force": 22
       }
     },
     {
@@ -2931,15 +3068,16 @@
       "type": "std",
       "bio": "Der König der Wall Street.",
       "backText": "Er navigiert durch Finanzstürme mit der Kaltblütigkeit eines Raubtiers und der Macht einer Zentralbank.",
-      "gti": 93,
+      "gti": 84,
+      "statNote": "JPMorgan, größte Bank der USA",
       "balanceVersion": 3,
       "stats": {
-        "tech": 60,
-        "capital": 80,
-        "influence": 42,
-        "intrigue": 69,
-        "sabotage": 29,
-        "force": 32
+        "tech": 52,
+        "capital": 89,
+        "influence": 67,
+        "intrigue": 70,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -2952,15 +3090,16 @@
       "type": "std",
       "bio": "Der Drucker der Weltreserve.",
       "backText": "Ein Wort von ihm kann ganze Volkswirtschaften kollabieren lassen oder künstlich am Leben erhalten.",
-      "gti": 92,
+      "gti": 82,
+      "statNote": "Fed-Chef: druckt den Dollar",
       "balanceVersion": 3,
       "stats": {
-        "tech": 45,
-        "capital": 82,
-        "influence": 58,
-        "intrigue": 64,
-        "sabotage": 42,
-        "force": 21
+        "tech": 49,
+        "capital": 88,
+        "influence": 70,
+        "intrigue": 60,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -2973,15 +3112,16 @@
       "type": "legendary",
       "bio": "Empire through acquisition",
       "backText": "He built enduring power by buying undervalued assets and turning national infrastructure into private leverage. His influence is less theatrical than structural, rooted in telecom, capital, and long-range control. Wealth became reach, and reach became a system of its own.",
-      "gti": 91,
+      "gti": 82,
+      "statNote": "Telekom-Milliardär Mexikos",
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 80,
-        "influence": 58,
-        "intrigue": 56,
-        "sabotage": 29,
-        "force": 40
+        "tech": 63,
+        "capital": 89,
+        "influence": 56,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -2994,15 +3134,16 @@
       "type": "std",
       "bio": "Das Orakel des Value-Investings.",
       "backText": "Er kauft Zeit und Geduld, während alle anderen in Panik verfallen. Er ist das Gedächtnis des Marktes.",
-      "gti": 91,
+      "gti": 80,
+      "statNote": "Größter Investor aller Zeiten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 39,
-        "capital": 81,
-        "influence": 75,
-        "intrigue": 66,
-        "sabotage": 21,
-        "force": 30
+        "tech": 42,
+        "capital": 91,
+        "influence": 74,
+        "intrigue": 49,
+        "sabotage": 24,
+        "force": 22
       }
     },
     {
@@ -3015,15 +3156,16 @@
       "type": "std",
       "bio": "Ein dezentraler Geist in einer zentralisierten Welt.",
       "backText": "Er träumt von Systemen, die keine Anführer brauchen, während er selbst einer geworden ist.",
-      "gti": 90,
+      "gti": 86,
+      "statNote": "Ethereum-Erfinder",
       "balanceVersion": 3,
       "stats": {
         "tech": 88,
-        "capital": 60,
-        "influence": 25,
-        "intrigue": 31,
-        "sabotage": 76,
-        "force": 32
+        "capital": 78,
+        "influence": 63,
+        "intrigue": 45,
+        "sabotage": 60,
+        "force": 22
       }
     },
     {
@@ -3036,15 +3178,16 @@
       "type": "std",
       "bio": "Algorithmen als Waffe.",
       "backText": "Er nutzt Millisekunden-Vorteile, um den Markt zu melken, und baut private Festungen aus purem Daten-Vorsprung.",
-      "gti": 89,
+      "gti": 82,
+      "statNote": "Citadel, Hedgefonds-Milliardär",
       "balanceVersion": 3,
       "stats": {
-        "tech": 76,
-        "capital": 81,
-        "influence": 28,
+        "tech": 67,
+        "capital": 86,
+        "influence": 49,
         "intrigue": 60,
-        "sabotage": 31,
-        "force": 36
+        "sabotage": 42,
+        "force": 22
       }
     },
     {
@@ -3057,15 +3200,16 @@
       "type": "std",
       "bio": "Der Experte für das Unvorhersehbare.",
       "backText": "Er warnt vor den schwarzen Schwänen, während er selbst von der Instabilität des Systems profitiert.",
-      "gti": 88,
+      "gti": 78,
+      "statNote": "Schwarzer-Schwan-Denker, Crash-Profiteur",
       "balanceVersion": 3,
       "stats": {
-        "tech": 56,
-        "capital": 51,
-        "influence": 54,
-        "intrigue": 38,
-        "sabotage": 80,
-        "force": 33
+        "tech": 52,
+        "capital": 70,
+        "influence": 63,
+        "intrigue": 42,
+        "sabotage": 63,
+        "force": 24
       }
     },
     {
@@ -3079,14 +3223,15 @@
       "bio": "Today I feel rich.",
       "backText": "Football has always been political.",
       "gti": 87,
+      "statNote": "FIFA-Chef, Milliarden aus WM-Rechten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 31,
-        "capital": 58,
-        "influence": 60,
-        "intrigue": 80,
-        "sabotage": 39,
-        "force": 38
+        "tech": 34,
+        "capital": 83,
+        "influence": 74,
+        "intrigue": 78,
+        "sabotage": 49,
+        "force": 22
       }
     },
     {
@@ -3099,15 +3244,16 @@
       "type": "legacy",
       "bio": "Zenith of Mali’s power and prestige.",
       "backText": "Musa galt als der reichste Mann seiner Zeit. Legendär wurde sein Haddsch, die traditionelle muslimische Pilgerfahrt nach Mekka, mit einer Länge von circa 7000 km in den Jahren 1324/25. Der reiche König gab auf der Reise so viel Gold aus, dass es in Aegypten den Wert des Goldes auf zehn Jahre hinaus ruinierte.",
-      "gti": 87,
+      "gti": 84,
+      "statNote": "Reichster Herrscher der Geschichte",
       "balanceVersion": 3,
       "stats": {
-        "tech": 24,
-        "capital": 87,
-        "influence": 53,
-        "intrigue": 31,
-        "sabotage": 39,
-        "force": 72
+        "tech": 27,
+        "capital": 91,
+        "influence": 74,
+        "intrigue": 49,
+        "sabotage": 27,
+        "force": 60
       }
     },
     {
@@ -3120,15 +3266,16 @@
       "type": "std",
       "bio": "Die Managerin der globalen Liquidität.",
       "backText": "Sie kontrolliert die Venen, durch die das Kapital in die entlegensten Winkel der Welt fließt.",
-      "gti": 86,
+      "gti": 78,
+      "statNote": "Citigroup-Chefin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 66,
+        "tech": 52,
         "capital": 85,
-        "influence": 34,
-        "intrigue": 41,
-        "sabotage": 44,
-        "force": 36
+        "influence": 60,
+        "intrigue": 56,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -3141,15 +3288,16 @@
       "type": "std",
       "bio": "Ein Philosoph der Zyklen.",
       "backText": "Er sucht nach den Gesetzmäßigkeiten des Aufstiegs und Falls von Imperien, um rechtzeitig abzuspringen.",
-      "gti": 85,
+      "gti": 81,
+      "statNote": "Bridgewater, größter Hedgefonds",
       "balanceVersion": 3,
       "stats": {
         "tech": 60,
-        "capital": 64,
-        "influence": 80,
-        "intrigue": 46,
-        "sabotage": 28,
-        "force": 28
+        "capital": 86,
+        "influence": 63,
+        "intrigue": 56,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -3162,15 +3310,16 @@
       "type": "std",
       "bio": "Billionen unter ihrer Verwaltung.",
       "backText": "Sie ist die stille Macht hinter der Altersvorsorge der Massen und der Stabilität der Kapitalmärkte.",
-      "gti": 84,
+      "gti": 77,
+      "statNote": "Fidelity-Chefin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 78,
-        "capital": 84,
-        "influence": 38,
-        "intrigue": 39,
-        "sabotage": 33,
-        "force": 34
+        "tech": 60,
+        "capital": 86,
+        "influence": 45,
+        "intrigue": 52,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -3183,15 +3332,16 @@
       "type": "legendary",
       "bio": "Raketenbauer, Troll, Systemsprenger.",
       "backText": "Er nutzt sein Vermögen, um die Regeln des Diskurses zu brechen und die Menschheit ins All zu zwingen.",
-      "gti": 98,
+      "gti": 97,
+      "statNote": "Tesla, SpaceX, X: reichster Mensch der Welt",
       "balanceVersion": 3,
       "stats": {
-        "tech": 65,
-        "capital": 80,
-        "influence": 40,
-        "intrigue": 57,
-        "sabotage": 56,
-        "force": 20
+        "tech": 90,
+        "capital": 91,
+        "influence": 83,
+        "intrigue": 52,
+        "sabotage": 67,
+        "force": 45
       }
     },
     {
@@ -3204,15 +3354,16 @@
       "type": "std",
       "bio": "Die Hohepriesterin der Spekulation.",
       "backText": "Sie wettet auf disruptive Innovationen und zieht die Massen in ihren Bann aus Hoffnung und Risiko.",
-      "gti": 82,
+      "gti": 80,
+      "statNote": "ARK Invest, Tech-Wetten",
       "balanceVersion": 3,
       "stats": {
-        "tech": 88,
-        "capital": 49,
-        "influence": 43,
-        "intrigue": 36,
-        "sabotage": 55,
-        "force": 35
+        "tech": 63,
+        "capital": 78,
+        "influence": 67,
+        "intrigue": 42,
+        "sabotage": 38,
+        "force": 22
       }
     },
     {
@@ -3225,15 +3376,16 @@
       "type": "std",
       "bio": "DJ bei Nacht, Banken-Tycoon bei Tag.",
       "backText": "Er verkörpert die neue, aggressive Kultur einer Elite, die sich keine Schwäche mehr erlaubt.",
-      "gti": 82,
+      "gti": 78,
+      "statNote": "Goldman-Sachs-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 66,
-        "capital": 84,
-        "influence": 26,
-        "intrigue": 43,
-        "sabotage": 52,
-        "force": 35
+        "tech": 52,
+        "capital": 86,
+        "influence": 52,
+        "intrigue": 60,
+        "sabotage": 31,
+        "force": 22
       }
     },
     {
@@ -3246,15 +3398,16 @@
       "type": "std",
       "bio": "Der Vernichter der Aufmerksamkeit.",
       "backText": "Er hat die Freizeit monetarisiert und die Welt in eine endlose Feedbackschleife aus Content verwandelt.",
-      "gti": 75,
+      "gti": 84,
+      "statNote": "Netflix-Gründer, zerstörte die Videothek",
       "balanceVersion": 3,
       "stats": {
-        "tech": 85,
-        "capital": 57,
-        "influence": 69,
-        "intrigue": 35,
-        "sabotage": 28,
-        "force": 26
+        "tech": 81,
+        "capital": 78,
+        "influence": 67,
+        "intrigue": 38,
+        "sabotage": 42,
+        "force": 22
       }
     },
     {
@@ -3267,15 +3420,16 @@
       "type": "std",
       "bio": "Er baut das Gehirn des nächsten Zeitalters.",
       "backText": "Ein Visionär, der die Grenze zwischen biologischer und künstlicher Kognition auflöst.",
-      "gti": 85,
+      "gti": 82,
+      "statNote": "DeepMind, Nobelpreis für KI-Forschung",
       "balanceVersion": 3,
       "stats": {
-        "tech": 82,
-        "capital": 40,
-        "influence": 42,
-        "intrigue": 54,
-        "sabotage": 42,
-        "force": 46
+        "tech": 91,
+        "capital": 67,
+        "influence": 60,
+        "intrigue": 42,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -3288,15 +3442,16 @@
       "type": "std",
       "bio": "Ein digitaler Nomade zwischen Freiheit und Anarchie.",
       "backText": "Sein Netzwerk ist der Rückzugsort für Rebellen, Terroristen und Visionäre gleichermaßen.",
-      "gti": 86,
+      "gti": 88,
+      "statNote": "Telegram, unkontrollierbarer Messenger",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 30,
-        "influence": 54,
-        "intrigue": 37,
-        "sabotage": 69,
-        "force": 36
+        "tech": 85,
+        "capital": 78,
+        "influence": 60,
+        "intrigue": 60,
+        "sabotage": 70,
+        "force": 22
       }
     },
     {
@@ -3309,15 +3464,16 @@
       "type": "std",
       "bio": "Der Verwalter des Wissens.",
       "backText": "Er entscheidet, was gefunden wird und was im digitalen Orkus verschwindet. Er ist die Schnittstelle zur Realität.",
-      "gti": 88,
+      "gti": 85,
+      "statNote": "Alphabet-Chef",
       "balanceVersion": 3,
       "stats": {
-        "tech": 82,
-        "capital": 59,
-        "influence": 54,
-        "intrigue": 45,
+        "tech": 83,
+        "capital": 81,
+        "influence": 67,
+        "intrigue": 52,
         "sabotage": 27,
-        "force": 45
+        "force": 22
       }
     },
     {
@@ -3330,15 +3486,16 @@
       "type": "std",
       "bio": "Die sanfte Evolution der Dominanz.",
       "backText": "Er hat die Wolke besetzt und macht den Planeten von seiner Infrastruktur abhängig, ohne dass es jemand merkt.",
-      "gti": 89,
+      "gti": 85,
+      "statNote": "Microsoft-Chef, KI-Partner von OpenAI",
       "balanceVersion": 3,
       "stats": {
-        "tech": 83,
-        "capital": 67,
-        "influence": 47,
-        "intrigue": 41,
-        "sabotage": 28,
-        "force": 46
+        "tech": 85,
+        "capital": 83,
+        "influence": 63,
+        "intrigue": 52,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -3351,15 +3508,16 @@
       "type": "std",
       "bio": "Ein Glücksspieler mit Milliarden-Einsatz.",
       "backText": "Er wettet auf die Singularität und hofft, dass das nächste Einhorn das System rettet.",
-      "gti": 90,
+      "gti": 83,
+      "statNote": "SoftBank, Milliardenwetten auf Tech",
       "balanceVersion": 3,
       "stats": {
-        "tech": 80,
-        "capital": 58,
-        "influence": 36,
-        "intrigue": 61,
-        "sabotage": 43,
-        "force": 34
+        "tech": 67,
+        "capital": 86,
+        "influence": 60,
+        "intrigue": 60,
+        "sabotage": 49,
+        "force": 22
       }
     },
     {
@@ -3372,15 +3530,16 @@
       "type": "std",
       "bio": "Der Hüter des goldenen Käfigs.",
       "backText": "Er hat die Abhängigkeit der Nutzer in eine Kunstform verwandelt und kontrolliert die profitabelste Lieferkette der Geschichte.",
-      "gti": 92,
+      "gti": 85,
+      "statNote": "Apple-Chef, Lieferketten-Meister",
       "balanceVersion": 3,
       "stats": {
-        "tech": 68,
-        "capital": 80,
-        "influence": 56,
-        "intrigue": 51,
+        "tech": 78,
+        "capital": 86,
+        "influence": 67,
+        "intrigue": 52,
         "sabotage": 24,
-        "force": 33
+        "force": 22
       }
     },
     {
@@ -3393,15 +3552,16 @@
       "type": "std",
       "bio": "Ein Logistik-Gott.",
       "backText": "Er hat den Planeten in ein gigantisches Lagerhaus verwandelt, in dem Zeit die einzige Währung ist, die er nicht besitzt.",
-      "gti": 92,
+      "gti": 90,
+      "statNote": "Amazon, Weltraum, Washington Post",
       "balanceVersion": 3,
       "stats": {
-        "tech": 65,
-        "capital": 80,
-        "influence": 26,
-        "intrigue": 59,
-        "sabotage": 41,
-        "force": 41
+        "tech": 83,
+        "capital": 91,
+        "influence": 67,
+        "intrigue": 60,
+        "sabotage": 52,
+        "force": 24
       }
     },
     {
@@ -3414,15 +3574,16 @@
       "type": "std",
       "bio": "Er verkauft die Schaufeln für den Goldrausch der KI.",
       "backText": "Ohne seine Hardware gibt es keine Intelligenz; er kontrolliert das Silizium-Fundament der Zukunft.",
-      "gti": 93,
+      "gti": 89,
+      "statNote": "NVIDIA: liefert die Chips der KI",
       "balanceVersion": 3,
       "stats": {
-        "tech": 84,
-        "capital": 67,
-        "influence": 35,
-        "intrigue": 48,
-        "sabotage": 29,
-        "force": 49
+        "tech": 90,
+        "capital": 88,
+        "influence": 67,
+        "intrigue": 49,
+        "sabotage": 27,
+        "force": 22
       }
     },
     {
@@ -3436,13 +3597,14 @@
       "bio": "Ein Totalausfall im diplomatischen Protokoll.",
       "backText": "Sein Dossier ist eine Warnung vor den Risiken dynastischer Dekadenz ohne Funktion.",
       "gti": 70,
+      "statNote": "Royal mit Skandalen, ehemaliger Marineoffizier",
       "balanceVersion": 3,
       "stats": {
-        "tech": 49,
-        "capital": 88,
-        "influence": 37,
-        "intrigue": 36,
-        "sabotage": 45,
+        "tech": 24,
+        "capital": 63,
+        "influence": 45,
+        "intrigue": 60,
+        "sabotage": 34,
         "force": 45
       }
     },
@@ -3456,15 +3618,16 @@
       "type": "std",
       "bio": "Rückkehr zum Konservatismus als Geschäftsmodell.",
       "backText": "Er verspricht Stabilität durch die Wiederbelebung alter Hierarchien in einer instabilen Ära.",
-      "gti": 83,
+      "gti": 79,
+      "statNote": "Bundeskanzler, Ex-BlackRock",
       "balanceVersion": 3,
       "stats": {
-        "tech": 44,
-        "capital": 83,
-        "influence": 55,
-        "intrigue": 48,
-        "sabotage": 32,
-        "force": 44
+        "tech": 45,
+        "capital": 70,
+        "influence": 67,
+        "intrigue": 60,
+        "sabotage": 31,
+        "force": 52
       }
     },
     {
@@ -3477,15 +3640,16 @@
       "type": "std",
       "bio": "Ein Relikt des liberalen Optimismus.",
       "backText": "Sein Einfluss schwindet in einer Welt, die keine freundlichen Gesichter mehr braucht, sondern harte Fakten.",
-      "gti": 75,
+      "gti": 73,
+      "statNote": "Kanadas Ex-Premier",
       "balanceVersion": 3,
       "stats": {
-        "tech": 88,
-        "capital": 50,
-        "influence": 33,
-        "intrigue": 36,
-        "sabotage": 34,
-        "force": 59
+        "tech": 42,
+        "capital": 52,
+        "influence": 72,
+        "intrigue": 52,
+        "sabotage": 31,
+        "force": 45
       }
     },
     {
@@ -3498,15 +3662,16 @@
       "type": "std",
       "bio": "Ein Hardliner in einer Tech-Theokratie.",
       "backText": "Er nutzt juristische Härte, um die fragile Balance zwischen Konzernmacht und Staatsraison zu halten.",
-      "gti": 78,
+      "gti": 77,
+      "statNote": "Südkoreas Präsident, verhängte Kriegsrecht",
       "balanceVersion": 3,
       "stats": {
-        "tech": 87,
-        "capital": 40,
-        "influence": 28,
-        "intrigue": 31,
-        "sabotage": 42,
-        "force": 72
+        "tech": 45,
+        "capital": 52,
+        "influence": 60,
+        "intrigue": 63,
+        "sabotage": 60,
+        "force": 60
       }
     },
     {
@@ -3519,15 +3684,16 @@
       "type": "std",
       "bio": "Ein Splitter im Fleisch der Union.",
       "backText": "Er hat gelernt, die Mechanismen der Demokratie gegen sich selbst einzusetzen, um eine uneinnehmbare Festung zu bauen.",
-      "gti": 82,
+      "gti": 83,
+      "statNote": "Ungarns Premier, illiberale Demokratie",
       "balanceVersion": 3,
       "stats": {
-        "tech": 43,
-        "capital": 26,
-        "influence": 80,
-        "intrigue": 51,
-        "sabotage": 56,
-        "force": 50
+        "tech": 38,
+        "capital": 60,
+        "influence": 70,
+        "intrigue": 74,
+        "sabotage": 67,
+        "force": 45
       }
     },
     {
@@ -3540,15 +3706,16 @@
       "type": "std",
       "bio": "Die Stimme des globalen Südens.",
       "backText": "Er spielt auf der Klaviatur der sozialen Gerechtigkeit, um ein Gegengewicht zu den etablierten Mächten zu schaffen.",
-      "gti": 84,
+      "gti": 80,
+      "statNote": "Brasiliens Präsident",
       "balanceVersion": 3,
       "stats": {
-        "tech": 46,
-        "capital": 39,
-        "influence": 83,
-        "intrigue": 52,
-        "sabotage": 31,
-        "force": 55
+        "tech": 38,
+        "capital": 60,
+        "influence": 81,
+        "intrigue": 63,
+        "sabotage": 38,
+        "force": 45
       }
     },
     {
@@ -3561,15 +3728,16 @@
       "type": "std",
       "bio": "Das neue Gesicht der alten Rechten.",
       "backText": "Sie nutzt kulturelle Schutzwälle, um die Instabilität der europäischen Peripherie zu kanalisieren.",
-      "gti": 85,
+      "gti": 78,
+      "statNote": "Italiens Premierministerin",
       "balanceVersion": 3,
       "stats": {
-        "tech": 51,
-        "capital": 36,
-        "influence": 83,
-        "intrigue": 38,
-        "sabotage": 39,
-        "force": 59
+        "tech": 38,
+        "capital": 52,
+        "influence": 76,
+        "intrigue": 63,
+        "sabotage": 49,
+        "force": 52
       }
     },
     {
@@ -3582,15 +3750,16 @@
       "type": "std",
       "bio": "Ein Verwalter des Niedergangs.",
       "backText": "Seine Macht basiert auf der Wiederherstellung von Prozessen in einem Apparat, der seine beste Zeit längst hinter sich hat.",
-      "gti": 86,
+      "gti": 75,
+      "statNote": "Britischer Premier",
       "balanceVersion": 3,
       "stats": {
-        "tech": 56,
-        "capital": 48,
-        "influence": 48,
-        "intrigue": 38,
-        "sabotage": 31,
-        "force": 85
+        "tech": 42,
+        "capital": 56,
+        "influence": 63,
+        "intrigue": 60,
+        "sabotage": 27,
+        "force": 60
       }
     },
     {
@@ -3603,15 +3772,16 @@
       "type": "std",
       "bio": "Der Inbegriff des Technokraten.",
       "backText": "Er versucht, das Chaos durch intellektuelle Überlegenheit zu bändigen, während die Ränder seines Systems bereits erodieren.",
-      "gti": 88,
+      "gti": 81,
+      "statNote": "Frankreichs Präsident mit Atomwaffen",
       "balanceVersion": 3,
       "stats": {
-        "tech": 51,
-        "capital": 46,
-        "influence": 43,
-        "intrigue": 80,
-        "sabotage": 32,
-        "force": 60
+        "tech": 49,
+        "capital": 63,
+        "influence": 74,
+        "intrigue": 63,
+        "sabotage": 31,
+        "force": 67
       }
     },
     {
@@ -3624,15 +3794,16 @@
       "type": "std",
       "bio": "Stiller Einfluss, unendliche Ressourcen.",
       "backText": "Ein Schattenkönig, der die Zukunft der Region mit der Präzision eines Algorithmus und dem Budget eines Imperiums formt.",
-      "gti": 91,
+      "gti": 92,
+      "statNote": "Präsident der VAE, Staatsfonds",
       "balanceVersion": 3,
       "stats": {
         "tech": 60,
-        "capital": 80,
-        "influence": 35,
-        "intrigue": 51,
-        "sabotage": 22,
-        "force": 64
+        "capital": 89,
+        "influence": 63,
+        "intrigue": 81,
+        "sabotage": 60,
+        "force": 70
       }
     },
     {
@@ -3645,15 +3816,16 @@
       "type": "std",
       "bio": "Der ewige Geopolitiker.",
       "backText": "Er beherrscht die Kunst des strategischen Erpressens und nutzt die geografische Lage als unendliche Verhandlungsmasse.",
-      "gti": 92,
+      "gti": 89,
+      "statNote": "Türkischer Präsident, NATO-Armee",
       "balanceVersion": 3,
       "stats": {
-        "tech": 37,
-        "capital": 24,
-        "influence": 66,
-        "intrigue": 57,
-        "sabotage": 48,
-        "force": 80
+        "tech": 52,
+        "capital": 60,
+        "influence": 79,
+        "intrigue": 76,
+        "sabotage": 63,
+        "force": 74
       }
     },
     {
@@ -3666,15 +3838,16 @@
       "type": "std",
       "bio": "Ein Meister der Massenmobilisierung.",
       "backText": "Er nutzt nationale Identität als präzises Skalpell, um die größte Demokratie der Welt in einen monolithischen Block zu verwandeln.",
-      "gti": 89,
+      "gti": 91,
+      "statNote": "Indiens Premier, Atommacht",
       "balanceVersion": 3,
       "stats": {
-        "tech": 52,
-        "capital": 37,
-        "influence": 80,
-        "intrigue": 55,
-        "sabotage": 25,
-        "force": 63
+        "tech": 60,
+        "capital": 70,
+        "influence": 85,
+        "intrigue": 70,
+        "sabotage": 52,
+        "force": 78
       }
     }
   ],

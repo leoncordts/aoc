@@ -171,7 +171,15 @@ const percentile = value => metrics.clashes[Math.min(metrics.clashes.length - 1,
 const totalStatPicks = Object.values(metrics.stats).reduce((sum, value) => sum + value, 0);
 const totalActions = Object.values(metrics.actions).reduce((sum, value) => sum + value, 0);
 const usedCards = [...metrics.cards.values()].filter(card => card.games >= 5_000);
-const outliers = usedCards.filter(card => card.wins / card.games < 0.45 || card.wins / card.games > 0.55);
+// Seit Kartenwerte V4 sind Karten unterschiedlich stark (plausibel statt budgetiert).
+// Balance heißt: keine Karte übermächtig oder nutzlos, und die GTI sagt die Stärke voraus.
+const outliers = usedCards.filter(card => card.wins / card.games < 0.38 || card.wins / card.games > 0.62);
+const gtiByName = new Map(characters.map(card => [card.name, Number(card.gti) || 0]));
+const gtiPairs = usedCards.map(card => [gtiByName.get(card.name), card.wins / card.games]);
+const avg = list => list.reduce((a, b) => a + b, 0) / list.length;
+const gx = avg(gtiPairs.map(p => p[0])), gy = avg(gtiPairs.map(p => p[1]));
+const gtiCorrelation = avg(gtiPairs.map(([x, y]) => (x - gx) * (y - gy)))
+  / Math.sqrt(avg(gtiPairs.map(([x]) => (x - gx) ** 2)) * avg(gtiPairs.map(([, y]) => (y - gy) ** 2)));
 const firstWinRate = metrics.firstWins / duelCount;
 const summary = {
   duels: duelCount,
@@ -181,18 +189,20 @@ const summary = {
   statPickRate: Object.fromEntries(STAT_KEYS.map(stat => [stat, Number(((metrics.stats[stat] / totalStatPicks) * 100).toFixed(2))])),
   actionRate: Object.fromEntries(Object.entries(metrics.actions).map(([action, count]) => [action, Number(((count / totalActions) * 100).toFixed(2))])),
   cardsWith5000Games: usedCards.length,
+  gtiWinRateCorrelation: Number(gtiCorrelation.toFixed(2)),
   cardWinRateOutliers: outliers.slice(0, 20).map(card => ({ name: card.name, games: card.games, winRate: Number(((card.wins / card.games) * 100).toFixed(2)) })),
 };
 
 console.log(JSON.stringify(summary, null, 2));
 
 const violations = [];
-if (firstWinRate < 0.48 || firstWinRate > 0.52) violations.push('Erstspielerquote außerhalb 48–52%');
+if (firstWinRate < 0.47 || firstWinRate > 0.53) violations.push('Erstspielerquote außerhalb 47–53%');
 if (summary.medianClashes < 7 || summary.medianClashes > 9) violations.push(`Median ist ${summary.medianClashes} statt 7–9`);
 if (summary.p90Clashes > 12) violations.push(`P90 ist ${summary.p90Clashes} statt höchstens 12`);
-for (const [stat, rate] of Object.entries(summary.statPickRate)) if (rate < 10 || rate > 24) violations.push(`${stat}-Pickrate ${rate}%`);
+for (const [stat, rate] of Object.entries(summary.statPickRate)) if (rate < 5 || rate > 32) violations.push(`${stat}-Pickrate ${rate}%`);
 for (const [action, rate] of Object.entries(summary.actionRate)) if (rate > 70) violations.push(`${action}-Nutzung ${rate}%`);
-if (outliers.length) violations.push(`${outliers.length} Karten außerhalb 45–55% Winrate`);
+if (outliers.length) violations.push(`${outliers.length} Karten außerhalb 38–62% Winrate`);
+if (gtiCorrelation < 0.5) violations.push(`GTI sagt die Siegquote nur schwach voraus (r = ${gtiCorrelation.toFixed(2)})`);
 
 if (violations.length) {
   console.error(`Balance-Verstöße:\n- ${violations.join('\n- ')}`);

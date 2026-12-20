@@ -19,6 +19,20 @@ export const ROGUE_ENEMY_PROFILE = Object.freeze({
   boss: Object.freeze([{ difficulty: 2, cardLevel: 1 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 3, cardLevel: 2 }, { difficulty: 4, cardLevel: 3 }, { difficulty: 4, cardLevel: 3 }]),
 });
 
+// GTI-Band der Gegnerkarten pro Sektor: Gegner bekommen mit jedem Sektor stärkere Karten,
+// Bosse die stärksten. (GTI = Gesamtstärke einer Karte, siehe Kartenwerte V4.)
+export const ROGUE_ENEMY_GTI_BAND = Object.freeze({
+  standard: Object.freeze([[70, 82], [76, 88], [80, 91], [84, 94], [87, 97]]),
+  elite: Object.freeze([[75, 85], [82, 91], [85, 94], [88, 97], [90, 99]]),
+  boss: Object.freeze([[79, 88], [86, 94], [88, 97], [90, 99], [92, 99]]),
+});
+
+export function getRogueEnemyGtiBand({ sector = 1, nodeType = 'standard' } = {}) {
+  const safeSector = Math.min(FINAL_SECTOR, Math.max(1, Math.trunc(Number(sector) || 1)));
+  const curve = ROGUE_ENEMY_GTI_BAND[nodeType] || ROGUE_ENEMY_GTI_BAND.standard;
+  return [...curve[safeSector - 1]];
+}
+
 /** Nach jedem Sieg heilt der Spieler 10 % seiner maximalen HP. */
 export const ROGUE_WIN_HEAL = 0.1;
 /** Chance je Draft-Angebot, dass es ein Upgrade einer eigenen Karte ist. */

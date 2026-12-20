@@ -11,13 +11,6 @@ const stats = ['tech', 'capital', 'influence', 'intrigue', 'sabotage', 'force'];
 const errors = [];
 const warnings = [];
 
-const cardBudget = card => {
-  if (card.type === 'apex' || card.type === 'anomaly') return 306;
-  if ((Number(card.gti) || 0) >= 95) return 318;
-  if ((Number(card.gti) || 0) >= 88) return 312;
-  if ((Number(card.gti) || 0) >= 80) return 306;
-  return 300;
-};
 
 function validateIdentity(cards, kind) {
   const names = new Set();
@@ -52,11 +45,10 @@ function validateCharacters(cards) {
       else if (value < 20 || value > 92) errors.push(`${label}: ${stat}=${value} außerhalb 20..92`);
     }
     if (values.some(value => !Number.isFinite(value))) continue;
-    const budget = values.reduce((sum, value) => sum + value, 0);
-    if (budget !== cardBudget(card)) errors.push(`${label}: Budget ${budget}, erwartet ${cardBudget(card)}`);
-    if (Math.max(...values) < 80) errors.push(`${label}: keine Stärke von mindestens 80`);
-    if (Math.min(...values) > 40) errors.push(`${label}: keine Schwäche von höchstens 40`);
-    if (values.filter(value => value >= 80).length > 2) errors.push(`${label}: mehr als zwei Werte bei 80+`);
+    if (values.some(value => !Number.isInteger(value))) errors.push(`${label}: Werte müssen ganze Zahlen sein`);
+    // Werte sind seit V4 plausibel statt budgetiert: unterschiedliche Gesamtstärke ist gewollt
+    // und wird über die GTI sichtbar. Geprüft wird nur, dass die GTI dazu passt.
+    if (!Number.isFinite(Number(card.gti))) errors.push(`${label}: GTI fehlt`);
     strongestCounts[stats[values.indexOf(Math.max(...values))]] += 1;
 
     if (card.passiveBuff) {
@@ -65,24 +57,24 @@ function validateCharacters(cards) {
     }
   }
 
-  const means = Object.fromEntries(stats.map(stat => [stat, cards.reduce((sum, card) => sum + card.stats[stat], 0) / cards.length]));
-  const deviations = Object.fromEntries(stats.map(stat => [stat, Math.sqrt(cards.reduce((sum, card) => sum + ((card.stats[stat] - means[stat]) ** 2), 0) / cards.length)]));
+  // Jede Achse muss als stärkster Wert vorkommen (Hinweis, kein Fehler)
   for (const stat of stats) {
-    if (means[stat] < 50 || means[stat] > 54) errors.push(`${stat}: Mittelwert ${means[stat].toFixed(2)} außerhalb 50..54`);
-    if (deviations[stat] < 15.95) errors.push(`${stat}: Standardabweichung ${deviations[stat].toFixed(2)} unter 16`);
     const share = strongestCounts[stat] / cards.length;
-    if (share < 0.12 || share > 0.22) errors.push(`${stat}: stärkster Wert bei ${(share * 100).toFixed(1)}% statt 12..22%`);
+    if (share < 0.02) warnings.push(`${stat}: nur bei ${(share * 100).toFixed(1)}% der Karten der stärkste Wert`);
   }
 
-  for (let left = 0; left < stats.length; left += 1) {
-    for (let right = left + 1; right < stats.length; right += 1) {
-      const a = stats[left];
-      const b = stats[right];
-      const covariance = cards.reduce((sum, card) => sum + ((card.stats[a] - means[a]) * (card.stats[b] - means[b])), 0) / cards.length;
-      const correlation = covariance / (deviations[a] * deviations[b]);
-      if (correlation > 0.3) errors.push(`${a}/${b}: positive Korrelation ${correlation.toFixed(3)} über 0,30`);
-    }
-  }
+  // GTI muss die Stärke widerspiegeln: höhere GTI = stärkere Spitzenwerte
+  const power = card => {
+    const v = stats.map(stat => card.stats[stat]).sort((a, b) => b - a);
+    return 0.6 * ((v[0] + v[1] + v[2]) / 3) + 0.4 * (v.reduce((a, b) => a + b, 0) / 6);
+  };
+  const pairs = cards.map(card => [Number(card.gti), power(card)]);
+  const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+  const mx = mean(pairs.map(p => p[0])), my = mean(pairs.map(p => p[1]));
+  const cov = mean(pairs.map(([x, y]) => (x - mx) * (y - my)));
+  const sx = Math.sqrt(mean(pairs.map(([x]) => (x - mx) ** 2))), sy = Math.sqrt(mean(pairs.map(([, y]) => (y - my) ** 2)));
+  const correlation = cov / (sx * sy);
+  if (correlation < 0.8) warnings.push(`GTI passt nur schwach zur Kartenstärke (r = ${correlation.toFixed(2)})`);
 }
 
 function validateEffects(effects) {

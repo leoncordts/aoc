@@ -17,6 +17,7 @@
 //   node updateCards.js --out file.json write the card data somewhere else (for testing)
 //   node updateCards.js --force         accept a big drop in card count (cards deleted on purpose)
 //   node updateCards.js --strict        exit with code 1 on errors (e.g. for CI)
+//   node updateCards.js --csv file.csv  read a local CSV instead of the published sheet (testing)
 
 import fs from 'fs';
 import path from 'path';
@@ -35,6 +36,7 @@ const IMG_BASE_DIR = './public/photos';
 const args = process.argv.slice(2);
 const argValue = (flag) => { const i = args.indexOf(flag); return i !== -1 ? args[i + 1] : undefined; };
 const OUTPUT_PATH = argValue('--out') || './src/data/cards.json';
+const LOCAL_CSV = argValue('--csv'); // zum Testen: lokale CSV statt veröffentlichtem Sheet
 const SKIP_IMAGES = args.includes('--no-images');
 const FORCE = args.includes('--force');
 const STRICT = args.includes('--strict');
@@ -100,6 +102,10 @@ function headerToKey(rawHeader) {
   if (key.startsWith('arsena')) key = 'arsenal';
   if (key.startsWith('legitima')) key = 'legitimacy';
   if (key === 's' || key === 'synergie' || key === 'synergy') key = 'syn';
+  // Spielwerte (6 Achsen) direkt aus dem Sheet – haben Vorrang vor der Umrechnung der alten 8 Werte
+  const gameStat = { 'spiel tech': 'game_tech', 'spiel kapital': 'game_capital', 'spiel einfluss': 'game_influence', 'spiel intrige': 'game_intrigue', 'spiel sabotage': 'game_sabotage', 'spiel gewalt': 'game_force' }[key];
+  if (gameStat) key = gameStat;
+  if (key === 'begründung' || key === 'begruendung') key = 'statNote';
   return key;
 }
 
@@ -143,6 +149,16 @@ function rowsToCards(rows) {
 
     delete card.passivestat;
     delete card.passiveval;
+
+    // Spielwerte aus dem Sheet: nur übernehmen, wenn alle sechs Achsen gefüllt sind
+    const GAME_KEYS = ['tech', 'capital', 'influence', 'intrigue', 'sabotage', 'force'];
+    const gameValues = GAME_KEYS.map(stat => card[`game_${stat}`]);
+    if (gameValues.every(value => typeof value === 'number')) {
+      card.gameStats = Object.fromEntries(GAME_KEYS.map((stat, index) => [stat, gameValues[index]]));
+    } else if (gameValues.some(value => value !== undefined)) {
+      warnings.push(`Zeile ${line} (${card.name}): Spielwerte unvollständig – es gilt die Umrechnung der alten Werte.`);
+    }
+    GAME_KEYS.forEach(stat => delete card[`game_${stat}`]);
 
     if (card.name === undefined || card.name.toString().trim() === '') {
       if (Object.keys(card).length > 0) warnings.push(`Zeile ${line}: hat Daten, aber keinen Namen – wird ignoriert.`);
@@ -193,6 +209,10 @@ function validate(cards, keys, previousCount) {
       const badStats = STATS.filter(s => typeof card[s] !== 'number');
       if (badStats.length) errors.push(`${where}: Werte fehlen oder sind keine Zahl: ${badStats.join(', ')}.`);
       if (card.gti !== undefined && typeof card.gti !== 'number') warnings.push(`${where}: GTI ist keine Zahl.`);
+      if (card.gameStats) {
+        const badGame = Object.entries(card.gameStats).filter(([, value]) => !Number.isInteger(value) || value < 20 || value > 92);
+        if (badGame.length) errors.push(`${where}: Spielwerte müssen ganze Zahlen von 20 bis 92 sein (${badGame.map(([stat, value]) => `${stat}=${value}`).join(', ')}).`);
+      }
 
       for (const fac of card.faction || []) {
         if (!KNOWN_FACTIONS.includes(fac.toLowerCase())) warnings.push(`${where}: Fraktion "${fac}" ist im Code nicht bekannt (bekommt nur den Standard-Bonus).`);
@@ -249,7 +269,9 @@ function writeAtomic(target, data) {
 async function updateCards() {
   console.log('Lade Karten aus Google Sheets...');
   let csvText;
-  try {
+  if (LOCAL_CSV) {
+    csvText = fs.readFileSync(LOCAL_CSV, 'utf8');
+  } else try {
     const response = await fetch(SHEET_CSV_URL);
     if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
     csvText = await response.text();

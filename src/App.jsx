@@ -13,6 +13,7 @@ import {
   createRoguelikeRun,
   getDailyRunIdentity,
   getEliteUpgradeIndex,
+  getRogueEnemyGtiBand,
   getRogueEnemyHP,
   getRogueEnemyProfile,
   getRogueLevel,
@@ -1570,73 +1571,21 @@ export default function App() {
     );
     const synFac = forcedFac || validFactions[0];
 
-    // Helper für präzise GTI-Limits und Hardcap (max 450)
-    const drawWithLimits = (diffLvl) => {
-        let highCount = 0, highMax = 0, lowMax = 0, excluded = [];
-        if (diffLvl === 1) { highCount = 1; highMax = 95; lowMax = 92; excluded = ['apex', 'legacy']; }
-        else if (diffLvl === 2) { highCount = 2; highMax = 97; lowMax = 93; excluded = ['apex']; }
-        else if (diffLvl === 3) { highCount = 3; highMax = 98; lowMax = 95; excluded = []; }
-        else { highCount = 6; highMax = 999; lowMax = 999; excluded = []; } // Stufe 4: Keine Limits
-
-        let result = [];
-        let attempts = 0;
-        
-        while (result.length < 6 && attempts < 100) {
-            attempts++;
-            result = [];
-            let currentGti = 0;
-            
-            // Versuche Fraktionen thematisch passend zu halten
-            let myPool = shuffle([...charPool], random).sort((a, b) => {
-                const aMatches = (Array.isArray(a.faction) ? a.faction : [a.faction]).includes(synFac);
-                const bMatches = (Array.isArray(b.faction) ? b.faction : [b.faction]).includes(synFac);
-                if (diffLvl > 1 && aMatches && !bMatches) return -1;
-                return 0;
-            });
-
-            let highPool = myPool.filter(c => (c.gti || 0) <= highMax && !excluded.includes(c.type));
-            let lowPool = myPool.filter(c => (c.gti || 0) <= lowMax && !excluded.includes(c.type));
-            
-            // 1. Die starken "High-Karten" ziehen
-            for (let i = 0; i < highCount && i < highPool.length; i++) {
-                result.push(highPool[i]);
-                currentGti += (highPool[i].gti || 0);
-            }
-            
-            // 2. Den Rest mit Low-Karten auffüllen
-            let lowIndex = 0;
-            while (result.length < 6 && lowIndex < lowPool.length) {
-                let card = lowPool[lowIndex];
-                if (!result.find(c => c.name === card.name)) {
-                    // Rechnen wir vor dem Hinzufügen, ob das 450er Limit gesprengt wird 
-                    // Die schlechteste Karte hat ~70, also rechnen wir: verbleibende Slots * 70
-                    let remainingSlots = 6 - (result.length + 1);
-                    if (currentGti + (card.gti || 0) + (remainingSlots * 70) <= 450 || attempts > 80) {
-                        result.push(card);
-                        currentGti += (card.gti || 0);
-                    }
-                }
-                lowIndex++;
-            }
-            
-            // Hardcap Check: Zwingt den Draft zum Neustart, wenn wir > 450 haben
-            if (currentGti > 450 && attempts < 90) {
-                result = []; 
-            }
-        }
-        
-        // Letzter Fallback, falls das Cap absolut unmöglich war
-        if (result.length < 6) {
-            let fallback = shuffle(charPool, random).sort((a, b) => (a.gti || 0) - (b.gti || 0));
-            while (result.length < 6) {
-                let c = fallback.shift();
-                if (!result.find(r => r.name === c.name)) result.push(c);
-            }
-        }
-        return result;
-    };
-
-    pickedChars = drawWithLimits(diff);
+    // Gegnerkarten aus dem GTI-Band des Sektors: je Sektor stärker, Bosse am stärksten.
+    // Ab Operative bevorzugt die KI Karten der passenden Fraktion.
+    const [gtiMin, gtiMax] = getRogueEnemyGtiBand({ sector, nodeType: isBoss ? 'boss' : isElite ? 'elite' : 'standard' });
+    const factionsOf = card => (Array.isArray(card.faction) ? card.faction : [card.faction]);
+    let bandPool = charPool.filter(card => (card.gti || 0) >= gtiMin && (card.gti || 0) <= gtiMax);
+    if (bandPool.length < 6) {
+      const middle = (gtiMin + gtiMax) / 2;
+      bandPool = [...charPool].sort((a, b) => Math.abs((a.gti || 0) - middle) - Math.abs((b.gti || 0) - middle)).slice(0, 12);
+    }
+    pickedChars = shuffle(bandPool, random)
+      .sort((a, b) => {
+        if (diff <= 1) return 0;
+        return Number(factionsOf(b).includes(synFac)) - Number(factionsOf(a).includes(synFac));
+      })
+      .slice(0, 6);
 
     // Effekte nach KI-Stufe, Level aller Gegnerkarten nach Sektor (enemyProfile.cardLevel)
     if (diff === 1) {

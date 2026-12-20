@@ -60,7 +60,10 @@ function rawStats(card) {
   };
 }
 
-const rawCharacters = data.characters.map(card => ({ card, raw: rawStats(card) }));
+// Karten mit Spielwerten aus dem Sheet ("Spiel Tech" … "Spiel Gewalt") werden 1:1 übernommen.
+// Nur Karten ohne diese Spalten laufen noch durch die alte Umrechnung der 8 Werte.
+const sheetCharacters = data.characters.filter(card => card.gameStats);
+const rawCharacters = data.characters.filter(card => !card.gameStats).map(card => ({ card, raw: rawStats(card) }));
 const sortedByStat = Object.fromEntries(stats.map(stat => [
   stat,
   rawCharacters.map(entry => entry.raw[stat]).sort((a, b) => a - b),
@@ -208,12 +211,26 @@ const tuningMoves = [
 ];
 for (const [name, from, to, amount] of tuningMoves) {
   const card = migratedCharacters.find(candidate => candidate.name === name);
+  if (!card) continue;
   card.stats[from] -= amount;
   card.stats[to] += amount;
 }
 const merkel = migratedCharacters.find(card => card.name === 'Angela Merkel');
-[merkel.stats.intrigue, merkel.stats.force] = [merkel.stats.force, merkel.stats.intrigue];
-data.characters = rebalanceSignatureAxes(migratedCharacters, rawCharacters);
+if (merkel) [merkel.stats.intrigue, merkel.stats.force] = [merkel.stats.force, merkel.stats.intrigue];
+const rebalanced = migratedCharacters.length ? rebalanceSignatureAxes(migratedCharacters, rawCharacters) : [];
+
+const fromSheet = sheetCharacters.map(card => {
+  const next = { ...card, balanceVersion: 3, stats: { ...card.gameStats } };
+  delete next.gameStats;
+  for (const stat of oldStats) delete next[stat];
+  if (next.passiveBuff) {
+    next.passiveBuff = { stat: legacyPassiveMap[next.passiveBuff.stat] || next.passiveBuff.stat, val: 5 };
+  }
+  return next;
+});
+// Reihenfolge wie im Sheet beibehalten
+const byName = new Map([...rebalanced, ...fromSheet].map(card => [card.name, card]));
+data.characters = data.characters.map(card => byName.get(card.name));
 
 data.effects = data.effects.map(effect => {
   const oldCost = Number(effect.cost) || 0;
