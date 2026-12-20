@@ -638,7 +638,15 @@ export default function App() {
 
   // Admin-Check für das Hauptmenü
   const username = (session?.user?.user_metadata?.username || '').toUpperCase();
-  const isAdmin = ['LEON', 'ELSON', 'MANU'].includes(username);
+  // Admin wird von der Datenbank entschieden (Tabelle "admins", siehe supabase/migrations),
+  // nicht vom Namen – sonst könnte sich jeder "LEON" nennen.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!session?.user?.id) { setIsAdmin(false); return; }
+    supabase.rpc('is_admin')
+      .then(({ data, error }) => setIsAdmin(!error && data === true))
+      .catch(() => setIsAdmin(false));
+  }, [session?.user?.id]);
 
   const [credits, setCredits] = useState(() => {
     const saved = localStorage.getItem('aoc_credits');
@@ -2548,8 +2556,9 @@ export default function App() {
     
     if (currentView === 'ghostnodemenu') return (
       <div style={scaleStyle}>
-        <GhostNodeMenu 
+        <GhostNodeMenu
           session={session}
+          isAdmin={isAdmin}
           baseHp={baseHp}
           setBaseHp={updateGlobalHp}
           avatarCard={avatarCard} 

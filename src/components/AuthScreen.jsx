@@ -48,9 +48,10 @@ export default function Auth({ onGuestLogin }) {
     
     // Validierung: Nur Buchstaben und Zahlen für die Agent-ID
     if (!/^[a-zA-Z0-9_]+$/.test(username.trim())) { 
-        setError('AGENT-ID: NUR BUCHSTABEN UND ZAHLEN ERLAUBT.'); 
-        return; 
+        setError('AGENT-ID: NUR BUCHSTABEN UND ZAHLEN ERLAUBT.');
+        return;
     }
+    if (username.trim().length > 24) { setError('AGENT-ID: MAX. 24 ZEICHEN.'); return; }
 
     reset(); 
     setLoading(true);

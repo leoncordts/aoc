@@ -47,7 +47,7 @@ function HubButton({ icon, title, sub, color='var(--win)', locked, onClick, acti
 }
 
 // ── Main Component ────────────────────────────────────────────────────────
-export default function GhostNodeMenu({ session, baseHp, setBaseHp, avatarCard, roguelikeRun, allRuns = {}, onGoToLab, onGoToSquad, onGoToMap, onBack, friends = [], onInviteDirect, onDeleteCoop }) {
+export default function GhostNodeMenu({ session, isAdmin = false, baseHp, setBaseHp, avatarCard, roguelikeRun, allRuns = {}, onGoToLab, onGoToSquad, onGoToMap, onBack, friends = [], onInviteDirect, onDeleteCoop }) {
   const hasRun = !!roguelikeRun;
   const [showInviteList, setShowInviteList] = React.useState(false);
   
@@ -73,9 +73,6 @@ export default function GhostNodeMenu({ session, baseHp, setBaseHp, avatarCard, 
     setLocalBaseHp(baseHp);
   }, [baseHp]);
 
-  // Check, ob der eingeloggte User Manu oder Leon ist (egal welche Schreibweise)
-  const username = (session?.user?.user_metadata?.username || '').toUpperCase();
-  const isAdmin = username === 'MANU' || username === 'LEON' || username === 'ELSON'; // Added Elson per prompt instruction
 
       return (
         <div className="screen active" style={{display:'block',padding:'0',position:'relative',overflow:'hidden'}}>
