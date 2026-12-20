@@ -39,6 +39,8 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   useEffect(() => {
     setTimeout(() => playSound('upgrade'), 300);
     setTimeout(() => playSound('upgrade'), 600);
+    // Mit Elite-Bonus bleibt die Übersicht stehen, damit der Level-Aufstieg nicht untergeht.
+    if (rewardData?.loot?.eliteUpgrade) return undefined;
     const t = setTimeout(onNext, 5000);
     return () => clearTimeout(t);
   }, []);
@@ -50,9 +52,9 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
     { label: 'GHOST EXPERIENCE', value: `+${loot.xp || 0} XP`, icon: '◈', color: '#d58aff', delay: 0.4 },
     { label: loot.flawless ? 'FLAWLESS SCORE' : 'NODE SCORE', value: `+${loot.score || 0}`, icon: loot.flawless ? '✦' : '⌁', color: loot.flawless ? '#00ff88' : '#ffffff', delay: 0.5 },
   ];
-  if (loot.eliteUpgrade) pods.push({
-    label: 'ELITE-BONUS', value: `${loot.eliteUpgrade.name} → LVL ${loot.eliteUpgrade.level}`, icon: '⏫', color: 'var(--apex-pink)', delay: 0.35
-  });
+  const eliteCard = loot.eliteUpgrade
+    ? (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
+    : null;
   if (loot.pack) pods.push({
     label: 'PACK REWARD', value: loot.pack.name || 'DATA CACHE', icon: '📦', color: 'var(--apex-pink)', delay: 0.4
   });
@@ -84,6 +86,25 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
           </div>
         ))}
       </div>
+
+      {/* Elite-Bonus: eigener, hervorgehobener Block mit der Karte */}
+      {loot.eliteUpgrade && (
+        <div className="glass-panel animate-panel-in" style={{ borderColor: '#f2c94c', borderLeft: '4px solid #f2c94c', padding: '16px 24px', maxWidth: '560px', width: '100%', display: 'flex', alignItems: 'center', gap: '20px', animationDelay: '0.45s' }}>
+          {eliteCard && (
+            <div style={{ width: '108px', height: '151px', flexShrink: 0, overflow: 'hidden', borderRadius: '6px' }}>
+              <div style={{ transform: 'scale(0.3)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
+                <Card card={eliteCard} context="hand" />
+              </div>
+            </div>
+          )}
+          <div>
+            <div className="mono" style={{ fontSize: '0.75rem', color: '#f2c94c', letterSpacing: '3px', marginBottom: '6px' }}>ELITE-BONUS</div>
+            <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: '1.6rem', color: '#fff', lineHeight: 1 }}>{loot.eliteUpgrade.name}</div>
+            <div className="mono" style={{ fontSize: '1rem', color: '#f2c94c', marginTop: '6px' }}>LVL {loot.eliteUpgrade.level - 1} → LVL {loot.eliteUpgrade.level}</div>
+            <div className="mono" style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', marginTop: '6px' }}>Deine stärkste Karte steigt ein Level: alle Werte +2.</div>
+          </div>
+        </div>
+      )}
 
       {/* Pack reward highlighted box if present */}
       {loot.pack && (
@@ -201,6 +222,12 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
               const existing = [...deck.chars, ...deck.effs].find(c => c.name === data.card.name);
               if (existing) {
                   onApplyDraft(data.card, null, null, true, false);
+              } else if (isVaultFull()) {
+                  setPendingSelfCard(getFullCardData(data.card));
+                  setReplaceIdx(null);
+                  setReplaceIn(null);
+                  setStep(5);
+                  return;
               } else {
                   // Non-upgrade: auto-route to vault
                   onApplyDraft(data.card, null, null, false, true);
@@ -258,6 +285,10 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
       return () => clearTimeout(timer);
   }, [phase2Readies, broadcast, squadSize, realOnSkip]);
 
+  // Vault-Kapazität: 2 Plätze, +1 je Vault-Expander-Modul
+  const vaultSize = 2 + (roguelikeRun?.augments?.filter(a => a.type === 'vault_expander').length || 0);
+  const isVaultFull = () => (roguelikeRun?.bank?.length || 0) >= vaultSize;
+
   const handleSelectSelfCard = (card) => {
     playSound('click');
     const existing = [...deck.chars, ...deck.effs].find(c => c.name === card.name);
@@ -278,6 +309,12 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
         setLevelUpCard(null);
         setLevelUpPhase(0);
       }, 2800);
+    } else if (isVaultFull()) {
+      // Vault voll: Spieler wählt, welche Karte rausfliegt (Squad, Taktiken oder Vault)
+      setPendingSelfCard(getFullCardData(card));
+      setReplaceIdx(null);
+      setReplaceIn(null);
+      setStep(2);
     } else {
       // Non-upgrade: auto-route to vault
       playSound('win');
@@ -317,6 +354,12 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             const existing = [...deck.chars, ...deck.effs].find(c => c.name === card.name);
             if (existing) {
                 onApplyDraft(card, null, null, true, false);
+            } else if (isVaultFull()) {
+                setPendingSelfCard(getFullCardData(card));
+                setReplaceIdx(null);
+                setReplaceIn(null);
+                setStep(5);
+                return;
             } else {
                 // Non-upgrade: auto-route to vault
                 onApplyDraft(card, null, null, false, true);
@@ -665,7 +708,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
   }
 
   if (step === 2) {
-      return renderReplaceScreen('EIGENE KARTE PLATZIEREN', `WÄHLE EINEN SLOT ZUM ERSETZEN FÜR: ${pendingSelfCard?.name}`, pendingSelfCard, confirmSelfReplace, cancelSelfReplace, 'DOCH NICHT BEHALTEN');
+      return renderReplaceScreen(
+        isVaultFull() ? 'VAULT VOLL' : 'EIGENE KARTE PLATZIEREN',
+        isVaultFull()
+          ? `WÄHLE, WELCHE KARTE FÜR ${pendingSelfCard?.name} RAUSFLIEGT – AUS DEM SQUAD ODER DEM VAULT`
+          : `WÄHLE EINEN SLOT ZUM ERSETZEN FÜR: ${pendingSelfCard?.name}`, pendingSelfCard, confirmSelfReplace, cancelSelfReplace, 'DOCH NICHT BEHALTEN');
   }
 
   if (step === 3) {
@@ -760,7 +807,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
   }
 
   if (step === 5) {
-      return renderReplaceScreen('ASSET GEFUNDEN', `MÖCHTEST DU DIESES ASSET ÜBERNEHMEN?`, pendingSelfCard, confirmResidualReplace, skipResidual, 'VERWERFEN');
+      return renderReplaceScreen('ASSET GEFUNDEN', isVaultFull() ? `VAULT VOLL – WÄHLE, WELCHE KARTE FÜR ${pendingSelfCard?.name} RAUSFLIEGT` : `MÖCHTEST DU DIESES ASSET ÜBERNEHMEN?`, pendingSelfCard, confirmResidualReplace, skipResidual, 'VERWERFEN');
   }
 
   if (step === 6) {
