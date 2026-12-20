@@ -1114,3 +1114,30 @@
     transition: none !important;
   }
 }
+
+/* Prolog-Hinweis über dem Kampf */
+.match-center-stage .match-coach {
+  display: flex;
+  width: min(100%, 820px);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border: 1px solid var(--match-line);
+  background: rgb(11 10 9);
+  text-align: center;
+  animation: match-fade-down 240ms ease-out both;
+}
+
+.match-center-stage .match-coach__step {
+  color: var(--match-red);
+  font: 600 0.7rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.match-center-stage .match-coach__text {
+  color: var(--match-paper);
+  font: 500 0.8rem/1.4 'IBM Plex Mono', monospace;
+}

@@ -776,6 +776,13 @@ export default function App() {
   });
 
   const onboardingState = getOnboardingState(metaStats, { avatarCard, allRuns, stats });
+  // Solange die drei Prolog-Clashes nicht gespielt sind, läuft der Prolog im echten Kampfbildschirm.
+  const prologueInMatch = currentView === 'prologue' && onboardingState.step < 3;
+  // Startpunkt beim Betreten einfrieren, damit der Fortschritt den Kampf nicht neu startet.
+  const [prologueStart, setPrologueStart] = useState(null);
+  useEffect(() => {
+    setPrologueStart(prev => (prologueInMatch ? (prev ?? onboardingState.step) : null));
+  }, [prologueInMatch, onboardingState.step]);
   
   const [missions, setMissions] = useState(() => {
     const saved = safeParseJSON(localStorage.getItem('aoc_missions'), []);
@@ -3120,7 +3127,7 @@ export default function App() {
   };
 
   return (
-    <div className={`aoc-editorial view-${currentView} shell-${shellMode} ${shellMode === 'app' ? 'has-game-shell' : ''}`} style={{ '--matrix-col': getThemeColor(currentView) }}>
+    <div className={`aoc-editorial view-${prologueInMatch ? 'match' : currentView} shell-${shellMode} ${shellMode === 'app' ? 'has-game-shell' : ''}`} style={{ '--matrix-col': getThemeColor(currentView) }}>
       <Suspense fallback={<ScreenLoader />}>
 
       {shellMode !== 'immersive' && (
@@ -3164,22 +3171,40 @@ export default function App() {
       {/* HIER WERDEN DIE ROGUELIKE-VIEWS JETZT GELADEN */}
       {renderRoguelikeView()}
 
-      {currentView === 'prologue' && (
-        <FirstRunPrologue
-          initialStep={onboardingState.step}
-          playerCards={[
+      {currentView === 'prologue' && (prologueInMatch ? (prologueStart === null ? null : (
+        /* Prolog = der echte Kampfbildschirm, drei Clashes mit Hinweisen */
+        <MatchEngine
+          key="prologue"
+          playerChars={[
             {
-              id: 'prologue-agent', name: 'Ghost Agent', faction: 'Tech Cartel', type: 'std', level: 1,
+              id: 'avatar', name: 'Ghost Agent', faction: 'Tech Cartel', type: 'std', level: 1, gti: 51,
               customArt: './photos/avatars/avatar1.jpeg',
               stats: { tech: 85, capital: 40, influence: 40, intrigue: 40, sabotage: 60, force: 40 },
+              balanceVersion: 3,
             },
             ...defaultStarterChars.slice(0, 2),
           ]}
-          enemyCards={defaultStarterChars.slice(3, 6)}
-          onProgress={handlePrologueProgress}
-          onComplete={handlePrologueComplete}
+          playerEffs={defaultStarterEffs.slice(0, 2)}
+          aiChars={defaultStarterChars.slice(3, 6)}
+          aiEffs={[]}
+          difficulty={1}
+          initialPHP={120}
+          initialAHP={120}
+          matchSeed="prologue"
+          crisisChance={0}
+          username={session?.user?.user_metadata?.username || 'AGENT'}
+          tutorialClashes={Math.max(1, 3 - prologueStart)}
+          tutorialOffset={prologueStart}
+          onTutorialProgress={handlePrologueProgress}
+          onTutorialComplete={() => handlePrologueProgress(3)}
+          onEndGame={() => handlePrologueProgress(3)}
+          onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }}
+          onShowSettings={() => { playSound('click'); openSettingsOverlay(); }}
+          onConfirmAction={setConfirmDialog}
         />
-      )}
+      )) : (
+        <FirstRunPrologue onComplete={handlePrologueComplete} />
+      ))}
 
       {currentView === 'arsenalhub' && (
         <NavigationHub

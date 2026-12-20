@@ -138,28 +138,43 @@ test('loadout builder stays focused, readable and free of legacy rule panels', a
   await expectPrimaryActionInViewport(page, /^Weiter$/i);
 });
 
+async function resolvePrologueClash(page) {
+  await page.getByRole('dialog', { name: 'Clash-Ergebnis' }).getByRole('button', { name: 'WEITER', exact: true }).click();
+}
+
+async function waitForPrologueMatch(page) {
+  await expect(page.locator('#game-ui.match-center-stage')).toBeVisible();
+  await expect(page.locator('.match-intro-content')).toBeHidden({ timeout: 8_000 });
+}
+
 test('new guest reaches the first run through the three-clash prologue', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /sofort spielen/i }).click();
+  await waitForPrologueMatch(page);
 
-  await expect(page.getByRole('heading', { name: 'Dein erster Angriff' })).toBeVisible();
+  // Der Prolog ist der echte Kampfbildschirm mit Hinweiszeile.
+  await expect(page.locator('.match-coach')).toContainText(/clash 1 von 3/i);
+  await expect(page.locator('.hand-hub')).toBeVisible();
   for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(viewport);
-    const action = page.getByRole('button', { name: /standardangriff ausführen/i });
+    const action = page.getByRole('button', { name: /ANGREIFEN/ });
     const box = await action.boundingBox();
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
   }
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole('button', { name: /standardangriff ausführen/i }).click();
-  await page.getByRole('button', { name: /nächster clash/i }).click();
 
-  await expect(page.getByRole('heading', { name: 'Der Gegner greift an' })).toBeVisible();
-  await page.getByRole('button', { name: /blocken bestätigen/i }).click();
-  await page.getByRole('button', { name: /nächster clash/i }).click();
+  await page.locator('.arena-card-wrapper .card-stat').first().click();
+  await page.getByRole('button', { name: /ANGREIFEN/ }).click();
+  await resolvePrologueClash(page);
 
-  await expect(page.getByRole('heading', { name: 'Deine Entscheidung' })).toBeVisible();
-  await page.getByRole('button', { name: /standardangriff bestätigen/i }).click();
-  await page.getByRole('button', { name: /agent benennen/i }).click();
+  await expect(page.locator('.match-coach')).toContainText(/clash 2 von 3/i);
+  await page.getByRole('button', { name: /BLOCKEN/ }).click();
+  await resolvePrologueClash(page);
+
+  await expect(page.locator('.match-coach')).toContainText(/clash 3 von 3/i);
+  await page.locator('.arena-card-wrapper .card-stat:not(.is-locked)').nth(1).click();
+  await page.getByRole('button', { name: /ANGREIFEN/ }).click();
+  await resolvePrologueClash(page);
 
   await page.getByLabel('Codename').fill('NOVA');
   await page.getByRole('button', { name: /ersten run starten/i }).click();
@@ -179,19 +194,23 @@ test('an established player is never forced into the prologue', async ({ page })
   await page.goto('/');
   await page.getByRole('button', { name: /sofort spielen/i }).click();
   await expect(page.getByRole('heading', { name: /ghost node/i })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /dein erster angriff/i })).toBeHidden();
+  await expect(page.locator('.match-coach')).toHaveCount(0);
 });
 
 test('an interrupted prologue resumes at the next completed clash', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /sofort spielen/i }).click();
-  await page.getByRole('button', { name: /standardangriff ausführen/i }).click();
-  await page.getByRole('button', { name: /nächster clash/i }).click();
-  await expect(page.getByRole('heading', { name: 'Der Gegner greift an' })).toBeVisible();
+  await waitForPrologueMatch(page);
+  await page.locator('.arena-card-wrapper .card-stat').first().click();
+  await page.getByRole('button', { name: /ANGREIFEN/ }).click();
+  await resolvePrologueClash(page);
+  await expect(page.locator('.match-coach')).toContainText(/clash 2 von 3/i);
   await page.reload();
   await page.getByRole('button', { name: /sofort spielen/i }).click();
-  await expect(page.getByRole('heading', { name: 'Der Gegner greift an' })).toBeVisible();
-  await page.getByRole('button', { name: /prolog überspringen/i }).click();
+  await waitForPrologueMatch(page);
+  await expect(page.locator('.match-coach')).toContainText(/clash 2 von 3/i);
+  await page.getByRole('button', { name: 'VERLASSEN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
   await expect(page.getByRole('heading', { name: /wie nennen wir dich/i })).toBeVisible();
 });
 

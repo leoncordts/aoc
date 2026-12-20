@@ -169,13 +169,16 @@ const termLines = id => {
 };
 /* MOBILE OPTIMIZATION END */
 
-export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT' }) {
+export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', tutorialClashes = 0, tutorialOffset = 0, onTutorialProgress, onTutorialComplete }) {
   const netSend = (data) => {
       if (typeof broadcast === 'function') broadcast(data);
       else sendNetworkMessage(conn, data, username);
   };
 
   const [resolvedMatchSeed] = useState(() => matchSeed ?? `${Date.now()}-${username}`);
+  // Prolog: der echte Kampf, nach `tutorialClashes` Clashes ist Schluss.
+  const isTutorial = tutorialClashes > 0;
+  const [tutorialDone, setTutorialDone] = useState(0);
   // Shuffle ONCE, then split — avoids duplicates across hand/deck (Bug #011)
   const [_sc] = useState(() => shuffle([...(Array.isArray(playerChars) ? playerChars : [])], createSeededRandom(resolvedMatchSeed, 'player-cards')));
   const [_se] = useState(() => shuffle([...(Array.isArray(playerEffs) ? playerEffs : [])], createSeededRandom(resolvedMatchSeed, 'player-tactics')));
@@ -971,7 +974,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const handleAbort = () => {
     playSound('click');
     onConfirmAction({
-      message: "SPIELABBRUCH BESTÄTIGEN? DAS GILT ALS NIEDERLAGE!",
+      message: isTutorial ? "PROLOG ÜBERSPRINGEN?" : "SPIELABBRUCH BESTÄTIGEN? DAS GILT ALS NIEDERLAGE!",
       onConfirm: () => {
         onEndGame({ 
           isWin: false, 
@@ -1577,6 +1580,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         setPEP(prev => Math.min(epLimit, clashData.newPEP));
     }
 
+    if (isTutorial && (finalPHP <= 0 || finalAHP <= 0)) {
+      setClashData(null);
+      onTutorialComplete?.();
+      return;
+    }
+
     if (finalPHP <= 0 || finalAHP <= 0) {
       const isWin = finalAHP <= 0 && finalPHP > 0;
       
@@ -1633,6 +1642,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     } else {
         applyClashAck({}, clashData.ac.name);
         setClashData(null);
+        if (isTutorial) {
+            const done = tutorialDone + 1;
+            setTutorialDone(done);
+            onTutorialProgress?.(tutorialOffset + done);
+            if (done >= tutorialClashes) onTutorialComplete?.();
+        }
     }
   };
 
@@ -2438,6 +2453,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           {!isRoguelike && <DrawPile charCount={pDeck.length} effCount={pEffDeck.length}/>}
         </div>
         <div className="cockpit-arena-column" style={{ gap: '15px' }}>
+
+          {isTutorial && (
+            <div className="match-coach" role="status">
+              <span className="match-coach__step">Prolog · Clash {Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von {tutorialClashes + tutorialOffset}</span>
+              <span className="match-coach__text">
+                {clashData
+                  ? 'Hier siehst du, wie der Clash ausgegangen ist. Weiter mit WEITER.'
+                  : pTurn
+                    ? (!curK
+                        ? 'Du greifst an: Tippe auf deiner Karte eine Stärke an. Unten kannst du die Karte wechseln.'
+                        : 'Wähle jetzt eine Aktion: ANGREIFEN ist sicher, ALL-IN stark, aber riskant.')
+                    : 'Der Gegner greift an. Wähle unten deine Abwehrkarte, dann BLOCKEN (sicher) oder KONTER (riskant).'}
+              </span>
+            </div>
+          )}
 
           {/* ── HP-Leisten oben (horizontal) ─────────────────────────── */}
           <div className="hp-row">
