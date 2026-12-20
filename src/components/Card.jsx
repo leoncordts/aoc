@@ -693,6 +693,11 @@ const Card = memo(function Card({
                             key={k}
                             className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}`}
                             aria-pressed={isSelected}
+                            role={onStatClick ? 'button' : undefined}
+                            tabIndex={onStatClick && !isLocked ? 0 : undefined}
+                            onKeyDown={onStatClick && !isLocked ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onStatClick(k); }
+                            } : undefined}
                             onClick={isLocked ? undefined : () => onStatClick?.(k)}
                             onMouseEnter={(e) => {
                               setHoveredStat(`${k}_locked`);

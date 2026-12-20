@@ -28,7 +28,7 @@ import { createSeededRandom } from '../logic/random';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
-import { getTermDefinition } from '../logic/gameTerms';
+import { getTermDefinition, STAT_META } from '../logic/gameTerms';
 import RichGameText from '../ui/RichGameText';
 import './MatchEngineEditorial.css';
 
@@ -2614,6 +2614,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   <div
                     key={i}
                     className={`hand-card-wrapper ${isActive ? 'active' : ''} ${justDrawnIdx === i ? 'card-just-drawn' : ''}`}
+                    style={{ '--fan': i - (pHand.length - 1) / 2, '--fan-abs': Math.abs(i - (pHand.length - 1) / 2) }}
                     onClick={() => { playSound('click'); setActiveIdx(i); }}
                     aria-label={`${c.name}${isActive ? ', ausgewählt' : ', auswählen'}`}
                   >
@@ -2666,6 +2667,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
         <div className="cockpit-action-column">
           <div className="action-container">
+            {curK && !myLockedAction && !syncBarrier && (
+              <div className="match-attack-readout" aria-live="polite">
+                <span className="match-attack-readout__kicker">{pTurn ? 'Dein Angriff' : 'Gegner greift an mit'}</span>
+                <span className="match-attack-readout__stat">{STAT_META[curK]?.label || curK}</span>
+                <span className="match-attack-readout__value">
+                  {pTurn ? 'Dein Wert' : 'Deine Abwehr'}{' '}
+                  <strong>{calculateCombatValue({ card: activeCard, category: curK, effect: activeEffObj, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs, activeCrisis })}</strong>
+                </span>
+              </div>
+            )}
             {!myLockedAction && (!curK || !pTurn) && (
               <div className="match-action-kicker">
                 {!curK
@@ -2756,6 +2767,17 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             )}
           </div>
         </div>
+
+        <aside className="match-enemy-panel" aria-label="Gegner">
+          <span className="match-enemy-panel__label">{pTurn ? 'Gegner verteidigt' : 'Gegner greift an'}</span>
+          <div className="match-enemy-panel__card" aria-hidden="true">
+            <span className="match-enemy-panel__mark">AOC</span>
+            <span className="match-enemy-panel__hidden">Verdeckt</span>
+          </div>
+          {(!isOnline || isCoop) && (
+            <span className="match-enemy-panel__meta">Hand: {aHand.length}</span>
+          )}
+        </aside>
       </div>
 
       {/* Empfänger-Animation: Karte fliegt vom War Room (oben links) zur Hand (unten mitte) */}

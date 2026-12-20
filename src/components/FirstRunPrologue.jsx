@@ -8,10 +8,9 @@ import {
   resolveClashDamage,
 } from '../logic/combatEngine';
 import { STAT_META } from '../logic/gameTerms';
-import CardView from '../ui/CardView';
+import Card from './Card';
 import {
   Button,
-  ChoiceGroup,
   IconButton,
   Resource,
   RichGameText,
@@ -26,14 +25,14 @@ const PLAYER_HP = 120;
 const CLASHES = [
   {
     title: 'Dein erster Angriff',
-    instruction: 'Wähle eine Karte und eine ihrer Stärken.',
+    instruction: 'Wähle unten eine Karte und tippe auf der Karte eine ihrer Stärken an.',
     role: 'attack',
     forcedAction: 'std',
     enemyAction: 'block',
   },
   {
     title: 'Der Gegner greift an',
-    instruction: 'Blocke sicher oder riskiere einen Konter.',
+    instruction: 'Er greift mit Tech an. Wähle unten deine Abwehrkarte, dann blocke sicher oder riskiere einen Konter.',
     role: 'defend',
     category: 'tech',
   },
@@ -173,8 +172,8 @@ export default function FirstRunPrologue({
     );
   }
 
-  const cardOptions = playerCards.slice(0, 3).map(card => ({ value: String(card.id), label: card.name, meta: Array.isArray(card.faction) ? card.faction[0] : card.faction }));
-  const statOptions = Object.entries(STAT_META).map(([value, meta]) => ({ value, label: meta.label, meta: selectedCard?.stats?.[value] ?? 0 }));
+  const handCards = playerCards.slice(0, 3);
+  const canPickStat = phase === 'choose' && !clash.category;
   const actionOptions = playerAttacks
     ? [{ value: 'std', label: 'Standard', meta: '2 Energie' }, { value: 'allin', label: 'All-in', meta: '5 Energie' }]
     : [{ value: 'block', label: 'Blocken', meta: 'Sicher · 0 Energie' }, { value: 'konter', label: 'Kontern', meta: 'Riskant · 3 Energie' }];
@@ -194,8 +193,6 @@ export default function FirstRunPrologue({
       </div>
 
       <div className="prologue-stage">
-        <div className="prologue-card prologue-card--player"><CardView card={selectedCard} size="compact" /></div>
-
         <section key={`${clashIndex}-${phase}`} className="prologue-decision ui-motion-panel" aria-live="polite">
           <span className="prologue-kicker">Clash {clashIndex + 1} von 3</span>
           <h1>{clash.title}</h1>
@@ -203,32 +200,29 @@ export default function FirstRunPrologue({
 
           {phase === 'choose' && (
             <>
-              <div className="prologue-control">
-                <span>1 · Karte</span>
-                <ChoiceGroup value={String(selectedCardId)} onChange={setSelectedCardId} options={cardOptions} columns={3} ariaLabel="Karte wählen" />
-              </div>
-
-              {!clash.category && (
-                <div className="prologue-control">
-                  <span>2 · Stärke</span>
-                  <ChoiceGroup value={selectedStat} onChange={setSelectedStat} options={statOptions} columns={2} ariaLabel="Stärke wählen" />
+              <div className="prologue-attack">
+                <span className="prologue-attack__stat">{STAT_META[category]?.label}</span>
+                <div className="prologue-attack__values">
+                  <strong>{playerValue}</strong>
+                  <span>gegen</span>
+                  <strong className="is-enemy">{enemyValue}</strong>
                 </div>
-              )}
+                <div className="prologue-attack__meter" aria-hidden="true">
+                  <span style={{ width: `${Math.round((playerValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
+                  <span className="is-enemy" style={{ width: `${Math.round((enemyValue / Math.max(1, playerValue + enemyValue)) * 100)}%` }} />
+                </div>
+                <p className="prologue-attack__outcome">
+                  {playerAttacks ? <Swords size={16} aria-hidden="true" /> : <Shield size={16} aria-hidden="true" />}
+                  <RichGameText>{damageToEnemy ? `Gegner verliert ${damageToEnemy} Integrität.` : `Du riskierst ${damageToPlayer || 0} Integrität.`}</RichGameText>
+                </p>
+              </div>
 
               {!clash.forcedAction && (
                 <div className="prologue-control">
-                  <span>{clash.category ? '2' : '3'} · Aktion</span>
+                  <span>Aktion</span>
                   <SegmentedControl value={selectedAction} onChange={setSelectedAction} options={actionOptions} label="Aktion wählen" />
                 </div>
               )}
-
-              <div className="prologue-preview">
-                {playerAttacks ? <Swords size={18} /> : <Shield size={18} />}
-                <div>
-                  <strong><RichGameText>{`${STAT_META[category]?.label}: ${playerValue} gegen ${enemyValue}`}</RichGameText></strong>
-                  <span><RichGameText>{damageToEnemy ? `Gegner verliert ${damageToEnemy} Integrität.` : `Du riskierst ${damageToPlayer || 0} Integrität.`}</RichGameText></span>
-                </div>
-              </div>
 
               <Button variant="primary" icon={<ArrowRight size={18} />} disabled={!canResolve} onClick={resolveCurrentClash}>
                 {clashIndex === 0 ? 'Standardangriff ausführen' : `${actionLabel(playerAction)} bestätigen`}
@@ -250,7 +244,46 @@ export default function FirstRunPrologue({
           )}
         </section>
 
-        <div className="prologue-card prologue-card--enemy"><CardView card={enemyCard} size="compact" /></div>
+        <div className="prologue-focus">
+          <span className="prologue-label">{canPickStat ? 'Deine Karte · Stärke antippen' : playerAttacks ? 'Deine Karte' : `Abwehr mit ${STAT_META[category]?.label}`}</span>
+          <div key={selectedCard?.id} className="prologue-focus__card">
+            <Card
+              card={selectedCard}
+              context="game"
+              curCategory={category}
+              isPlayerTurn={playerAttacks}
+              onStatClick={canPickStat ? setSelectedStat : undefined}
+            />
+          </div>
+        </div>
+
+        <aside className="prologue-enemy" aria-label="Gegnerkarte">
+          <span className="prologue-label">{playerAttacks ? 'Gegner verteidigt' : 'Gegner greift an'}</span>
+          <div className="prologue-enemy__card">
+            <Card card={enemyCard} context="game" curCategory={category} isPlayerTurn={false} />
+          </div>
+        </aside>
+      </div>
+
+      <div className="prologue-hand" role="group" aria-label="Deine Hand">
+        {handCards.map((card, index) => {
+          const offset = index - (handCards.length - 1) / 2;
+          const active = String(card.id) === String(selectedCard?.id);
+          return (
+            <button
+              key={card.id ?? card.name}
+              type="button"
+              className={`prologue-hand__card${active ? ' is-active' : ''}`}
+              style={{ '--fan': offset, '--fan-abs': Math.abs(offset) }}
+              aria-pressed={active}
+              aria-label={`${card.name}${active ? ', ausgewählt' : ''}`}
+              disabled={phase !== 'choose'}
+              onClick={() => setSelectedCardId(card.id)}
+            >
+              <Card card={card} context="hand" />
+            </button>
+          );
+        })}
       </div>
     </Screen>
   );

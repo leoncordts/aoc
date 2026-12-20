@@ -1,14 +1,31 @@
+/* Prolog im Layout "B · Fächer": links die Entscheidung, in der Mitte die
+   große Karte (Stärke direkt auf der Karte wählen), rechts der Gegner,
+   unten die Hand als Fächer. */
+
 .prologue.ui-screen {
-  padding: var(--space-4) var(--page-gutter) var(--space-5);
+  padding: var(--space-3) var(--page-gutter) 0;
   overflow: auto;
+}
+
+.prologue:not(.prologue--identity).ui-screen {
+  box-sizing: border-box;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .prologue .ui-screen__inner {
   width: min(100%, 96rem);
 }
 
+.prologue:not(.prologue--identity) .ui-screen__inner {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
 .prologue-topbar,
 .prologue-resources {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -27,27 +44,56 @@
 
 .prologue-resources {
   justify-content: center;
-  min-height: 3.5rem;
+  min-height: 3.25rem;
   border-bottom: 1px solid var(--ui-line);
 }
 
+/* ── Tisch ─────────────────────────────────────────────────────────────── */
+
 .prologue-stage {
-  min-height: calc(100vh - 10rem);
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(13rem, 17rem) minmax(26rem, 38rem) minmax(13rem, 17rem);
+  grid-template-columns: minmax(17rem, 22rem) auto minmax(10rem, 15rem);
   align-items: center;
   justify-content: center;
-  gap: clamp(1.5rem, 4vw, 5rem);
-  padding: var(--space-5) 0;
+  gap: clamp(1.5rem, 3.5vw, 4.5rem);
+  padding: var(--space-3) 0 0;
 }
 
-.prologue-card {
+.prologue-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--ui-muted);
+  font: 500 var(--type-meta)/1 var(--font-ui);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.prologue-focus,
+.prologue-enemy {
   min-width: 0;
 }
 
-.prologue-card--enemy {
-  opacity: 0.58;
+.prologue-focus__card {
+  height: clamp(17rem, calc(100vh - 23rem), 34rem);
+  aspect-ratio: 5 / 7;
+  filter: drop-shadow(0 20px 42px rgb(0 0 0 / 68%));
+  animation: prologue-card-in var(--motion-slow) var(--ease-ui) both;
 }
+
+.prologue-enemy__card {
+  width: 100%;
+  max-height: calc(100vh - 25rem);
+  aspect-ratio: 5 / 7;
+  opacity: 0.9;
+}
+
+@keyframes prologue-card-in {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+}
+
+/* ── Entscheidung ──────────────────────────────────────────────────────── */
 
 .prologue-decision {
   align-self: center;
@@ -65,16 +111,78 @@
 .prologue-decision h1,
 .prologue-identity h1 {
   margin: 0;
-  font: 800 clamp(2.5rem, 5vw, 4.5rem)/0.88 var(--font-display);
+  font: 800 clamp(2.25rem, 4.2vw, 4rem)/0.88 var(--font-display);
   letter-spacing: -0.025em;
   text-transform: uppercase;
 }
 
 .prologue-decision > p,
 .prologue-identity > p {
-  margin: var(--space-3) 0 var(--space-5);
+  margin: var(--space-3) 0 var(--space-4);
   color: var(--ui-muted);
   font: 400 var(--type-body)/1.55 var(--font-ui);
+}
+
+.prologue-attack {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--ui-line);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-attack__stat {
+  font: 800 clamp(2rem, 3.4vw, 3.25rem)/0.9 var(--font-display);
+  text-transform: uppercase;
+}
+
+.prologue-attack__values {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.prologue-attack__values strong {
+  font: 700 clamp(1.75rem, 2.6vw, 2.5rem)/1 var(--font-display);
+}
+
+.prologue-attack__values .is-enemy {
+  color: var(--ui-accent);
+}
+
+.prologue-attack__values span {
+  color: var(--ui-muted);
+  font: 400 var(--type-meta)/1 var(--font-ui);
+}
+
+.prologue-attack__meter {
+  display: flex;
+  height: 6px;
+  background: rgb(255 255 255 / 9%);
+}
+
+.prologue-attack__meter span {
+  background: var(--ui-paper);
+  transition: width var(--motion-slow) var(--ease-ui);
+}
+
+.prologue-attack__meter .is-enemy {
+  background: var(--ui-accent);
+}
+
+.prologue-attack__outcome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ui-paper-soft);
+  font: 500 var(--type-meta)/1.4 var(--font-ui);
+}
+
+.prologue-attack__outcome svg {
+  flex: none;
+  color: var(--ui-accent);
 }
 
 .prologue-control {
@@ -88,45 +196,6 @@
   font: 500 var(--type-meta)/1 var(--font-ui);
 }
 
-.prologue-control .ui-choice {
-  min-height: var(--control-lg);
-}
-
-.prologue-control .ui-choice-group[style*='2'] .ui-choice:nth-child(n+3) {
-  min-height: var(--control-sm);
-}
-
-.prologue-preview {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-  padding: var(--space-3) 0;
-  border-top: 1px solid var(--ui-line);
-  border-bottom: 1px solid var(--ui-line);
-}
-
-.prologue-preview svg {
-  color: var(--ui-accent);
-}
-
-.prologue-preview div {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.prologue-preview strong,
-.prologue-preview span,
-.prologue-result__score span,
-.prologue-result__score strong {
-  font: 500 var(--type-meta)/1.4 var(--font-ui);
-}
-
-.prologue-preview span,
-.prologue-result__score span {
-  color: var(--ui-muted);
-}
-
 .prologue-decision > .ui-button,
 .prologue-result > .ui-button,
 .prologue-identity > .ui-button {
@@ -134,15 +203,24 @@
 }
 
 .prologue-result {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 }
 
 .prologue-result__score {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-5) 0;
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--ui-line);
   border-bottom: 1px solid var(--ui-line);
+}
+
+.prologue-result__score span,
+.prologue-result__score strong {
+  font: 500 var(--type-meta)/1.4 var(--font-ui);
+}
+
+.prologue-result__score span {
+  color: var(--ui-muted);
 }
 
 .prologue-result__score strong {
@@ -155,6 +233,59 @@
   color: var(--ui-muted);
   font: 400 var(--type-meta)/1.55 var(--font-ui);
 }
+
+/* ── Hand als Fächer ───────────────────────────────────────────────────── */
+
+.prologue-hand {
+  flex: none;
+  height: 11.5rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: var(--space-3);
+}
+
+.prologue-hand__card {
+  position: relative;
+  width: 7rem;
+  aspect-ratio: 5 / 7;
+  flex: none;
+  margin: 0 -0.5rem;
+  padding: 0;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  cursor: pointer;
+  transform: translateY(calc(var(--fan-abs) * 10px)) rotate(calc(var(--fan) * 6deg));
+  transform-origin: 50% 130%;
+  box-shadow: 0 -10px 28px rgb(0 0 0 / 55%);
+  transition: transform var(--motion-slow) var(--ease-ui), border-color var(--motion-fast) ease;
+}
+
+.prologue-hand__card:hover:not(:disabled) {
+  z-index: 2;
+  transform: translateY(-10px) rotate(calc(var(--fan) * 3deg));
+}
+
+.prologue-hand__card.is-active {
+  z-index: 3;
+  border-color: var(--ui-paper);
+  transform: translateY(-18px) rotate(0deg);
+}
+
+.prologue-hand__card:focus-visible {
+  outline: 2px solid var(--ui-paper);
+  outline-offset: 3px;
+}
+
+.prologue-hand__card:disabled {
+  cursor: default;
+}
+
+.prologue-hand__card > * {
+  pointer-events: none;
+}
+
+/* ── Name ──────────────────────────────────────────────────────────────── */
 
 .prologue--identity .ui-screen__inner {
   min-height: calc(100vh - var(--space-9));
@@ -170,23 +301,93 @@
   margin-bottom: var(--space-3);
 }
 
+/* ── Größen ────────────────────────────────────────────────────────────── */
+
 @media (max-width: 80rem) {
   .prologue-stage {
-    grid-template-columns: minmax(11rem, 14rem) minmax(25rem, 36rem);
+    grid-template-columns: minmax(16rem, 20rem) auto minmax(8rem, 12rem);
+  }
+}
+
+/* 1280×720 ist ein echtes Ziel: Karte und Fächer bleiben sichtbar,
+   nur Abstände und Größen werden knapper. */
+@media (max-height: 50rem) and (min-width: 57rem) {
+  .prologue.ui-screen {
+    padding-top: var(--space-1);
   }
 
-  .prologue-card--enemy {
-    display: none;
+  .prologue-topbar,
+  .prologue-resources {
+    min-height: var(--control-sm);
+  }
+
+  .prologue-decision h1 {
+    font-size: clamp(2rem, 3.4vw, 2.75rem);
+  }
+
+  .prologue-decision > p {
+    margin: var(--space-2) 0 var(--space-3);
+    font-size: var(--type-meta);
+  }
+
+  .prologue-attack {
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+    padding: var(--space-2) 0;
+  }
+
+  .prologue-attack__stat {
+    font-size: 2rem;
+  }
+
+  .prologue-attack__values strong {
+    font-size: 1.75rem;
+  }
+
+  .prologue-control {
+    margin-bottom: var(--space-2);
+  }
+
+  .prologue-focus__card {
+    height: calc(100vh - 19.5rem);
+  }
+
+  .prologue-enemy__card {
+    max-height: calc(100vh - 21rem);
+  }
+
+  .prologue-hand {
+    height: 9.5rem;
+    padding-bottom: var(--space-2);
+  }
+
+  .prologue-hand__card {
+    width: 5.75rem;
   }
 }
 
 @media (max-width: 56rem) {
-  .prologue-stage {
-    grid-template-columns: 1fr;
-    min-height: 0;
+  .prologue:not(.prologue--identity).ui-screen {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
   }
 
-  .prologue-card {
+  .prologue-stage {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .prologue-decision {
+    order: 2;
+    width: 100%;
+  }
+
+  .prologue-focus__card {
+    height: min(28rem, 60vh);
+  }
+
+  .prologue-enemy {
     display: none;
   }
 
@@ -195,53 +396,13 @@
   }
 }
 
-/* A 720px desktop viewport is a first-class target. Keep the decision and its
-   primary action visible instead of spending the height on decorative cards. */
-@media (max-height: 47.5rem) and (min-width: 57rem) {
-  .prologue.ui-screen {
-    padding-top: var(--space-1);
-    padding-bottom: var(--space-1);
+@media (prefers-reduced-motion: reduce) {
+  .prologue-focus__card {
+    animation: none;
   }
 
-  .prologue-topbar,
-  .prologue-resources {
-    min-height: var(--control-sm);
-  }
-
-  .prologue-stage {
-    min-height: 0;
-    grid-template-columns: minmax(28rem, 40rem);
-    align-items: start;
-    gap: 0;
-    padding: var(--space-2) 0;
-  }
-
-  .prologue-card {
-    display: none;
-  }
-
-  .prologue-decision h1 {
-    font-size: clamp(2.25rem, 4vw, 3.25rem);
-  }
-
-  .prologue-decision > p {
-    margin: var(--space-1) 0 var(--space-2);
-  }
-
-  .prologue-control {
-    margin-bottom: var(--space-2);
-  }
-
-  .prologue-control > span {
-    margin-bottom: var(--space-1);
-  }
-
-  .prologue-control .ui-choice {
-    min-height: var(--control-sm);
-  }
-
-  .prologue-preview {
-    margin: var(--space-2) 0;
-    padding: var(--space-2) 0;
+  .prologue-hand__card,
+  .prologue-attack__meter span {
+    transition: none;
   }
 }
