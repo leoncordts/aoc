@@ -25,7 +25,7 @@
     {
       "id": 176,
       "name": "Alfred Nobel",
-      "title": "Le marchand de la mort est mort",
+      "title": "Erfinder des Dynamits",
       "faction": [
         "Megaminds"
       ],
@@ -47,7 +47,7 @@
     {
       "id": 175,
       "name": "Joe Biden",
-      "title": "Sleepy Joe",
+      "title": "46. US-Präsident",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -69,7 +69,7 @@
     {
       "id": 174,
       "name": "Kaiser Wilhelm II.",
-      "title": "Kaboom",
+      "title": "Deutscher Kaiser · 1914",
       "faction": [
         "Hegemony"
       ],
@@ -112,7 +112,7 @@
     {
       "id": 172,
       "name": "Pope Francis II.",
-      "title": "Big Boi",
+      "title": "Oberhaupt der katholischen Kirche",
       "faction": [
         "Fanatics"
       ],
@@ -354,7 +354,7 @@
     {
       "id": 160,
       "name": "Vladimir Iljic Lenin",
-      "title": 1923,
+      "title": "Gründer der Sowjetunion · 1917",
       "faction": [
         "Fanatics"
       ],
@@ -464,7 +464,7 @@
     {
       "id": 154,
       "name": "Michail Gorbatschow",
-      "title": 1991,
+      "title": "Letzter Sowjetführer · 1991",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -486,7 +486,7 @@
     {
       "id": 152,
       "name": "Erich Honecker",
-      "title": 1987,
+      "title": "DDR-Staatschef · 1987",
       "faction": [
         "Hegemony"
       ],
@@ -508,7 +508,7 @@
     {
       "id": 151,
       "name": "Karl Marx",
-      "title": 1843,
+      "title": "Philosoph & Ökonom · 1848",
       "faction": [
         "Fanatics"
       ],
@@ -530,7 +530,7 @@
     {
       "id": 149,
       "name": "George Washington",
-      "title": 1799,
+      "title": "1. US-Präsident · 1789",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -640,7 +640,7 @@
     {
       "id": 143,
       "name": "Benito Mussolini",
-      "title": 1935,
+      "title": "Faschistischer Diktator · 1935",
       "faction": [
         "Hegemony"
       ],
@@ -684,7 +684,7 @@
     {
       "id": 141,
       "name": "Tutankhamun",
-      "title": "1324 BC",
+      "title": "Pharao von Ägypten · 1324 v. Chr.",
       "faction": [
         "Hegemony"
       ],
@@ -706,7 +706,7 @@
     {
       "id": 140,
       "name": "Abraham Lincoln",
-      "title": 1863,
+      "title": "16. US-Präsident · 1863",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -750,7 +750,7 @@
     {
       "id": 138,
       "name": "Winston Churchill",
-      "title": 1945,
+      "title": "Britischer Kriegspremier · 1940",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -772,7 +772,7 @@
     {
       "id": 137,
       "name": "Barack Obama",
-      "title": "44TH US President",
+      "title": "44. US-Präsident",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -816,7 +816,7 @@
     {
       "id": 135,
       "name": "Konrad Adenauer",
-      "title": 1951,
+      "title": "Erster Bundeskanzler · 1951",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -838,7 +838,7 @@
     {
       "id": 134,
       "name": "Katharina II.",
-      "title": 1785,
+      "title": "Zarin von Russland · 1785",
       "faction": [
         "Hegemony"
       ],
@@ -860,7 +860,7 @@
     {
       "id": 133,
       "name": "Otto von Bismarck",
-      "title": 1878,
+      "title": "Reichskanzler · 1878",
       "faction": [
         "Bureaucracy Apparatus"
       ],
@@ -882,7 +882,7 @@
     {
       "id": 132,
       "name": "Nikolaus Romanow II.",
-      "title": 1917,
+      "title": "Letzter Zar · 1917",
       "faction": [
         "Hegemony"
       ],
@@ -926,7 +926,7 @@
     {
       "id": 130,
       "name": "Christopher Columbus",
-      "title": "Buergerrechtler",
+      "title": "Seefahrer · 1492",
       "faction": [
         "Megaminds"
       ],
@@ -948,7 +948,7 @@
     {
       "id": 129,
       "name": "Martin Luther King",
-      "title": "Buergerrechtler",
+      "title": "Bürgerrechtler",
       "faction": [
         "Narrative Matrix"
       ],
@@ -970,7 +970,7 @@
     {
       "id": 128,
       "name": "Napoleon Bonaparte",
-      "title": 1807,
+      "title": "Kaiser der Franzosen · 1807",
       "faction": [
         "Hegemony"
       ],
@@ -992,7 +992,7 @@
     {
       "id": 127,
       "name": "Dschingis Khan",
-      "title": 1206,
+      "title": "Gründer des Mongolenreichs · 1206",
       "faction": [
         "Hegemony"
       ],
@@ -1058,7 +1058,7 @@
     {
       "id": 124,
       "name": "Jeffrey Epstein",
-      "title": "Predator",
+      "title": "Financier & Sexualstraftäter",
       "faction": [
         "Shadow Power"
       ],
@@ -1080,7 +1080,7 @@
     {
       "id": 123,
       "name": "Kleopatra",
-      "title": "34 BC",
+      "title": "Pharaonin · 34 v. Chr.",
       "faction": [
         "Hegemony"
       ],
@@ -1168,7 +1168,7 @@
     {
       "id": 119,
       "name": "Mao Zedong",
-      "title": 1958,
+      "title": "Vorsitzender der KP Chinas · 1958",
       "faction": [
         "Hegemony"
       ],
@@ -1190,7 +1190,7 @@
     {
       "id": 118,
       "name": "Adolf Hitler",
-      "title": "1939 // Chancellor Third Reich",
+      "title": "Diktator des Dritten Reichs · 1939",
       "faction": [
         "Hegemony",
         "Fanatics"
@@ -1349,7 +1349,7 @@
     {
       "id": 111,
       "name": "J. Robert Oppenheimer",
-      "title": "Manhattan",
+      "title": "Vater der Atombombe",
       "faction": [
         "Megaminds"
       ],
@@ -1611,7 +1611,7 @@
     {
       "id": 100,
       "name": "Donald Trump",
-      "title": "45th US President",
+      "title": "45. & 47. US-Präsident",
       "faction": [
         "Hegemony"
       ],
@@ -1741,7 +1741,7 @@
     {
       "id": 95,
       "name": "Kim Jong Un",
-      "title": "Hermit King",
+      "title": "Diktator Nordkoreas",
       "faction": [
         "Shadow Power"
       ],
@@ -2401,7 +2401,7 @@
     {
       "id": 65,
       "name": "Bruno Kahl",
-      "title": "BND",
+      "title": "BND-Präsident",
       "faction": [
         "Intelligence Syndicate"
       ],
@@ -2423,7 +2423,7 @@
     {
       "id": 64,
       "name": "Kyrylo Budanov",
-      "title": "GUR",
+      "title": "Chef Militärgeheimdienst Ukraine",
       "faction": [
         "Intelligence Syndicate"
       ],
@@ -2445,7 +2445,7 @@
     {
       "id": 63,
       "name": "Chen Wenqing",
-      "title": "MSS",
+      "title": "Geheimdienstchef China",
       "faction": [
         "Intelligence Syndicate"
       ],
@@ -2467,7 +2467,7 @@
     {
       "id": 62,
       "name": "Richard Moore",
-      "title": "MI6",
+      "title": "MI6-Chef",
       "faction": [
         "Intelligence Syndicate"
       ],
@@ -2489,7 +2489,7 @@
     {
       "id": 61,
       "name": "Alexander Bortnikov",
-      "title": "FSB",
+      "title": "FSB-Direktor",
       "faction": [
         "Intelligence Syndicate"
       ],
@@ -2841,7 +2841,7 @@
     {
       "id": 45,
       "name": "Kanye West",
-      "title": "Artist/Chaos",
+      "title": "Rapper & Produzent",
       "faction": [
         "Narrative Matrix"
       ],
@@ -2951,7 +2951,7 @@
     {
       "id": 40,
       "name": "MrBeast",
-      "title": "Logistics King",
+      "title": "YouTuber",
       "faction": [
         "Narrative Matrix"
       ],
@@ -3237,7 +3237,7 @@
     {
       "id": 126,
       "name": "Mansa Musa I.",
-      "title": 1337,
+      "title": "König von Mali · 1324",
       "faction": [
         "Finance Elite"
       ],
@@ -3848,6 +3848,230 @@
         "intrigue": 70,
         "sabotage": 52,
         "force": 78
+      }
+    },
+    {
+      "id": 301,
+      "name": "Sam Altman ’22",
+      "title": "OpenAI-CEO",
+      "faction": [
+        "Tech Cartel"
+      ],
+      "type": "apex",
+      "bio": "Der Tag, an dem die KI erwachte.",
+      "backText": "Am 30. November 2022 stellt OpenAI ChatGPT ins Netz. Fünf Tage später hat es eine Million Nutzer, zwei Monate später hundert Millionen. Sam Altman wird über Nacht zum Gesicht einer neuen Ära.",
+      "gti": 92,
+      "statNote": "Moment-Karte: ChatGPT-Launch ’22 – Sam Altman auf dem Höhepunkt, +6 Tech",
+      "imageName": "altman",
+      "moment": "ChatGPT-Launch ’22",
+      "passiveBuff": {
+        "stat": "tech",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 92,
+        "capital": 78,
+        "influence": 78,
+        "intrigue": 67,
+        "sabotage": 49,
+        "force": 22
+      }
+    },
+    {
+      "id": 302,
+      "name": "Oppenheimer ’45",
+      "title": "Vater der Atombombe",
+      "faction": [
+        "Megaminds"
+      ],
+      "type": "apex",
+      "bio": "Jetzt bin ich der Tod geworden.",
+      "backText": "16. Juli 1945, Wüste von New Mexico: Die erste Atombombe der Welt explodiert. Oppenheimer zitiert die Bhagavad Gita, und die Menschheit besitzt von nun an eine Waffe, die sie selbst auslöschen kann.",
+      "gti": 87,
+      "statNote": "Moment-Karte: Trinity-Test ’45 – J. Robert Oppenheimer auf dem Höhepunkt, +6 Gewalt",
+      "imageName": "oppenheimer",
+      "moment": "Trinity-Test ’45",
+      "passiveBuff": {
+        "stat": "force",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 91,
+        "capital": 34,
+        "influence": 60,
+        "intrigue": 52,
+        "sabotage": 42,
+        "force": 80
+      }
+    },
+    {
+      "id": 303,
+      "name": "Satoshi Nakamoto ’09",
+      "title": "Bitcoin-Erfinder",
+      "faction": [
+        "Tech Cartel"
+      ],
+      "type": "apex",
+      "bio": "Block 0. Die Bank wird überflüssig.",
+      "backText": "3. Januar 2009: Ein Unbekannter erzeugt den ersten Bitcoin-Block und versteckt darin eine Schlagzeile über Bankenrettungen. Wer Satoshi ist, weiß bis heute niemand. Sein Vermögen rührt er nie an.",
+      "gti": 98,
+      "statNote": "Moment-Karte: Genesis-Block ’09 – Satoshi Nakamoto auf dem Höhepunkt, +6 Kapital",
+      "imageName": "nakamoto",
+      "moment": "Genesis-Block ’09",
+      "passiveBuff": {
+        "stat": "capital",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 91,
+        "capital": 89,
+        "influence": 56,
+        "intrigue": 88,
+        "sabotage": 81,
+        "force": 22
+      }
+    },
+    {
+      "id": 304,
+      "name": "Steve Jobs ’07",
+      "title": "Apple-Gründer",
+      "faction": [
+        "Tech Cartel"
+      ],
+      "type": "apex",
+      "bio": "Ein iPod, ein Telefon, ein Internet-Kommunikator.",
+      "backText": "9. Januar 2007, Macworld: Steve Jobs zieht das iPhone aus der Tasche. Drei Geräte in einem, bedient mit dem Finger. Diese Präsentation verändert, wie Milliarden Menschen leben.",
+      "gti": 92,
+      "statNote": "Moment-Karte: iPhone-Keynote ’07 – Steve Jobs auf dem Höhepunkt, +6 Einfluss",
+      "imageName": "jobs",
+      "moment": "iPhone-Keynote ’07",
+      "passiveBuff": {
+        "stat": "influence",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 86,
+        "capital": 83,
+        "influence": 91,
+        "intrigue": 45,
+        "sabotage": 34,
+        "force": 22
+      }
+    },
+    {
+      "id": 305,
+      "name": "Martin Luther King ’63",
+      "title": "Bürgerrechtler",
+      "faction": [
+        "Narrative Matrix"
+      ],
+      "type": "apex",
+      "bio": "I have a dream.",
+      "backText": "28. August 1963, Lincoln Memorial: Vor 250.000 Menschen spricht Martin Luther King von seinem Traum einer gleichberechtigten Nation. Ein Jahr später wird der Civil Rights Act Gesetz.",
+      "gti": 74,
+      "statNote": "Moment-Karte: I Have a Dream ’63 – Martin Luther King auf dem Höhepunkt, +6 Einfluss",
+      "imageName": "king",
+      "moment": "I Have a Dream ’63",
+      "passiveBuff": {
+        "stat": "influence",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 27,
+        "capital": 27,
+        "influence": 92,
+        "intrigue": 38,
+        "sabotage": 60,
+        "force": 22
+      }
+    },
+    {
+      "id": 306,
+      "name": "Edward Snowden ’13",
+      "title": "NSA-Whistleblower",
+      "faction": [
+        "Intelligence Syndicate"
+      ],
+      "type": "apex",
+      "bio": "Ich will nicht in einer Welt leben, in der alles aufgezeichnet wird.",
+      "backText": "Juni 2013, Hongkong: Ein 29-jähriger NSA-Mitarbeiter übergibt Journalisten Zehntausende geheime Dokumente. Die Welt erfährt, dass ihre Kommunikation massenhaft überwacht wird.",
+      "gti": 90,
+      "statNote": "Moment-Karte: NSA-Leak ’13 – Edward Snowden auf dem Höhepunkt, +6 Intrige",
+      "imageName": "snowden",
+      "moment": "NSA-Leak ’13",
+      "passiveBuff": {
+        "stat": "intrigue",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 85,
+        "capital": 24,
+        "influence": 70,
+        "intrigue": 84,
+        "sabotage": 78,
+        "force": 22
+      }
+    },
+    {
+      "id": 307,
+      "name": "Julian Assange ’10",
+      "title": "WikiLeaks-Gründer",
+      "faction": [
+        "Shadow Power"
+      ],
+      "type": "apex",
+      "bio": "Wenn Kriege mit Lügen beginnen, können sie mit der Wahrheit enden.",
+      "backText": "November 2010: WikiLeaks veröffentlicht 250.000 Depeschen der US-Diplomatie. Regierungen weltweit stehen bloßgestellt da, und Assange wird zum meistgesuchten Verleger der Welt.",
+      "gti": 91,
+      "statNote": "Moment-Karte: Cablegate ’10 – Julian Assange auf dem Höhepunkt, +6 Sabotage",
+      "imageName": "assange",
+      "moment": "Cablegate ’10",
+      "passiveBuff": {
+        "stat": "sabotage",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 83,
+        "capital": 31,
+        "influence": 70,
+        "intrigue": 74,
+        "sabotage": 92,
+        "force": 22
+      }
+    },
+    {
+      "id": 308,
+      "name": "George Soros ’92",
+      "title": "Spekulant",
+      "faction": [
+        "Finance Elite"
+      ],
+      "type": "apex",
+      "bio": "Der Mann, der die Bank of England sprengte.",
+      "backText": "16. September 1992: Soros wettet zehn Milliarden Dollar gegen das britische Pfund. Am Abend muss Großbritannien das Europäische Währungssystem verlassen. Soros verdient an einem einzigen Tag eine Milliarde.",
+      "gti": 90,
+      "statNote": "Moment-Karte: Schwarzer Mittwoch ’92 – George Soros auf dem Höhepunkt, +6 Sabotage",
+      "imageName": "soros",
+      "moment": "Schwarzer Mittwoch ’92",
+      "passiveBuff": {
+        "stat": "sabotage",
+        "val": 10
+      },
+      "balanceVersion": 3,
+      "stats": {
+        "tech": 45,
+        "capital": 86,
+        "influence": 70,
+        "intrigue": 70,
+        "sabotage": 84,
+        "force": 22
       }
     }
   ],
