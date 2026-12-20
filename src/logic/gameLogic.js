@@ -41,44 +41,61 @@ export {
 
 const randomItem = (items, random = Math.random) => items[Math.floor(random() * items.length)];
 
-/** Choose a legal response by comparing the exact engine outcomes. */
+// Typische Angriffswerte (5-%-Quantile aus der Balancing-Simulation). Die KI kennt den
+// echten Angriffswert nicht – sie schätzt wie ein Mensch, der nur seine eigene Karte sieht.
+export const TYPICAL_ATTACK_VALUES = Object.freeze([80, 80, 80, 80, 80, 80, 81, 82, 83, 83, 84, 85, 86, 86, 88, 88, 88, 89, 93]);
+
+/**
+ * Wählt die Abwehrkarte für den angegriffenen Wert. Ab Stufe 2 die stärkste Karte,
+ * der Trainee greift irgendeine.
+ */
+export function getAIDefenseCardIndex(aHand = [], category, difficulty = 1, {
+  activeFactions = [],
+  passiveBuffs = {},
+  random = Math.random,
+} = {}) {
+  const cards = (aHand || []).map((card, index) => ({ card, index })).filter(entry => entry.card);
+  if (!cards.length) return 0;
+  if (difficulty <= 1) return cards[Math.floor(random() * cards.length)].index;
+  return cards
+    .map(entry => ({ ...entry, value: calculateCombatValue({ card: entry.card, category, activeFactions, passiveBuffs }) }))
+    .sort((left, right) => right.value - left.value || left.index - right.index)[0].index;
+}
+
+/**
+ * Blocken oder Kontern – blind, ohne den Angriffswert zu kennen.
+ * Kontern kostet Energie und schlägt nur zurück, wenn die eigene Karte gewinnt;
+ * verliert sie, fängt Kontern genauso 10 ab wie Blocken.
+ */
 export function getAIDefenseAction({
   aVal,
-  pVal,
   aEP,
   difficulty = 1,
   attackerAction = 'std',
   pHP = 120,
-  aHP = 120,
   random = Math.random,
 }) {
   if (aEP < ACTION_COSTS.konter) return 'block';
+  if (difficulty <= 1) return random() < 0.3 ? 'konter' : 'block';
 
-  const blockResult = resolveClashDamage({
-    attackerValue: pVal,
-    defenderValue: aVal,
-    attackerAction,
-    defenderAction: 'block',
-  });
-  const candidates = ['block', 'konter'].map(action => {
-    const result = resolveClashDamage({
-      attackerValue: pVal,
-      defenderValue: aVal,
-      attackerAction,
-      defenderAction: action,
-    });
-    const prevented = Math.max(0, blockResult.damageToDefender - result.damageToDefender);
-    const lethalBonus = result.damageToAttacker >= pHP ? 100 : 0;
-    const selfLethalPenalty = result.damageToDefender >= aHP ? 150 : 0;
-    return {
-      action,
-      score: result.damageToAttacker - result.damageToDefender + (prevented * 0.3)
-        + lethalBonus - selfLethalPenalty - (action === 'konter' ? ACTION_COSTS.konter * 1.5 : 0),
-    };
-  }).sort((left, right) => right.score - left.score);
+  // Stufe 2 rechnet mit einem durchschnittlichen Angriff, ab Stufe 3 mit der ganzen Verteilung.
+  const guesses = difficulty === 2 ? [83] : TYPICAL_ATTACK_VALUES;
+  let totalDamage = 0;
+  let wins = 0;
+  let bestHit = 0;
+  for (const attackerValue of guesses) {
+    const { damageToAttacker } = resolveClashDamage({ attackerValue, defenderValue: aVal, attackerAction, defenderAction: 'konter' });
+    totalDamage += damageToAttacker;
+    if (damageToAttacker > 0) wins += 1;
+    bestHit = Math.max(bestHit, damageToAttacker);
+  }
+  const expected = totalDamage / guesses.length;
 
-  if (difficulty <= 1) return randomItem(candidates, random).action;
-  return candidates[0].action;
+  // Profi: ein möglicher tödlicher Konter lohnt sich fast immer.
+  if (difficulty >= 4 && wins / guesses.length >= 0.25 && bestHit >= pHP) return 'konter';
+  // Profi spart Energie für den eigenen All-In, wenn sie danach knapp würde.
+  const energyWeight = difficulty >= 4 && aEP - ACTION_COSTS.konter < ACTION_COSTS.allin ? 3 : 2;
+  return expected > ACTION_COSTS.konter * energyWeight ? 'konter' : 'block';
 }
 
 export function getAIAttackAction({

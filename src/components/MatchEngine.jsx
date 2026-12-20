@@ -16,6 +16,7 @@ import {
   getAIBestMove,
   getSarcasticNews,
   getAIDefenseAction,
+  getAIDefenseCardIndex,
   getAIAttackAction,
   getEnergyAfterPhase,
   getTacticBonus,
@@ -1340,18 +1341,22 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               if (createSeededRandom(resolvedMatchSeed, 'coop-ai-tactic', matchStatsRef.current.turns)() <= chance) aiActiveEffObj = aEffHand[0];
           }
           const aiRandom = createSeededRandom(resolvedMatchSeed, 'coop-ai-action', matchStatsRef.current.turns);
-          const aiValue = calculateCombatValue({ card: aiCard, category: k, effect: aiActiveEffObj, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
-          const playerValue = calculateCombatValue({ card: activeCard, category: k, effect: selectedEffect, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs });
+          // Verteidigt die KI, wählt sie wie ein Mensch ihre Karte für den angegriffenen Wert.
+          const coopAiCard = pTurn
+            ? (aHand[getAIDefenseCardIndex(aHand, k, difficulty, { activeFactions: aActiveFactions, passiveBuffs: aApexBuffs, random: aiRandom })] || aiCard)
+            : aiCard;
+          const aiValue = calculateCombatValue({ card: coopAiCard, category: k, effect: aiActiveEffObj, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+          // Blind: Die KI kennt deinen Angriffswert nicht.
           let aiAction = actionType === 'erholen' ? 'block' : (pTurn
-              ? getAIDefenseAction({ aVal: aiValue, pVal: playerValue, aEP, difficulty, attackerAction: actionType, pHP, aHP, random: aiRandom })
+              ? getAIDefenseAction({ aVal: aiValue, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom })
               : getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom }));
           if (aEP < ACTION_COSTS[aiAction]) aiAction = pTurn ? 'block' : (aEP >= ACTION_COSTS.std ? 'std' : 'erholen');
           if (aiAction === 'erholen') aiActiveEffObj = null;
           const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
           
           const aiDataToSync = { 
-              action: aiAction, category: k, effObj: aiActiveEffObj, card: aiCard,
-              cardId: aiCard?.id || aiCard?.name, tacticId: aiActiveEffObj?.id || aiActiveEffObj?.name || null,
+              action: aiAction, category: k, effObj: aiActiveEffObj, card: coopAiCard,
+              cardId: coopAiCard?.id || coopAiCard?.name, tacticId: aiActiveEffObj?.id || aiActiveEffObj?.name || null,
               energyBefore: aEP, energyCost: aiEnergyCost,
               activeFactions: aActiveFactions || [], apexBuffs: aApexBuffs || {}
           };
@@ -1369,10 +1374,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     // KI verwendet dieselbe Wert- und Schadensberechnung wie die UI.
     let aiAction = 'std';
     const aiRandom = createSeededRandom(resolvedMatchSeed, 'ai-action', matchStatsRef.current.turns, pTurn ? 'defense' : 'attack');
+    let aiActorCard = aiCard;
     if (pTurn) {
-        const aiDefenseVal = calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
-        const pAtkVal = calculateCombatValue({ card: activeCard, category: k, effect: selectedEffect, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs });
-        aiAction = actionType === 'erholen' ? 'block' : getAIDefenseAction({ aVal: aiDefenseVal, pVal: pAtkVal, aEP, difficulty, attackerAction: actionType, pHP, aHP, random: aiRandom });
+        // Wie ein Mensch: Abwehrkarte für den angegriffenen Wert wählen, Aktion blind entscheiden.
+        const defenseIdx = getAIDefenseCardIndex(aHand, k, difficulty, { activeFactions: aActiveFactions, passiveBuffs: aApexBuffs, random: aiRandom });
+        if (aHand[defenseIdx]) {
+            aiActorCard = aHand[defenseIdx];
+            setAActiveIdx(defenseIdx);
+        }
+        const aiDefenseVal = calculateCombatValue({ card: aiActorCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+        aiAction = actionType === 'erholen' ? 'block' : getAIDefenseAction({ aVal: aiDefenseVal, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom });
     } else {
         aiAction = getAIAttackAction({ aEP, difficulty, pEP, pHP, aHP, maxAHP: initialAHP, random: aiRandom });
     }
@@ -1405,7 +1416,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         action: aiAction, 
         category: k, 
         effObj: aiActiveEffObj,
-        card: aiCard,
+        card: aiActorCard,
         energyBefore: aEP,
         energyCost: aiEnergyCost,
     });
@@ -2474,7 +2485,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     ? (!curK
                         ? 'Du greifst an: Tippe auf deiner Karte eine Stärke an. Unten kannst du die Karte wechseln.'
                         : 'Wähle jetzt eine Aktion: ANGREIFEN ist sicher, ALL-IN stark, aber riskant.')
-                    : 'Der Gegner greift an. Wähle unten deine Abwehrkarte, dann BLOCKEN (sicher) oder KONTER (riskant).'}
+                    : 'Der Gegner greift an. Wähle unten deine Abwehrkarte, dann BLOCKEN (gratis) oder KONTER (2 Energie, schlägt zurück, wenn deine Karte gewinnt).'}
               </span>
             </div>
           )}
@@ -2777,7 +2788,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-allin"
-                    note="Doppelter Schaden, in beide Richtungen: Verlierst du gegen einen Konter, bekommst du auch doppelt."
+                    note="Doppelter Schaden. Aber Achtung: Verlierst du gegen einen Konter, bekommst du auch doppelt."
                   />
                 </div>
               </>
@@ -2800,7 +2811,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-counter"
-                    note="Riskante Abwehr. Gewinnst du, trifft der Schaden den Angreifer. Verlierst du, voller Schaden."
+                    note="Wie Blocken, fängt 10 ab. Gewinnst du den Clash, bekommt der Angreifer den Schaden."
                   />
                 </div>
               </>

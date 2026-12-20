@@ -175,8 +175,8 @@ export function HelpCenter() {
               <span>HÖHERER WERT GEWINNT · VERLIERER ZAHLT</span>
               <b>SCHADEN <i>{rules.damage.base} + DIFFERENZ · MAX {rules.damage.cap}</i></b>
               <b>GLEICHSTAND <i>KEIN SCHADEN</i></b>
-              <b>BLOCK <i>GEWONNEN: 0 · VERLOREN: −{rules.damage.blockReduction}</i></b>
-              <b>KONTER <i>GEWONNEN: ANGREIFER ZAHLT · VERLOREN: VOLL</i></b>
+              <b>BLOCK <i>GRATIS · GEWONNEN: 0 · VERLOREN: −{rules.damage.blockReduction}</i></b>
+              <b>KONTER <i>{rules.actionCosts.konter} EP · GEWONNEN: ANGREIFER ZAHLT · VERLOREN: −{rules.damage.blockReduction}</i></b>
               <b>ALL-IN <i>×{rules.damage.allinFactor} IN BEIDE RICHTUNGEN · MAX {rules.damage.maxHit}</i></b>
             </div>
           </div>

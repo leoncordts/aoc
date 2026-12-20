@@ -16,11 +16,11 @@ export const STAT_META = Object.freeze({
 });
 
 const baseTerms = {
-  'combat.damage': { label: 'Schaden', category: 'Kampf', summary: 'Der höhere Wert gewinnt den Clash. Der Verlierer bekommt 20 + Differenz Schaden, höchstens 40.', mechanic: 'Gleichstand: kein Schaden. Block fängt 10 ab, Konter schlägt zurück, All-In verdoppelt. Kein Treffer macht mehr als 80.' },
+  'combat.damage': { label: 'Schaden', category: 'Kampf', summary: 'Der höhere Wert gewinnt den Clash. Der Verlierer bekommt 20 + Differenz Schaden, höchstens 40.', mechanic: 'Gleichstand: kein Schaden. Block und Konter fangen 10 ab, Konter schlägt zurück, All-In verdoppelt. Kein Treffer macht mehr als 80.' },
   'combat.standard': { label: 'Standard', category: 'Kampf', summary: 'Normaler Angriff: Der Verlierer bekommt 20 + Differenz Schaden.', mechanic: `Kostet ${ACTION_COSTS.std} EP. Höchstens 40 Schaden.` },
   'combat.allin': { label: 'All-in', category: 'Kampf', summary: 'Doppelter Schaden, in beide Richtungen: Verlierst du gegen einen Konter, bekommst du auch doppelt.', mechanic: `Kostet ${ACTION_COSTS.allin} EP. Höchstens 80 Schaden.` },
   'combat.block': { label: 'Blocken', category: 'Kampf', summary: 'Sichere Verteidigung: Gewinnst du den Clash, passiert nichts. Verlierst du, fängt der Block 10 Schaden ab.', mechanic: `Kostet ${ACTION_COSTS.block} EP.` },
-  'combat.counter': { label: 'Konter', category: 'Kampf', summary: 'Riskante Verteidigung: Gewinnst du den Clash, bekommt der Angreifer den Schaden. Verlierst du, bekommst du den vollen Schaden.', mechanic: `Kostet ${ACTION_COSTS.konter} EP. Gleichstand: kein Schaden.` },
+  'combat.counter': { label: 'Konter', category: 'Kampf', summary: 'Ein Block, der zurückschlägt: Verlierst du den Clash, fängt Konter 10 ab wie ein Block. Gewinnst du, bekommt der Angreifer den Schaden.', mechanic: `Kostet ${ACTION_COSTS.konter} EP. Gleichstand: kein Schaden.` },
   'combat.recover': { label: 'Erholen', category: 'Kampf', summary: 'Rotiert deine aktive Karte und überspringt den Clash.', mechanic: `Du verursachst und erhältst keinen Schaden und bekommst insgesamt ${RECOVER_TOTAL_ENERGY} EP.` },
   'combat.lock': { label: 'Stat-Sperre', category: 'Kampf', summary: 'Die zuletzt für deinen Angriff genutzte Achse ist einmal gesperrt.', mechanic: 'Wähle beim nächsten eigenen Angriff eine andere Machtachse.' },
   'combat.clash': { label: 'Clash', category: 'Kampf', summary: 'Eine vollständig aufgelöste Angriffs- und Verteidigungsphase.', mechanic: 'Danach wechseln die Rollen und beide Seiten regenerieren 1 EP.' },

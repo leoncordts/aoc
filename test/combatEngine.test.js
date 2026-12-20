@@ -59,7 +59,7 @@ test('equal auras do not stack and combat values cap at 130', () => {
 
 test('action costs, regeneration, recovery and stat lock are canonical', () => {
   const effect = { targetStat: 'tech', energyCost: 2 };
-  assert.deepEqual(ACTION_COSTS, { erholen: 0, block: 0, std: 2, konter: 3, allin: 5 });
+  assert.deepEqual(ACTION_COSTS, { erholen: 0, block: 0, std: 2, konter: 2, allin: 5 });
   assert.equal(getActionCost({ action: 'std', category: 'tech', effect }), 4);
   assert.equal(getActionCost({ action: 'std', category: 'tech', effect, sectorFaction: { id: 'TECH' } }), 3);
   assert.equal(getActionCost({ action: 'allin', category: 'tech', sectorFaction: { id: 'HEGEMONY' } }), 6);
@@ -69,7 +69,7 @@ test('action costs, regeneration, recovery and stat lock are canonical', () => {
   assert.equal(isStatAvailable('tech', 'tech', true), false);
   assert.equal(isStatAvailable('tech', 'tech', false), true);
   assert.deepEqual(getLegalActions({ isAttacker: true, energy: 10, category: 'tech', lastAttackStat: 'tech' }), ['erholen']);
-  assert.deepEqual(getLegalActions({ isAttacker: false, energy: 2, category: 'tech' }), ['block']);
+  assert.deepEqual(getLegalActions({ isAttacker: false, energy: 1, category: 'tech' }), ['block']);
 });
 
 const damageCases = [
@@ -78,13 +78,14 @@ const damageCases = [
   ['standard/block: defender wins, nobody is hit', 84, 88, 'std', 'block', 0, 0],
   ['standard/block: capped at 40, minus 10', 80, 60, 'std', 'block', 30, 0],
   ['all-in/block: doubled, then minus 10', 80, 60, 'allin', 'block', 70, 0],
-  ['standard/counter: attacker wins, full damage', 88, 84, 'std', 'konter', 24, 0],
+  ['standard/counter: attacker wins, counter catches 10 like a block', 88, 84, 'std', 'konter', 14, 0],
   ['standard/counter: defender wins, attacker is hit', 84, 88, 'std', 'konter', 0, 24],
-  ['all-in/counter: attacker wins double', 80, 60, 'allin', 'konter', 80, 0],
+  ['all-in/counter: attacker wins double, minus 10', 80, 60, 'allin', 'konter', 70, 0],
   ['all-in/counter: defender wins, attacker takes double', 60, 80, 'allin', 'konter', 0, 80],
   ['standard tie: nothing happens', 70, 70, 'std', 'konter', 0, 0],
   ['all-in tie: nothing happens', 70, 70, 'allin', 'block', 0, 0],
-  ['difference cap: never more than 40 per normal hit', 130, 0, 'std', 'konter', 40, 0],
+  ['difference cap: never more than 40 per normal hit', 130, 0, 'std', 'konter', 30, 0],
+  ['counter on a tie: nothing happens', 70, 70, 'std', 'konter', 0, 0],
   ['defender far ahead with block', 0, 130, 'std', 'block', 0, 0],
 ];
 
@@ -105,7 +106,7 @@ test('base damage is 20 + difference, capped at 40, zero on a tie', () => {
 
 test('crisis multiplier never one-shots 120 HP', () => {
   const result = resolveClashDamage({ attackerValue: 130, defenderValue: 0, attackerAction: 'allin', defenderAction: 'konter', damageMultiplier: 1.5 });
-  assert.deepEqual(result, { damageToDefender: 80, damageToAttacker: 0, energyRefund: 0 });
+  assert.deepEqual(result, { damageToDefender: 70, damageToAttacker: 0, energyRefund: 0 });
   assert.ok(result.damageToDefender < 120);
 });
 
@@ -122,6 +123,10 @@ test('the clash explanation shows the arithmetic', () => {
     explainClashDamage({ attackerValue: 60, defenderValue: 90, attackerAction: 'allin', defenderAction: 'konter' }),
     '60 gegen 90 → 20 + 30 → max. 40 → All-In ×2 → Konter trifft den Angreifer → 80 Schaden',
   );
+  assert.equal(
+    explainClashDamage({ attackerValue: 88, defenderValue: 84, attackerAction: 'std', defenderAction: 'konter' }),
+    '88 gegen 84 → 20 + 4 = 24 → Konter −10 → 14 Schaden',
+  );
 });
 
 test('recovery deals no damage and needs no defender action', () => {
@@ -135,7 +140,7 @@ test('recovery deals no damage and needs no defender action', () => {
 test('damage preview and side mapping use the same matrix', () => {
   const preview = getDamagePreview({ attackerValue: 80, defenderValue: 60, attackerAction: 'std', category: 'tech' });
   assert.equal(preview.block.damageToDefender, 30);
-  assert.equal(preview.konter.damageToDefender, 40);
+  assert.equal(preview.konter.damageToDefender, 30);
   const result = resolveCombatClash({
     player: { card: { name: 'Player', stats: { tech: 60 } }, action: 'block' },
     enemy: { card: { name: 'Enemy', stats: { tech: 80 } }, action: 'std' },

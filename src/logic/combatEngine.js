@@ -15,7 +15,7 @@ export const ACTION_COSTS = Object.freeze({
   erholen: 0,
   block: 0,
   std: 2,
-  konter: 3,
+  konter: 2,
   allin: 5,
 });
 
@@ -275,8 +275,8 @@ export function advanceCrisisState({
 //   Der höhere Wert gewinnt den Clash, der Verlierer bekommt 20 + Differenz (max. 40).
 //   Gleichstand: nichts passiert.
 //   All-In verdoppelt den Schaden in beide Richtungen.
-//   Blocken: gewinnt der Verteidiger, passiert nichts; verliert er, fängt der Block 10 ab.
-//   Kontern: gewinnt der Verteidiger, bekommt der Angreifer den Schaden; verliert er, vollen Schaden.
+//   Blocken (gratis): gewinnt der Verteidiger, passiert nichts; verliert er, fängt der Block 10 ab.
+//   Kontern (2 Energie): wie Blocken, aber gewinnt der Verteidiger, bekommt der Angreifer den Schaden.
 //   Krise x1,5. Kein Treffer macht mehr als 80 (120 HP sind nie mit einem Schlag weg).
 // Werte per Simulation (scripts/simulate-combat.mjs) auf ~8 Clashes pro Kampf abgestimmt.
 export const DAMAGE_RULES = Object.freeze({
@@ -314,8 +314,8 @@ export function resolveClashDamage({
   let damageToAttacker = 0;
 
   if (margin > 0) {
-    // Angreifer gewinnt: Block fängt 10 ab, Konter nicht.
-    damageToDefender = defenderAction === 'konter' ? hit : Math.max(0, hit - DAMAGE_RULES.blockReduction);
+    // Angreifer gewinnt: Block und Konter fangen beide 10 ab.
+    damageToDefender = Math.max(0, hit - DAMAGE_RULES.blockReduction);
   } else if (margin < 0 && defenderAction === 'konter') {
     // Verteidiger gewinnt mit Konter: der Angreifer wird getroffen.
     damageToAttacker = hit;
@@ -336,7 +336,7 @@ export function explainClashDamage({ attackerValue, defenderValue, attackerActio
   const parts = [`${a} gegen ${d}`, raw > DAMAGE_RULES.cap ? `${DAMAGE_RULES.base} + ${difference} → max. ${DAMAGE_RULES.cap}` : `${DAMAGE_RULES.base} + ${difference} = ${base}`];
   if (a < d && defenderAction !== 'konter') return `${parts.join(' → ')} → Block gewonnen, kein Schaden.`;
   if (attackerAction === 'allin') parts.push(`All-In ×2`);
-  if (a > d && defenderAction !== 'konter') parts.push(`Block −${DAMAGE_RULES.blockReduction}`);
+  if (a > d) parts.push(`${defenderAction === 'konter' ? 'Konter' : 'Block'} −${DAMAGE_RULES.blockReduction}`);
   if (a < d) parts.push('Konter trifft den Angreifer');
   if (Number(damageMultiplier) > 1) parts.push(`Krise ×${String(damageMultiplier).replace('.', ',')}`);
   const result = resolveClashDamage({ attackerValue: a, defenderValue: d, attackerAction, defenderAction, damageMultiplier });
