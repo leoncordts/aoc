@@ -1,168 +1,372 @@
 // updateCards.js
+// Pulls the card data from the published Google Sheet into src/data/cards.json
+// and new card images from the Google Drive folder (through the Apps Script endpoint)
+// into public/photos.
+//
+// Safety rules:
+//   - cards.json is only overwritten when the sheet data passes validation.
+//     On any error the old file stays, so a broken sheet or a Google outage never breaks the game.
+//   - Images are only saved when Google actually sent an image (not an HTML error page).
+//
+// Usage:
+//   node updateCards.js                 normal run (used by `npm run dev` / `npm run build`)
+//   node updateCards.js --no-images     skip the Drive image sync
+//   node updateCards.js --out file.json write the card data somewhere else (for testing)
+//   node updateCards.js --force         accept a big drop in card count (cards deleted on purpose)
+//   node updateCards.js --strict        exit with code 1 on errors (e.g. for CI)
+
 import fs from 'fs';
 import path from 'path';
 import { Buffer } from 'buffer';
+import process from 'process';
+import { getCardImageName } from './src/logic/cardImages.js';
 
-// TRAGE HIER DEINEN KOPIERTEN GOOGLE SHEETS CSV LINK EIN:
 const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSzKlmRan47WB5juYx5_Gd8WaGgbfB_KODYY6Y8K-0fVvgfS_R375kB6ASujd58b6y5DCmMjUx3sgdR/pub?gid=1566842489&single=true&output=csv';
-const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxw5VYdKotZ2hKlM0M2Sfhq2_2Gr5EcKPGWvlggoUK_M9FS5ua2m-ZQaGb0jMfbvX9U/exec'; 
-const OUTPUT_PATH = './src/data/cards.json';
-const IMG_BASE_DIR = './public/photos'; // Basis-Ordner für Bilder
+const DRIVE_API_URL = 'https://script.google.com/macros/s/AKfycbxw5VYdKotZ2hKlM0M2Sfhq2_2Gr5EcKPGWvlggoUK_M9FS5ua2m-ZQaGb0jMfbvX9U/exec';
+const IMG_BASE_DIR = './public/photos';
 
-// Hilfsfunktion: Generiert den Dateinamen exakt wie in App.jsx
-function getFileName(card) {
-    const isEffect = card.type === 'effect' || card.buff !== undefined;
-    if (isEffect) {
-        return card.name.toLowerCase().replace(/ö/g, 'oe').replace(/ä/g, 'ae').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+const args = process.argv.slice(2);
+const argValue = (flag) => { const i = args.indexOf(flag); return i !== -1 ? args[i + 1] : undefined; };
+const OUTPUT_PATH = argValue('--out') || './src/data/cards.json';
+const SKIP_IMAGES = args.includes('--no-images');
+const FORCE = args.includes('--force');
+const STRICT = args.includes('--strict');
+
+const STATS = ['tech', 'finance', 'manipulation', 'erosion', 'kingmaking', 'system', 'arsenal', 'legitimacy'];
+const CHARACTER_TYPES = ['std', 'legacy', 'legendary', 'apex', 'anomaly'];
+// Must match getFactionBuffs() in src/logic/gameLogic.js – unknown factions silently get a fallback buff there.
+const KNOWN_FACTIONS = [
+  'hegemony', 'tech cartel', 'finance elite', 'narrative matrix', 'fanatics', 'shadow power',
+  'intelligence syndicate', 'bureaucracy apparatus', 'energy oligarchs', 'megaminds',
+];
+const IMAGE_EXTS = ['.png', '.jpg', '.jpeg']; // the ones Card.jsx tries
+// Refuse to overwrite cards.json if the sheet suddenly has far fewer cards (wrong tab, truncated export …).
+const MIN_CARD_RATIO = 0.8;
+
+const errors = [];
+const warnings = [];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CSV
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** RFC-4180 CSV parser: handles quoted fields with commas, line breaks and "" escapes. */
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // BOM
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field); field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row);
+      row = []; field = '';
     } else {
-        const parts = card.name.trim().split(/\s+/);
-        let lastName = parts[parts.length - 1];
-        if (parts.length > 1 && ['i', 'ii', 'iii', 'iv', 'v', 'jr', 'sr'].includes(lastName.toLowerCase().replace(/[^a-z]/g, ''))) {
-            lastName = parts[parts.length - 2];
-        }
-        return lastName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') || 'unknown';
+      field += ch;
     }
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim() !== ''));
 }
 
-// Hilfsfunktion: Wandelt Google Drive Share-Links in direkte Download-Links um
-function getDirectLink(url) {
-    if (url.includes('drive.google.com')) {
-        const fileId = url.match(/[-\w]{25,}/);
-        if (fileId) return `https://drive.google.com/uc?export=download&id=${fileId[0]}`;
+/** Maps a sheet column header to the key used in cards.json. */
+function headerToKey(rawHeader) {
+  let key = rawHeader.toLowerCase().trim();
+  if (key === 'backtext') key = 'backText';
+  if (key.startsWith('financ')) key = 'finance';
+  if (key.startsWith('manipulat')) key = 'manipulation';
+  if (key.startsWith('erosio')) key = 'erosion';
+  if (key.startsWith('kingmak')) key = 'kingmaking';
+  if (key.startsWith('arsena')) key = 'arsenal';
+  if (key.startsWith('legitima')) key = 'legitimacy';
+  if (key === 's' || key === 'synergie' || key === 'synergy') key = 'syn';
+  return key;
+}
+
+function toValue(raw) {
+  const value = raw.trim();
+  if (value === '') return value;
+  // Google Sheets formats big numbers with thousands separators ("10,032").
+  if (/^-?\d{1,3}(,\d{3})+$/.test(value)) return Number(value.replace(/,/g, ''));
+  if (!isNaN(value)) return Number(value);
+  return value;
+}
+
+function rowsToCards(rows) {
+  const keys = rows[0].map(headerToKey);
+  const cards = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    const line = i + 1; // row number as shown in Google Sheets
+    const card = {};
+    keys.forEach((key, index) => {
+      const value = toValue(rows[i][index] ?? '');
+      if (key === '' || value === '') return;
+      card[key] = (key === 'syn' || key === 'faction')
+        ? value.toString().split(',').map(s => s.trim()).filter(Boolean)
+        : value;
+    });
+
+    // Passive boosts for apex & anomaly cards
+    if ((card.type === 'apex' || card.type === 'anomaly') && card.passivestat && card.passiveval !== undefined) {
+      card.passiveBuff = {
+        stat: card.passivestat.toString().trim().toLowerCase(),
+        val: Number(card.passiveval) || 0,
+      };
     }
-    return url;
+
+    // Tactic (effect) cards
+    if (card.type === 'effect' && card.passivestat && card.passiveval !== undefined) {
+      card.stat = card.passivestat.toString().trim().toLowerCase();
+      card.buffPercent = parseFloat(card.passiveval.toString().replace('%', '').trim()) || 0;
+    }
+
+    delete card.passivestat;
+    delete card.passiveval;
+
+    if (card.name === undefined || card.name.toString().trim() === '') {
+      if (Object.keys(card).length > 0) warnings.push(`Zeile ${line}: hat Daten, aber keinen Namen – wird ignoriert.`);
+      continue;
+    }
+    card.name = card.name.toString();
+    Object.defineProperty(card, '_line', { value: line, enumerable: false }); // for messages only, not written
+    cards.push(card);
+  }
+  return { cards, keys };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VALIDATION
+// ─────────────────────────────────────────────────────────────────────────────
+
+function validate(cards, keys, previousCount) {
+  const missingCols = ['id', 'name', 'type', ...STATS].filter(k => !keys.includes(k));
+  if (missingCols.length) errors.push(`Spalten fehlen im Sheet: ${missingCols.join(', ')}`);
+
+  if (previousCount > 0 && cards.length < previousCount * MIN_CARD_RATIO && !FORCE) {
+    errors.push(`Nur ${cards.length} Karten im Sheet, vorher ${previousCount}. Falls das Absicht ist: mit --force ausführen.`);
+  }
+
+  const characterNames = new Set(cards.filter(c => c.type !== 'effect').map(c => c.name));
+  const seenNames = new Map();
+  const seenIds = new Map();
+  const imageOwners = new Map();
+
+  for (const card of cards) {
+    const where = `Zeile ${card._line} (${card.name})`;
+
+    if (seenNames.has(card.name)) errors.push(`${where}: Name doppelt (auch Zeile ${seenNames.get(card.name)}). Namen müssen eindeutig sein.`);
+    seenNames.set(card.name, card._line);
+
+    if (card.id === undefined) warnings.push(`${where}: keine ID.`);
+    else if (seenIds.has(card.id)) warnings.push(`${where}: ID ${card.id} doppelt (auch Zeile ${seenIds.get(card.id)}).`);
+    else seenIds.set(card.id, card._line);
+
+    if (card.type === 'effect') {
+      if (!STATS.includes(card.stat)) errors.push(`${where}: PassiveStat "${card.stat ?? ''}" ist keiner der Werte ${STATS.join('/')}.`);
+      if (!(card.buffPercent > 0)) errors.push(`${where}: PassiveVal fehlt oder ist keine Zahl.`);
+      if (typeof card.cost !== 'number') errors.push(`${where}: Cost fehlt oder ist keine Zahl.`);
+    } else {
+      if (!CHARACTER_TYPES.includes(card.type)) {
+        errors.push(`${where}: Type "${card.type ?? ''}" unbekannt (erlaubt: ${[...CHARACTER_TYPES, 'effect'].join(', ')}).`);
+      }
+      const badStats = STATS.filter(s => typeof card[s] !== 'number');
+      if (badStats.length) errors.push(`${where}: Werte fehlen oder sind keine Zahl: ${badStats.join(', ')}.`);
+      if (card.gti !== undefined && typeof card.gti !== 'number') warnings.push(`${where}: GTI ist keine Zahl.`);
+
+      for (const fac of card.faction || []) {
+        if (!KNOWN_FACTIONS.includes(fac.toLowerCase())) warnings.push(`${where}: Fraktion "${fac}" ist im Code nicht bekannt (bekommt nur den Standard-Bonus).`);
+      }
+      if ((card.type === 'apex' || card.type === 'anomaly') && card.passiveBuff && !STATS.includes(card.passiveBuff.stat)) {
+        errors.push(`${where}: PassiveStat "${card.passiveBuff.stat}" ist keiner der Werte ${STATS.join('/')}.`);
+      }
+
+      const img = getCardImageName(card.name, false);
+      if (imageOwners.has(img)) warnings.push(`${where}: Bildname "${img}" kollidiert mit "${imageOwners.get(img)}" – beide Karten zeigen dasselbe Bild.`);
+      else imageOwners.set(img, card.name);
+    }
+
+    for (const synName of card.syn || []) {
+      if (!characterNames.has(synName)) warnings.push(`${where}: Synergie-Name "${synName}" gibt es als Karte nicht.`);
+    }
+  }
+}
+
+function checkImages(cards) {
+  const missing = [];
+  for (const card of cards) {
+    const isEffect = card.type === 'effect';
+    const dir = isEffect ? path.join(IMG_BASE_DIR, 'effects') : IMG_BASE_DIR;
+    const base = getCardImageName(card.name, isEffect);
+    if (!IMAGE_EXTS.some(ext => fs.existsSync(path.join(dir, base + ext)))) {
+      missing.push(`${card.name} → ${path.posix.join(isEffect ? 'photos/effects' : 'photos', base)}.png/.jpg/.jpeg`);
+    }
+  }
+  if (missing.length) warnings.push(`${missing.length} Karte(n) ohne Bild:\n      ${missing.join('\n      ')}`);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CARDS
+// ─────────────────────────────────────────────────────────────────────────────
+
+function readPrevious() {
+  try {
+    const raw = fs.readFileSync(OUTPUT_PATH, 'utf8');
+    const json = JSON.parse(raw);
+    return { raw, count: (json.characters?.length || 0) + (json.effects?.length || 0) };
+  } catch {
+    return { raw: null, count: 0 };
+  }
+}
+
+/** Write via temp file + rename so a crash never leaves a half-written file behind. */
+function writeAtomic(target, data) {
+  const tmp = `${target}.tmp`;
+  fs.writeFileSync(tmp, data);
+  fs.renameSync(tmp, target);
 }
 
 async function updateCards() {
-    console.log('Fetching cards from Google Sheets...');
-    try {
-        const response = await fetch(SHEET_CSV_URL);
-        const csvText = await response.text();
+  console.log('Lade Karten aus Google Sheets...');
+  let csvText;
+  try {
+    const response = await fetch(SHEET_CSV_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    csvText = await response.text();
+  } catch (err) {
+    errors.push(`Sheet nicht erreichbar (${err.message}). Offline?`);
+    return null;
+  }
+  if (/^\s*</.test(csvText)) {
+    errors.push('Google hat statt CSV eine HTML-Seite geliefert. Ist das Sheet noch "im Web veröffentlicht"?');
+    return null;
+  }
 
-        const lines = csvText.split('\n').filter(line => line.trim() !== '');
-        const headers = lines[0].split(',').map(h => h.trim());
-        const cards = [];
+  const rows = parseCsv(csvText);
+  if (rows.length < 2) {
+    errors.push('Sheet ist leer.');
+    return null;
+  }
 
-        for (let i = 1; i < lines.length; i++) {
-            // Smartes CSV Parsing: Ignoriert Kommas innerhalb von Anführungszeichen (Google Sheets Standard)
-            const currentLine = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
-            const card = {};
-            headers.forEach((rawHeader, index) => {
-                // Entfernt umschließende Anführungszeichen und fixt doppelte Quotes
-                let value = currentLine[index] ? currentLine[index].replace(/^"|"$/g, '').replace(/""/g, '"').trim() : '';
-                
-                // Wandle Zahlen-Strings automatisch in echte Zahlen um (wichtig für Stats!)
-                if (!isNaN(value) && value !== '') value = Number(value);
-                
-                // 1. Mache den Header klein, damit er zu React/JSON Standards passt ("Name" -> "name")
-                let key = rawHeader.toLowerCase().trim();
-                
-                // 2. Übersetze unvollständige Spaltennamen und camelCase aus dem Spreadsheet in die echten Game-Stats
-                if (key === 'backtext') key = 'backText';
-                if (key.startsWith('financ')) key = 'finance';
-                if (key.startsWith('manipulat')) key = 'manipulation';
-                if (key.startsWith('erosio')) key = 'erosion';
-                if (key.startsWith('kingmak')) key = 'kingmaking';
-                if (key.startsWith('arsena')) key = 'arsenal';
-                if (key.startsWith('legitima')) key = 'legitimacy';
-                // Fix: Spalte S (Syn) sicher zuordnen, auch wenn der Header unklar ist
-                if (key === 's' || key === 'synergie' || key === 'synergy') key = 'syn';
+  const { cards, keys } = rowsToCards(rows);
+  const previous = readPrevious();
+  validate(cards, keys, previous.count);
+  if (errors.length) return cards;
 
-                if (key !== '' && value !== '') {
-                    // Fix: Syn-Feld IMMER als saubere Namens-Liste speichern
-                    if (key === 'syn' || key === 'faction') {
-                        card[key] = value.toString().split(',').map(s => s.trim()).filter(Boolean);
-                    } else {
-                        card[key] = value;
-                    }
-                }
-            });
+  const characters = cards.filter(c => c.type !== 'effect');
+  const effects = cards.filter(c => c.type === 'effect');
+  const json = JSON.stringify({ characters, effects }, null, 2);
 
-            // NEU: Passive Boosts für Apex & Anomaly Karten verarbeiten
-            if ((card.type === 'apex' || card.type === 'anomaly') && card.passivestat && card.passiveval !== undefined) {
-                card.passiveBuff = {
-                    stat: card.passivestat.toString().trim().toLowerCase(),
-                    val: Number(card.passiveval) || 0
-                };
-            }
-
-            // Taktik-Karten Fix: Explizite Konvertierung zu Number
-            if (card.type === 'effect' && card.passivestat && card.passiveval !== undefined) {
-                card.stat = card.passivestat.toString().trim().toLowerCase();
-                const rawVal = card.passiveval.toString().replace('%', '').trim();
-                card.buffPercent = parseFloat(rawVal) || 0;
-            }
-            
-            // Aufräumen
-            delete card.passivestat;
-            delete card.passiveval;
-
-            // FIX: Nur Karten hinzufügen, die wirklich einen Namen haben! 
-            // Verhindert den "undefined reading replace" Fehler bei leeren Zeilen.
-            if (card.name && card.name.trim() !== "") {
-                cards.push(card);
-            }
-
-            }
-
-        // Trenne Charaktere und Effekte
-        const characters = cards.filter(c => c.type !== 'effect');
-        const effects = cards.filter(c => c.type === 'effect');
-
-        const finalJson = { characters, effects };
-
-        fs.writeFileSync(OUTPUT_PATH, JSON.stringify(finalJson, null, 2));
-        console.log('✅ src/data/cards.json erfolgreich aktualisiert!');
-        
-        // Starte danach den Bild-Sync
-        await syncDriveImages();
-
-    } catch (error) {
-        console.error('❌ Fehler beim Updaten der Karten:', error);
-    }
+  if (json === previous.raw) {
+    console.log(`✅ Karten unverändert (${characters.length} Charaktere, ${effects.length} Taktik-Karten).`);
+  } else {
+    writeAtomic(OUTPUT_PATH, json);
+    console.log(`✅ ${OUTPUT_PATH} aktualisiert (${characters.length} Charaktere, ${effects.length} Taktik-Karten).`);
+  }
+  return cards;
 }
 
-async function syncDriveImages() {
-    console.log('Suche nach neuen Bildern im Google Drive...');
-    try {
-        // Wir nutzen redirect: 'follow', falls Google intern umleitet
-        const response = await fetch(DRIVE_API_URL, { redirect: 'follow' });
-        const responseText = await response.text(); // Erst als Text laden zum Prüfen
+// ─────────────────────────────────────────────────────────────────────────────
+// IMAGES
+// ─────────────────────────────────────────────────────────────────────────────
 
-        let files;
-        try {
-            files = JSON.parse(responseText);
-        } catch (parseError) {
-            console.error('❌ Google hat den Zugriff blockiert und eine HTML-Seite zurückgegeben!');
-            console.error('FIX: Gehe in dein Google Apps Script -> "Bereitstellen" -> "Neue Bereitstellung".');
-            console.error('WICHTIG: Setze "Ausführen als" auf "Mich" und "Zugriff" zwingend auf "Jeder" (Anyone)!');
-            return; // Beendet den Bild-Sync sanft, ohne das Spiel crashen zu lassen
-        }
-
-        for (const file of files) {
-            // Wir behalten den originalen Dateinamen (z.B. altman.png) aus dem Drive
-            const fileName = file.name.toLowerCase(); 
-            const targetDir = file.isEffect ? path.join(IMG_BASE_DIR, 'effects') : IMG_BASE_DIR;
-            const targetPath = path.join(targetDir, fileName);
-
-            if (!fs.existsSync(targetDir)) fs.mkdirSync(targetDir, { recursive: true });
-
-            if (!fs.existsSync(targetPath)) {
-                try {
-                    const downloadUrl = `https://drive.google.com/uc?export=download&id=${file.id}`;
-                    const imgRes = await fetch(downloadUrl);
-                    const buffer = await imgRes.arrayBuffer();
-                    fs.writeFileSync(targetPath, Buffer.from(buffer));
-                    console.log(`  📸 Neues Bild aus Drive geladen: ${fileName}`);
-                } catch (err) {
-                    console.error(`  ⚠️ Fehler beim Bild-Download (${fileName}):`, err.message);
-                }
-            }
-        }
-        console.log('✅ Alle Bilder sind synchronisiert!');
-    } catch (error) {
-        console.error('❌ Fehler beim Google Drive Sync:', error.message);
-    }
+function isImage(buf) {
+  const png = buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const jpg = buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  return png || jpg;
 }
 
-updateCards();
+async function syncDriveImages(cards) {
+  console.log('Suche nach neuen Bildern im Google Drive...');
+  let files;
+  try {
+    const response = await fetch(DRIVE_API_URL, { redirect: 'follow' });
+    if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`);
+    const text = await response.text();
+    try {
+      files = JSON.parse(text);
+    } catch {
+      errors.push('Drive-Skript hat eine HTML-Seite statt JSON geliefert. Im Apps Script unter "Bereitstellen" → '
+        + '"Neue Bereitstellung": "Ausführen als: Ich" und "Zugriff: Jeder" setzen.');
+      return;
+    }
+  } catch (err) {
+    errors.push(`Drive-Skript nicht erreichbar (${err.message}). Offline?`);
+    return;
+  }
+  if (!Array.isArray(files)) {
+    errors.push('Drive-Skript hat keine Dateiliste geliefert.');
+    return;
+  }
+
+  const expected = new Set((cards || []).map(c => getCardImageName(c.name, c.type === 'effect')));
+  let downloaded = 0;
+
+  for (const file of files) {
+    const fileName = String(file.name || '').toLowerCase();
+    const ext = path.extname(fileName);
+    const base = path.basename(fileName, ext);
+
+    // Only plain names: no folders, no "..", only formats the game can show.
+    if (!/^[a-z0-9_-]+\.[a-z]+$/.test(fileName) || !IMAGE_EXTS.includes(ext)) {
+      warnings.push(`Drive-Datei "${file.name}" übersprungen: Name muss z.B. "musk.png" sein (erlaubt: ${IMAGE_EXTS.join(', ')}).`);
+      continue;
+    }
+    if (cards && !expected.has(base)) {
+      warnings.push(`Drive-Datei "${file.name}" passt zu keiner Karte (Charaktere: Nachname, Taktik-Karten: ganzer Name ohne Leerzeichen).`);
+    }
+
+    const targetDir = file.isEffect ? path.join(IMG_BASE_DIR, 'effects') : IMG_BASE_DIR;
+    const targetPath = path.join(targetDir, fileName);
+    if (fs.existsSync(targetPath)) continue;
+    fs.mkdirSync(targetDir, { recursive: true });
+
+    try {
+      const res = await fetch(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(file.id)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (!isImage(buf)) throw new Error('Google hat kein Bild geliefert (Datei nicht freigegeben oder zu groß?)');
+      writeAtomic(targetPath, buf);
+      downloaded++;
+      console.log(`  📸 Neues Bild aus Drive geladen: ${fileName}`);
+    } catch (err) {
+      errors.push(`Bild ${fileName} nicht geladen: ${err.message}`);
+    }
+  }
+  console.log(downloaded ? `✅ ${downloaded} neue(s) Bild(er) geladen.` : '✅ Keine neuen Bilder.');
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+async function main() {
+  const cards = await updateCards();
+  const cardErrors = errors.length;
+  if (!SKIP_IMAGES) await syncDriveImages(cardErrors ? null : cards);
+  if (cards && !cardErrors) checkImages(cards);
+
+  if (warnings.length) {
+    console.warn(`\n⚠️  ${warnings.length} Hinweis(e):`);
+    warnings.forEach(w => console.warn(`   - ${w}`));
+  }
+  if (errors.length) {
+    console.error(`\n❌ ${errors.length} Fehler:`);
+    errors.forEach(e => console.error(`   - ${e}`));
+    if (cardErrors) console.error(`\n   ${OUTPUT_PATH} wurde NICHT verändert, das Spiel nutzt die letzten gültigen Kartendaten.`);
+    if (STRICT) process.exitCode = 1;
+  }
+}
+
+main();
