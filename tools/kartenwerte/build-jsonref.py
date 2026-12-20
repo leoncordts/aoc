@@ -73,8 +73,8 @@ for r in body:
     # Typ aus dem Sheet respektieren; Aura gibt es nur noch für Apex/Anomaly
     if r[idx['Type']] not in ('apex', 'anomaly') and r[idx['PassiveStat']]:
         r[idx['PassiveStat']] = ''; r[idx['PassiveVal']] = ''
-    # Leere Spielwerte (z. B. nach Typänderung) mit den V4-Werten auffüllen
-    if not r[idx['Spiel Tech']].strip() and name in FINAL:
+    # Spielwerte und Begründung nach Namen zuordnen, da Sheet-Zellen verrutscht sein können.
+    if name in FINAL:
         f = FINAL[name]
         for k, c in zip(KEYS, GAME_COLS):
             r[idx[c]] = str(f['stats'][k])
@@ -130,7 +130,10 @@ for mid, base, name, title, moment, axis, img, bio, back in MOMENTS:
     r = list(src)
     r[idx['ID']] = str(mid); r[idx['Name']] = name; r[idx['Title']] = title; r[idx['Type']] = 'apex'
     r[idx['Bio']] = bio; r[idx['BackText']] = back; r[idx['GTI']] = str(gti_of(stats))
-    r[idx['PassiveStat']] = axis; r[idx['PassiveVal']] = '20'; r[idx['Syn']] = ''; r[idx['Cost']] = ''
+    # Der Import erwartet in PassiveStat die bisherigen Sheet-Bezeichnungen.
+    passive_axis = {'tech': 'tech', 'capital': 'finance', 'influence': 'manipulation',
+                    'intrigue': 'kingmaking', 'sabotage': 'erosion', 'force': 'arsenal'}[axis]
+    r[idx['PassiveStat']] = passive_axis; r[idx['PassiveVal']] = '20'; r[idx['Syn']] = ''; r[idx['Cost']] = ''
     for k, c in zip(KEYS, GAME_COLS):
         r[idx[c]] = str(stats[k])
     r[idx['Begründung']] = f'Moment-Karte: {moment} – {base} auf dem Höhepunkt, +6 {dict(zip(KEYS, ["Tech","Kapital","Einfluss","Intrige","Sabotage","Gewalt"]))[axis]}'

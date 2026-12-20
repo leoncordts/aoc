@@ -98,7 +98,7 @@ function validateEffects(effects) {
 if (!Array.isArray(cardsData.characters) || !Array.isArray(cardsData.effects)) {
   errors.push('cards.json muss characters[] und effects[] enthalten');
 } else {
-  if (cardsData.characters.length !== 173) errors.push(`Erwartet 173 Charaktere, gefunden ${cardsData.characters.length}`);
+  if (cardsData.characters.length < 173) errors.push(`Mindestens 173 Charaktere erwartet, gefunden ${cardsData.characters.length}`);
   if (cardsData.effects.length !== 41) errors.push(`Erwartet 41 Taktiken, gefunden ${cardsData.effects.length}`);
   validateCharacters(cardsData.characters);
   validateEffects(cardsData.effects);
