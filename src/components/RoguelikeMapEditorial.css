@@ -342,9 +342,9 @@
 .roguelike-map-editorial .rl-map-card-tile {
   position: relative;
   z-index: 1;
-  width: 60px;
-  height: 84px;
-  flex: 0 0 60px;
+  width: 70px;
+  height: 98px;
+  flex: 0 0 70px;
   padding: 0;
   transform-origin: 50% 100%;
   transition: transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 190ms ease;
@@ -355,7 +355,7 @@
 .roguelike-map-editorial .rl-map-card-tile:hover,
 .roguelike-map-editorial .rl-map-card-tile:focus-visible {
   z-index: 80;
-  transform: translateY(-27px) scale(2.05);
+  transform: translateY(-28px) scale(1.75);
   filter: drop-shadow(0 13px 18px rgba(0, 0, 0, 0.75));
 }
 
@@ -396,8 +396,9 @@
 }
 
 .roguelike-map-editorial .rl-map-empty-card {
-  width: 60px;
-  height: 84px;
+  width: 70px;
+  height: 98px;
+  flex: 0 0 70px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -416,6 +417,200 @@
   color: var(--rl-map-muted);
   font: 12px/1 'IBM Plex Mono', monospace;
   letter-spacing: 0.07em;
+}
+
+.roguelike-map-editorial .rl-node-dialog-overlay {
+  z-index: 30000 !important;
+  padding: clamp(12px, 3vw, 24px) !important;
+  background: rgba(7, 7, 6, 0.72) !important;
+  backdrop-filter: blur(4px);
+  animation: rl-node-overlay-in 160ms ease-out both !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog {
+  position: relative !important;
+  width: min(720px, calc(100vw - 32px)) !important;
+  max-height: min(760px, calc(100dvh - 40px)) !important;
+  padding: 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-top: 3px solid var(--node-accent, var(--ui-accent)) !important;
+  border-radius: 0 !important;
+  background: var(--ui-surface) !important;
+  color: var(--ui-paper) !important;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.68) !important;
+  backdrop-filter: none !important;
+  animation: rl-node-dialog-in 180ms var(--ease-ui) both !important;
+  scrollbar-color: var(--ui-line-strong) transparent;
+}
+
+.roguelike-map-editorial .rl-node-dialog-header {
+  align-items: center !important;
+  margin-bottom: var(--space-4) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-kicker {
+  margin-bottom: 5px !important;
+  color: var(--ui-text-muted) !important;
+  font-size: var(--type-meta) !important;
+  letter-spacing: 0.12em !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-title {
+  color: var(--node-accent, var(--ui-paper)) !important;
+  font-size: clamp(1.45rem, 3vw, 1.9rem) !important;
+  letter-spacing: 0.035em !important;
+  line-height: 1.05 !important;
+  text-shadow: none !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-target {
+  margin-top: 4px !important;
+  color: var(--ui-text-muted) !important;
+  font-size: var(--type-meta) !important;
+  letter-spacing: 0.035em;
+}
+
+.roguelike-map-editorial .rl-node-dialog-close {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  flex: 0 0 var(--control-sm);
+  display: grid;
+  place-items: center;
+  padding: 0 !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-text-secondary) !important;
+  font: 600 var(--type-action)/1 var(--font-ui) !important;
+  letter-spacing: 0 !important;
+  transition: background var(--motion-fast) var(--ease-ui-standard), color var(--motion-fast) var(--ease-ui-standard), border-color var(--motion-fast) var(--ease-ui-standard);
+}
+
+.roguelike-map-editorial .rl-node-dialog-close:hover,
+.roguelike-map-editorial .rl-node-dialog-close:focus-visible {
+  border-color: var(--ui-focus) !important;
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-event,
+.roguelike-map-editorial .rl-node-dialog-payment,
+.roguelike-map-editorial .rl-node-dialog-reward {
+  border-radius: 0 !important;
+  background: var(--ui-canvas-raised) !important;
+  color: var(--ui-paper-soft);
+}
+
+.roguelike-map-editorial .rl-node-dialog-event {
+  border: 1px solid var(--ui-line) !important;
+  border-left: 2px solid var(--node-accent, var(--ui-accent)) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-event > div:first-child {
+  color: var(--node-accent, var(--ui-paper)) !important;
+  font-size: var(--type-meta) !important;
+  letter-spacing: 0.1em !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-event > div:nth-child(2) {
+  color: var(--ui-paper-soft) !important;
+  font-size: var(--type-body) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-payment {
+  border: 1px solid var(--ui-line-strong) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-team {
+  color: var(--ui-text-secondary) !important;
+  font-size: var(--type-body);
+}
+
+.roguelike-map-editorial .rl-node-dialog-team summary {
+  color: var(--ui-paper-soft);
+  font: 500 var(--type-body)/1.4 var(--font-ui);
+}
+
+.roguelike-map-editorial .rl-node-dialog-team p {
+  color: var(--ui-text-muted);
+  font: var(--type-meta)/1.5 var(--font-ui);
+}
+
+.roguelike-map-editorial .rl-node-dialog-reward {
+  border: 1px solid var(--ui-line) !important;
+  border-left: 2px solid var(--semantic-positive) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-reward-label {
+  color: var(--semantic-positive) !important;
+  font-size: var(--type-meta) !important;
+  letter-spacing: 0.1em !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-reward > div:last-child > div {
+  color: var(--ui-paper) !important;
+  font: 500 var(--type-body)/1.4 var(--font-ui) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-actions {
+  gap: var(--space-3) !important;
+  padding-top: var(--space-4) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-button {
+  min-height: var(--control-lg) !important;
+  padding: 10px 14px !important;
+  border-radius: 0 !important;
+  font: 600 var(--type-action)/1.25 var(--font-ui) !important;
+  letter-spacing: 0.075em !important;
+  text-align: center;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  transition: background var(--motion-fast) var(--ease-ui-standard), color var(--motion-fast) var(--ease-ui-standard), border-color var(--motion-fast) var(--ease-ui-standard);
+}
+
+.roguelike-map-editorial .rl-node-dialog-cancel,
+.roguelike-map-editorial .rl-node-dialog-secondary {
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper-soft) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-cancel:hover,
+.roguelike-map-editorial .rl-node-dialog-secondary:hover,
+.roguelike-map-editorial .rl-node-dialog-cancel:focus-visible,
+.roguelike-map-editorial .rl-node-dialog-secondary:focus-visible {
+  border-color: var(--ui-focus) !important;
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-primary {
+  border: 1px solid var(--ui-paper) !important;
+  background: var(--ui-paper) !important;
+  color: var(--ui-canvas) !important;
+}
+
+.roguelike-map-editorial .rl-node-dialog-primary:hover,
+.roguelike-map-editorial .rl-node-dialog-primary:focus-visible {
+  border-color: var(--ui-focus) !important;
+  background: var(--ui-focus) !important;
+  color: var(--ui-canvas) !important;
+}
+
+@keyframes rl-node-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes rl-node-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .roguelike-map-editorial .rl-map-route-card {
@@ -508,9 +703,9 @@
 
   .roguelike-map-editorial .rl-map-card-tile,
   .roguelike-map-editorial .rl-map-empty-card {
-    width: 56px;
-    height: 78px;
-    flex-basis: 56px;
+    width: 64px;
+    height: 90px;
+    flex-basis: 64px;
   }
 
   .roguelike-map-editorial .rl-map-card-row {
@@ -528,9 +723,9 @@
 
   .roguelike-map-editorial .rl-map-card-tile,
   .roguelike-map-editorial .rl-map-empty-card {
-    width: 56px;
-    height: 78px;
-    flex-basis: 56px;
+    width: 64px;
+    height: 90px;
+    flex-basis: 64px;
   }
 }
 
@@ -558,6 +753,32 @@
   .roguelike-map-editorial .rl-map-route-card {
     grid-column: 2;
     grid-row: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .roguelike-map-editorial .rl-node-dialog-overlay {
+    padding: 12px !important;
+  }
+
+  .roguelike-map-editorial .rl-node-dialog {
+    width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    padding: 18px !important;
+  }
+
+  .roguelike-map-editorial .rl-node-dialog-actions {
+    flex-wrap: wrap;
+  }
+
+  .roguelike-map-editorial .rl-node-dialog-cancel,
+  .roguelike-map-editorial .rl-node-dialog-primary {
+    flex: 1 1 42% !important;
+  }
+
+  .roguelike-map-editorial .rl-node-dialog-secondary {
+    flex: 1 1 100% !important;
+    order: 3;
   }
 }
 
@@ -598,6 +819,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .roguelike-map-editorial .rl-node-dialog-overlay,
+  .roguelike-map-editorial .rl-node-dialog {
+    animation: none !important;
+  }
+
   .roguelike-map-editorial .rl-map-card-tile {
     transition: none;
   }

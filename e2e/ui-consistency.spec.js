@@ -102,7 +102,29 @@ for (const viewport of viewports) {
       await expect(page.locator('.run-setup-primary')).toBeVisible();
       await page.locator('.run-setup-primary').click();
       await expect(page.locator('.roguelike-map-screen .map-network')).toBeVisible();
+      const runCard = page.locator('.rl-map-card-tile').first();
+      const cardSize = await runCard.boundingBox();
+      expect(cardSize).not.toBeNull();
+      expect(cardSize.width).toBeGreaterThanOrEqual(64);
+      await runCard.hover();
+      await expect.poll(() => runCard.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(cardSize.width * 1.4);
       await capture(page, testInfo, '15-run-map');
+
+      const firstNode = page.getByRole('button', { name: /^Node 1 ·/ });
+      await expectInViewport(firstNode, viewport);
+      await firstNode.click();
+      const nodeDialog = page.locator('.rl-node-dialog-overlay');
+      await expect(nodeDialog).toBeVisible();
+      const nodePanel = page.locator('.rl-node-dialog');
+      const panelBox = await nodePanel.boundingBox();
+      expect(panelBox).not.toBeNull();
+      expect(panelBox.width).toBeLessThanOrEqual(721);
+      expect(panelBox.x).toBeGreaterThanOrEqual(0);
+      expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(viewport.width);
+      await expectInViewport(page.getByRole('button', { name: /KAMPF STARTEN/ }), viewport);
+      await capture(page, testInfo, '16-node-confirmation');
+      await page.keyboard.press('Escape');
+      await expect(nodeDialog).toBeHidden();
     });
 
     test('shared controls expose selection, hover and keyboard focus', async ({ page }, testInfo) => {

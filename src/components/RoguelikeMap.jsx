@@ -227,20 +227,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Knotendetails" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
-      <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle at 50% 50%, ${info.color}15 0%, transparent 60%)`, pointerEvents: 'none' }} />
-      <div style={{position:'relative',width:'min(1120px,96vw)',maxHeight:'94vh',background:'rgba(6,4,12,0.96)',backdropFilter:'blur(25px)',border:`1px solid ${info.color}44`,borderTop:`4px solid ${info.color}`,padding:'40px',display:'flex',flexDirection:'column',boxShadow:`0 30px 90px rgba(0,0,0,1), 0 0 60px ${info.glow}`,animation:'modalScaleIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',overflow:'hidden'}} onClick={e=>e.stopPropagation()}>
-        <Corners color={info.color} size={12}/>
+    <div className="rl-node-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="rl-node-dialog-title" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
+      <div className="rl-node-dialog" style={{'--node-accent': info.color}} onClick={e=>e.stopPropagation()}>
         
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
+        <div className="rl-node-dialog-header" style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
           <div>
-            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
-            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
+            <div className="mono rl-node-dialog-kicker" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
+            <div id="rl-node-dialog-title" className="rl-node-dialog-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
               {done ? '✓ CLEARED' : <>{info.icon} <GameTerm term={nodeTermId(nodeObj.type)}>{info.label}</GameTerm></>}
             </div>
-            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
+            <div className="mono rl-node-dialog-target" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
           </div>
-          <button aria-label="Knotendetails schließen" onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
+          <button className="rl-node-dialog-close" aria-label="Knotendetails schließen" onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
         </div>
 
         {doneHeal ? (
@@ -256,7 +254,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
           <>
             {isEvent ? (
                <div style={{display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '20px'}}>
-                 <div style={{padding:'15px',background:`${info.color}11`,border:`1px solid ${info.color}33`,borderLeft:`3px solid ${info.color}`}}>
+               <div className="rl-node-dialog-event" style={{padding:'15px',background:`${info.color}11`,border:`1px solid ${info.color}33`,borderLeft:`3px solid ${info.color}`}}>
                     <div className="mono" style={{fontSize:'0.8rem',color:info.color,fontWeight:700,letterSpacing:'2px',marginBottom:'8px'}}>{eventData.title}</div>
                     <div style={{fontSize:'0.9rem',color:'#ddd',lineHeight:'1.5',marginBottom:'15px'}}>{eventData.desc}</div>
                     <div className="mono" style={{padding:'8px',background:'rgba(0,0,0,0.5)',color:'#fff',fontSize:'0.75rem',borderLeft:`2px solid ${info.color}`}}>
@@ -265,7 +263,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                  </div>
 
                  {isPaidSafehouse && (
-                   <div style={{padding:'20px',background:'rgba(255,215,0,0.05)',border:'1px solid rgba(255,215,0,0.2)',borderRadius:'8px'}}>
+                   <div className="rl-node-dialog-payment" style={{padding:'20px',background:'rgba(255,215,0,0.05)',border:'1px solid rgba(255,215,0,0.2)',borderRadius:'8px'}}>
                      <div className="mono" style={{fontSize:'0.8rem',color:'#ffd700',letterSpacing:'2px',marginBottom:'15px',textAlign:'center'}}>
                        REPARATUR-KOSTEN: 100 CREDITS
                      </div>
@@ -313,14 +311,14 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                     <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem'}}>{isEncrypted ? 'Falls Kampf · ' : ''}{diffNames[actualDiff]} · {displayHp} HP</div>
                   </div>
                  </div>
-                 <details style={{ margin: '0 0 16px', color: '#ccc' }}>
+                 <details className="rl-node-dialog-team" style={{ margin: '0 0 16px', color: '#ccc' }}>
                    <summary style={{ cursor: 'pointer' }}>Dein Team ansehen · {chars.length} Agenten, {effs.length} Taktiken</summary>
                    <p>Agenten · {chars.map(card => card.name).join(' · ')}</p>
                    <p>Taktiken · {effs.map(card => card.name).join(' · ')}</p>
                  </details>
 
-                 <div style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
-                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.8)',letterSpacing:'2px',marginBottom:'8px'}}>BASISBELOHNUNG BEI SIEG</div>
+                 <div className="rl-node-dialog-reward" style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
+                    <div className="mono rl-node-dialog-reward-label" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.8)',letterSpacing:'2px',marginBottom:'8px'}}>BASISBELOHNUNG BEI SIEG</div>
                     <div style={{display:'flex', gap:'15px', flexWrap:'wrap', alignItems: 'center'}}>
                       <div style={{fontSize:'0.9rem', color:'#fff'}}><b>+{creditGain}</b> CR</div>
                       <div style={{fontSize:'0.9rem', color:'#bc13fe'}}><b>+{spGain}</b> SP ⏫</div>
@@ -334,11 +332,11 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                </>
             )}
             
-            <div style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
+            <div className="rl-node-dialog-actions" style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
               <button 
                 onClick={onClose} 
                 disabled={myNodeReady || isProcessing} 
-                className="menu-btn"
+                className="menu-btn rl-node-dialog-button rl-node-dialog-cancel"
                 style={{
                   flex:1, padding:'20px', background:'rgba(255,255,255,0.03)', 
                   border:'1px solid #3a4a5a', color:'#889', 
@@ -350,7 +348,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                 ABBRECHEN
               </button>
               {nodeObj.type === 'safehouse' && !isCoop && (
-                <button type="button" className="menu-btn" disabled={isProcessing} onClick={() => {
+                <button type="button" className="menu-btn rl-node-dialog-button rl-node-dialog-secondary" disabled={isProcessing} onClick={() => {
                   if (actionLockedRef.current) return;
                   actionLockedRef.current = true;
                   onInstantHeal?.(0);
@@ -360,7 +358,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
               {isActive && (
                 <button 
                   onClick={(!myNodeReady && !isProcessing && !doneHeal && (!isPaidSafehouse || isFullyFunded || (!isCoop && credits >= 100))) ? handleAction : undefined} 
-                  className="menu-btn btn-primary"
+                  className="menu-btn btn-primary rl-node-dialog-button rl-node-dialog-primary"
                   style={{
                     flex:2, padding:'20px', 
                     background: myNodeReady ? 'transparent' : (doneHeal ? 'rgba(0,255,68,0.2)' : `${info.color}22`),
