@@ -45,10 +45,17 @@ const DraftCard = React.memo(function DraftCard({ card, selected, disabled, onTo
   return (
     <div
       className={`loadout-draft-card${selected ? ' is-selected' : ''}${disabled ? ' is-disabled' : ''}${isSynergyHint || isEffectSynergyHint ? ' has-synergy' : ''}`}
-      onPointerDown={(e) => { 
-        if (disabled) return;
-        e.preventDefault();
-        onToggle(); 
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-label={card.name}
+      aria-pressed={selected}
+      aria-disabled={disabled}
+      onClick={() => !disabled && onToggle()}
+      onKeyDown={event => {
+        if (!disabled && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          onToggle();
+        }
       }}
     >
       <Card card={card} context="inventory" activeFactions={activeFactions} isSynergyHint={isSynergyHint} isEffectSynergyHint={isEffectSynergyHint} />
@@ -71,7 +78,7 @@ const DraftCard = React.memo(function DraftCard({ card, selected, disabled, onTo
 });
 
 // â”€â”€ Main Component â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-export default function RoguelikeSquad({ avatarCard, inventory = [], ghostPresets = [], setGhostPresets, onConfirm, isCoop, isHost, partnerReady, mySquadReady, initialSelection, onSelectionChange, confirmLabel, setupMode = false }) {
+export default function RoguelikeSquad({ avatarCard, inventory = [], ghostPresets = [], setGhostPresets, onConfirm, onBack, isCoop, isHost, partnerReady, mySquadReady, initialSelection, onSelectionChange, confirmLabel, setupMode = false }) {
   const [selChars, setSelChars] = useState(() => initialSelection?.chars || []);  // 5 Charaktere (Immer, auch im Co-Op)
   const [selEffs,  setSelEffs]  = useState(() => initialSelection?.effs || []);  // 2 Effekte
   const [search,   setSearch]   = useState('');
@@ -170,7 +177,6 @@ export default function RoguelikeSquad({ avatarCard, inventory = [], ghostPreset
     if (selChars.length >= 5) return;
     const next = [...selChars, card];
     setSelChars(next);
-    if (next.length === 5) window.setTimeout(() => setTab('effs'), 140);
   };
   const toggleEff = (card) => {
     playSound('click');
@@ -304,6 +310,7 @@ export default function RoguelikeSquad({ avatarCard, inventory = [], ghostPreset
           <div>
             <span>Run vorbereiten</span>
             <h1>Loadout</h1>
+            {setupMode && <p>Wähle fünf Begleiter und zwei Taktiken. Das GTI-Limit gilt für die Begleiter.</p>}
           </div>
         </header>
 
@@ -518,6 +525,8 @@ export default function RoguelikeSquad({ avatarCard, inventory = [], ghostPreset
         </div>
 
         <footer className="loadout-footer">
+          {setupMode && <Button variant="ghost" onClick={onBack}>Zurück zum Agenten</Button>}
+          {setupMode && charsDone && !effsDone && <Button variant="secondary" onClick={() => setTab('effs')}>Taktiken wählen</Button>}
           <span className={ready ? 'is-ready' : ''} aria-live="polite">
             {ready && <Check size={15} aria-hidden="true" />}
             {readinessMessage}

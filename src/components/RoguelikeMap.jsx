@@ -3,6 +3,7 @@ import Card, { getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
+import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
 
@@ -137,10 +138,13 @@ function Corners({ color='var(--win)', size=8 }) {
 }
 
 // ── Node Preview Modal ────────────────────────────────────────────────────
-function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, baseHp = 200, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction, username = 'AGENT' }) {
+function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction, username = 'AGENT', squadSize = 1, ascension = 0 }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [doneHeal, setDoneHeal] = useState(false);
   const actionLockedRef = React.useRef(false);
+  const closeTimerRef = React.useRef(null);
+
+  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -176,35 +180,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   const totalFunding = myFunding + (partnerFunding || 0);
   const isFullyFunded = !isPaidSafehouse || totalFunding >= 100;
 
-  let actualDiff = 1;
-  if (sector === 1)      actualDiff = isBoss ? 3 : (isElite ? 2 : 1);
-  else if (sector === 2) actualDiff = isBoss ? 3 : (isElite ? 3 : 2);
-  else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
-  else actualDiff = 4;
+  const enemyType = isBoss ? 'boss' : isElite ? 'elite' : 'standard';
+  const actualDiff = getRogueEnemyProfile({ sector, nodeType: enemyType, ascension }).difficulty;
+  const displayHp = getRogueEnemyHP({ sector, nodeType: enemyType, players: isCoop ? squadSize : 1, ascension });
 
   const diffNames = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'];
   const diffColors = ['','var(--win)','var(--ep)','var(--r-epi)','var(--lose)'];
   
-  const sIdx = Math.min(sector, 5) - 1; 
-  let displayHp = 0;
-
-  if (isCoop) {
-      if (isBoss) displayHp = [850, 1050, 1350, 1700, 2200][sIdx];
-      else if (isElite) displayHp = [750, 750, 1000, 750, 1000][sIdx];
-      else displayHp = [500, 500, 700, 500, 700][sIdx];
-
-      if (sector > 5) displayHp += (isBoss ? 250 : 125) * (sector - 5);
-  } else {
-      if (isBoss) displayHp = [500, 600, 780, 960, 1200][sIdx];
-      else if (isElite) displayHp = [400, 450, 600, 450, 600][sIdx];
-      else displayHp = [300, 300, 420, 300, 420][sIdx];
-
-      if (sector > 5) displayHp += (isBoss ? 150 : 75) * (sector - 5);
-  }
-
-  const spGain = isBoss ? (3 + Math.floor(sector/3)) : (isElite ? (sector > 3 ? 2 : 1) : 1);
-  const creditGain = Math.floor((isBoss ? 500 : (isElite ? 200 : 75)) * (1 + sector * 0.15));
-  const packReward = isBoss ? '1x SEKTOR-KERN CACHE' : (isElite ? '1x GHOST DATA PACK' : null);
+  const isEncrypted = nodeObj.type === 'encrypted';
+  const eliteReward = isElite || n === 3;
+  const spGain = isBoss ? 2 : eliteReward || isEncrypted ? 1 : '0–1';
+  const creditGain = Math.floor((isBoss ? 500 : eliteReward || isEncrypted ? 200 : 75) * (1 + sector * 0.15));
+  const packReward = isBoss ? (sector === 5 ? '1x OMNIVERSE CACHE' : '1x SEKTOR-KERN CACHE') : (eliteReward ? '1x GHOST DATA' : null);
 
   const handleAction = () => {
     if (actionLockedRef.current || isProcessing) return;
@@ -219,11 +206,12 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
       setIsProcessing(true);
       if (nodeObj.type === 'safehouse') {
         if (isPaidSafehouse) onSpendCredits(isCoop ? myFunding : 100); 
-        setTimeout(() => {
-          if (onInstantHeal) onInstantHeal(20); 
-          setDoneHeal(true);
-          setTimeout(() => onClose(), 1200); 
-        }, 800);
+        // Die Reparatur wird vor der Animation gespeichert und übersteht einen Reload.
+        if (onInstantHeal) onInstantHeal(20);
+        setDoneHeal(true);
+        closeTimerRef.current = setTimeout(() => {
+          onClose();
+        }, 1200);
       } else {
         onClose();
         if (isEvent) {
@@ -238,7 +226,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   };
 
   return (
-    <div style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
+    <div role="dialog" aria-modal="true" aria-label="Knotendetails" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
       <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle at 50% 50%, ${info.color}15 0%, transparent 60%)`, pointerEvents: 'none' }} />
       <div style={{position:'relative',width:'min(1120px,96vw)',maxHeight:'94vh',background:'rgba(6,4,12,0.96)',backdropFilter:'blur(25px)',border:`1px solid ${info.color}44`,borderTop:`4px solid ${info.color}`,padding:'40px',display:'flex',flexDirection:'column',boxShadow:`0 30px 90px rgba(0,0,0,1), 0 0 60px ${info.glow}`,animation:'modalScaleIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',overflow:'hidden'}} onClick={e=>e.stopPropagation()}>
         <Corners color={info.color} size={12}/>
@@ -251,10 +239,14 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
             </div>
             <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
           </div>
-          <button onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
+          <button aria-label="Knotendetails schließen" onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
         </div>
 
-        {done ? (
+        {doneHeal ? (
+          <div role="status" style={{ padding: '20px', textAlign: 'center' }}>
+            Reparatur abgeschlossen. Deine Integrität wurde bis zum Maximum aufgefüllt.
+          </div>
+        ) : done ? (
           <div style={{padding:'20px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',textAlign:'center'}}>
             <div style={{fontSize:'2rem',marginBottom:'8px'}}>✓</div>
             <div className="mono" style={{color:'var(--win)',fontSize:'0.8rem',letterSpacing:'3px'}}>NODE BEREITS ABGESCHLOSSEN</div>
@@ -316,30 +308,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                <>
                  <div style={{display:'flex',gap:'8px',marginBottom:'16px',flexWrap:'wrap'}}>
                   <div style={{padding:'6px 14px',background:`${diffColors[actualDiff]}15`,border:`1px solid ${diffColors[actualDiff]}44`,borderLeft:`3px solid ${diffColors[actualDiff]}`}}>
-                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.28)',letterSpacing:'2px'}}>THREAT LEVEL</div>
-                    <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem',letterSpacing:'3px'}}>{diffNames[actualDiff]}</div>
+                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.65)',letterSpacing:'2px'}}>GEGNER</div>
+                    <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem'}}>{isEncrypted ? 'Falls Kampf · ' : ''}{diffNames[actualDiff]} · {displayHp} HP</div>
                   </div>
                  </div>
-                 
-                 <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(220px, 1fr))',gap:'25px',overflowY:'auto',flex:1,margin:'10px 0 25px',paddingRight:'10px',alignContent:'start'}}>
-            {chars.map((c,i) => (
-              <div key={i} style={{ width: '220px', height: '308px', position: 'relative', margin:'0 auto' }}>
-                <div style={{ transform: 'scale(0.611)', transformOrigin: 'top left', width: '360px', height: '504px' }}>
-                  <Card card={c} context="inventory" />
-                </div>
-              </div>
-            ))}
-            {effs.map((c,i) => (
-              <div key={'e'+i} style={{ width: '220px', height: '308px', position: 'relative', margin:'0 auto' }}>
-                <div style={{ transform: 'scale(0.611)', transformOrigin: 'top left', width: '360px', height: '504px' }}>
-                  <Card card={c} context="inventory" />
-                </div>
-              </div>
-            ))}
-          </div>
+                 <details style={{ margin: '0 0 16px', color: '#ccc' }}>
+                   <summary style={{ cursor: 'pointer' }}>Dein Team ansehen · {chars.length} Agenten, {effs.length} Taktiken</summary>
+                   <p>Agenten · {chars.map(card => card.name).join(' · ')}</p>
+                   <p>Taktiken · {effs.map(card => card.name).join(' · ')}</p>
+                 </details>
 
                  <div style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
-                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.6)',letterSpacing:'2px',marginBottom:'8px'}}>▸ ERWARTETE BELOHNUNG BEI SIEG</div>
+                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.8)',letterSpacing:'2px',marginBottom:'8px'}}>BASISBELOHNUNG BEI SIEG</div>
                     <div style={{display:'flex', gap:'15px', flexWrap:'wrap', alignItems: 'center'}}>
                       <div style={{fontSize:'0.9rem', color:'#fff'}}><b>+{creditGain}</b> CR</div>
                       <div style={{fontSize:'0.9rem', color:'#bc13fe'}}><b>+{spGain}</b> SP ⏫</div>
@@ -368,6 +348,14 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
               >
                 ABBRECHEN
               </button>
+              {nodeObj.type === 'safehouse' && !isCoop && (
+                <button type="button" className="menu-btn" disabled={isProcessing} onClick={() => {
+                  if (actionLockedRef.current) return;
+                  actionLockedRef.current = true;
+                  onInstantHeal?.(0);
+                  onClose();
+                }}>Ohne Heilung weiter</button>
+              )}
               {isActive && (
                 <button 
                   onClick={(!myNodeReady && !isProcessing && !doneHeal && (!isPaidSafehouse || isFullyFunded || (!isCoop && credits >= 100))) ? handleAction : undefined} 
@@ -408,7 +396,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
 }
 
 // ── Big Map Node ──────────────────────────────────────────────────────────
-function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes, isCoop, pathHistory, reachableIds, isMobile, onShowBottomSheet }) {
+function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes, isCoop, pathHistory, reachableIds, isMobile, onShowBottomSheet, ascension = 0 }) {
   const [hovered, setHovered] = useState(false);
   const n       = nodeObj.step;
   const info    = NODE_TYPES[nodeObj.type];
@@ -416,11 +404,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
   const isBoss = nodeObj.type === 'boss';
   const isElite = nodeObj.type === 'elite';
    
-  let actualDiff = 1;
-  if (sector === 1)      actualDiff = isBoss ? 3 : (isElite ? 2 : 1);
-  else if (sector === 2) actualDiff = isBoss ? 3 : (isElite ? 3 : 2);
-  else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
-  else actualDiff = 4;
+  const actualDiff = getRogueEnemyProfile({ sector, nodeType: isBoss ? 'boss' : isElite ? 'elite' : 'standard', ascension }).difficulty;
 
   const threatName = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'][actualDiff];
   const done    = n < currentNode;
@@ -448,9 +432,19 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 
   return (
       <div
+        role="button"
+        tabIndex={active && !isBlocked ? 0 : -1}
+        aria-label={`Node ${n} · ${info.label} · ${nodeObj.target}`}
+        aria-disabled={!active || isBlocked}
         style={{ display:'flex', flexDirection:'column', alignItems:'center',
           cursor: (active && !isBlocked) ? 'pointer' : 'default', flexShrink:0, userSelect:'none',
           opacity: isLocked ? 0.3 : isBlocked ? 0.2 : 1, position:'relative' }}
+        onKeyDown={event => {
+          if (active && !isBlocked && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
         onClick={() => {
           if (!active || isBlocked) return;
           /* MOBILE OPTIMIZATION START */
@@ -968,6 +962,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const getReachableNodeIds = React.useCallback(() => {
     const currCol = layout[node - 1];
     if (!currCol) return new Set();
+    if (roguelikeRun.pendingEncounter) return new Set([roguelikeRun.pendingEncounter.id]);
     if (node === 1) return new Set(currCol.map(n => n.id));
     const prevCol = layout[node - 2];
     if (!prevCol) return new Set(currCol.map(n => n.id));
@@ -979,7 +974,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       if (isAdjacentConnection(iA, prevCol.length, iB, currCol.length)) reachable.add(n.id);
     });
     return reachable;
-  }, [layout, node, pathHistory]);
+  }, [layout, node, pathHistory, roguelikeRun.pendingEncounter]);
 
   const handleNodeSelect = (nodeObj) => {
     if (nodeObj.step !== node) return;
@@ -1035,17 +1030,17 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <span className="hud-value">LABOR</span>
             </div>
           )}
-          <div className="hud-status-module agent" onClick={onBack} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', paddingLeft: '15px', paddingRight: '25px', marginLeft: '-5px', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', cursor: 'pointer', borderRight: '2px solid var(--lose)' }}>
+          <button type="button" className="hud-status-module agent" onClick={onBack} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', paddingLeft: '15px', paddingRight: '25px', marginLeft: '-5px', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', cursor: 'pointer', borderRight: '2px solid var(--lose)' }}>
             <span className="hud-label" style={{ color: 'var(--lose)' }}>STATUS</span>
-            <span className="hud-value">ZURÜCK</span>
-          </div>
+            <span className="hud-value">RUN PAUSIEREN</span>
+          </button>
         </div>
       </div>
 
       <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,display:'flex',overflow:'hidden'}}>
         <div style={{ position:'absolute', top:8, left:'50%', transform:'translateX(-50%)', zIndex:600, width:'min(520px,70vw)' }}>
           <FirstHint id="run-map" title="RUN-ZUSTAND BLEIBT BESTEHEN">
-            HP bleiben nach einem Node verloren. Prüfe Risiko und Belohnung per Klick auf den Node.
+            Wähle einen verfügbaren Knoten. Deine verbleibenden HP gelten für den ganzen Run.
           </FirstHint>
         </div>
         {/* MOBILE OPTIMIZATION START: Sidebar Toggle Button (nur auf Mobile) */}
@@ -1241,6 +1236,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                             reachableIds={getReachableNodeIds()}
                             isMobile={isMobile}
                             onShowBottomSheet={handleShowBottomSheet}
+                            ascension={roguelikeRun.ascension}
                           />
                         </div>
                       ))}
@@ -1323,6 +1319,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                               reachableIds={getReachableNodeIds()}
                               isMobile={isMobile}
                               onShowBottomSheet={handleShowBottomSheet}
+                              ascension={roguelikeRun.ascension}
                             />
                           </div>
                         );
@@ -1390,7 +1387,9 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             ) : (
               <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.18)',letterSpacing:'1px'}}>
                 {/* MOBILE OPTIMIZATION START */}
-                {isMobile ? 'Tap auf aktiven Node für Details' : 'Hover für Details · Klick zum Eintreten'}
+                {roguelikeRun.pendingEncounter
+                  ? 'Kampf unterbrochen · Wähle den markierten Knoten zum Neustart.'
+                  : isMobile ? 'Tippe auf einen verfügbaren Knoten für Details.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}
                 {/* MOBILE OPTIMIZATION END */}
               </div>
             )}
@@ -1483,6 +1482,8 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           baseHp={baseHp}
           nodeObj={selectedNodeObj} 
           sector={sector} 
+          squadSize={squadSize}
+          ascension={roguelikeRun.ascension}
           currentNode={node} 
           onClose={()=>{
              setSelectedNodeObj(null);

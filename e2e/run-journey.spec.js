@@ -1,0 +1,293 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { createRoguelikeRun } from '../src/logic/roguelikeEngine.js';
+
+const cards = JSON.parse(readFileSync(new URL('../src/data/cards.json', import.meta.url), 'utf8'));
+const chars = [...cards.characters].sort((a, b) => a.gti - b.gti).slice(0, 5).map(card => ({ ...card, level: 1 }));
+const effs = cards.effects.slice(0, 2).map(card => ({ ...card, level: 1 }));
+const avatar = {
+  id: 'avatar', name: 'NOVA', faction: 'Tech Cartel', type: 'std', level: 1, sp: 3, gti: 51,
+  stats: { tech: 85, capital: 40, influence: 40, intrigue: 40, sabotage: 60, force: 40 },
+};
+
+async function seedRun(page, patch = {}) {
+  const run = { ...createRoguelikeRun({ chars: [avatar, ...chars], effs, seed: 12345 }), ...patch };
+  await page.addInitScript(({ run, avatar }) => {
+    if (sessionStorage.getItem('journey-seeded')) return;
+    sessionStorage.setItem('journey-seeded', '1');
+    localStorage.setItem('aoc_avatar', JSON.stringify(avatar));
+    localStorage.setItem('aoc_avatars', JSON.stringify([avatar, null, null, null, null]));
+    localStorage.setItem('aoc_all_runs', JSON.stringify({ solo: run }));
+    localStorage.setItem('aoc_meta_stats', JSON.stringify({ onboarding: { version: 2, status: 'complete', step: 3 } }));
+  }, { run, avatar });
+}
+
+async function quickStart(page) {
+  await page.getByRole('button', { name: /sofort spielen/i }).click();
+}
+
+async function startFreshRun(page) {
+  await page.goto('/');
+  await quickStart(page);
+  await expect(page.locator('.match-coach')).toContainText('Prolog');
+  await page.getByRole('button', { name: 'PROLOG ÜBERSPRINGEN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await page.getByLabel('Codename').fill('NOVA');
+  await page.getByRole('button', { name: /run vorbereiten/i }).click();
+  await expect(page.getByRole('heading', { name: 'AGENT WÄHLEN' })).toBeVisible();
+  await page.getByRole('button', { name: /weiter zum loadout/i }).click();
+  await expect(page.getByRole('heading', { name: 'Loadout', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Weiter$/ }).click();
+  await page.getByRole('button', { name: 'RUN STARTEN', exact: true }).click();
+  await expect(page.locator('.roguelike-map-screen')).toBeVisible();
+}
+
+async function enterFirstNode(page) {
+  await page.getByRole('button', { name: /Node 1 · NODE/ }).click();
+  const details = page.getByRole('dialog', { name: 'Knotendetails' });
+  await expect(details).toContainText('100 HP');
+  await details.getByRole('button', { name: /KAMPF STARTEN/ }).click();
+  await expect(page.locator('.match-coach')).toContainText('SEKTOR 1');
+}
+
+test('first run can be prepared, paused and resumed from its node', async ({ page }) => {
+  await startFreshRun(page);
+  await enterFirstNode(page);
+  await page.getByRole('button', { name: 'PAUSIEREN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await expect(page.getByRole('button', { name: /SOLO-RUN FORTSETZEN/ })).toBeVisible();
+  await page.getByRole('button', { name: /SOLO-RUN FORTSETZEN/ }).click();
+  await expect(page.getByText(/Kampf unterbrochen/i)).toBeVisible();
+  await enterFirstNode(page);
+});
+
+test('reloading during a fight returns to the saved node', async ({ page }) => {
+  await startFreshRun(page);
+  await enterFirstNode(page);
+  await page.reload();
+  await quickStart(page);
+  await expect(page.getByText(/Kampf unterbrochen/i)).toBeVisible();
+  await enterFirstNode(page);
+});
+
+test('ending a run explains the result and offers a new setup', async ({ page }) => {
+  await startFreshRun(page);
+  await enterFirstNode(page);
+  await page.getByRole('button', { name: 'RUN BEENDEN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await expect(page.getByText('Du hast den Run beendet.')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo)).toBeNull();
+  await page.getByRole('button', { name: 'NEUEN RUN VORBEREITEN' }).click();
+  await expect(page.getByRole('heading', { name: 'AGENT WÄHLEN' })).toBeVisible();
+});
+
+test('a partially edited loadout is restored after reload', async ({ page }) => {
+  await page.goto('/');
+  await quickStart(page);
+  await page.getByRole('button', { name: 'PROLOG ÜBERSPRINGEN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await page.getByLabel('Codename').fill('NOVA');
+  await page.getByRole('button', { name: /run vorbereiten/i }).click();
+  await page.getByRole('button', { name: /weiter zum loadout/i }).click();
+  await page.locator('.loadout-slot__remove').first().click();
+  await expect(page.getByText('1 Agent noch wählen')).toBeVisible();
+  await page.reload();
+  await quickStart(page);
+  await expect(page.getByText('1 Agent noch wählen')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Weiter$/ })).toBeDisabled();
+});
+
+test('creating an agent during setup returns to the selected agent', async ({ page }) => {
+  await page.goto('/');
+  await quickStart(page);
+  await page.getByRole('button', { name: 'PROLOG ÜBERSPRINGEN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await page.getByLabel('Codename').fill('NOVA');
+  await page.getByRole('button', { name: /run vorbereiten/i }).click();
+  await page.getByRole('button', { name: /NEUEN AGENTEN ERSTELLEN/ }).click();
+  await page.getByLabel(/Wie soll dein Agent heißen/).fill('VECTOR');
+  for (let step = 0; step < 3; step += 1) await page.getByRole('button', { name: 'Weiter', exact: true }).click();
+  await page.getByRole('button', { name: 'Agent erstellen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'AGENT WÄHLEN' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /VECTOR/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('pausing the prologue retains the last completed clash', async ({ page }) => {
+  await page.goto('/');
+  await quickStart(page);
+  await page.locator('.arena-card-wrapper .card-stat').first().click();
+  await page.getByRole('button', { name: /ANGREIFEN/ }).click();
+  await page.getByRole('dialog', { name: 'Clash-Ergebnis' }).getByRole('button', { name: 'WEITER', exact: true }).click();
+  await expect(page.locator('.match-coach')).toContainText('Clash 2 von 3');
+  await page.getByRole('button', { name: 'PAUSIEREN' }).click();
+  await page.getByRole('button', { name: 'Bestätigen' }).click();
+  await page.getByLabel('SOFORT SPIELEN', { exact: true }).click();
+  await expect(page.locator('.match-coach')).toContainText('Clash 2 von 3');
+});
+
+async function playNodeUntilOutcome(page, { weakest = false } = {}) {
+  const result = page.getByRole('dialog', { name: 'Clash-Ergebnis' });
+  const summary = page.locator('.reward-summary');
+  const failure = page.getByRole('button', { name: 'NEUEN RUN VORBEREITEN' });
+  for (let clash = 0; clash < 100; clash += 1) {
+    await page.waitForFunction(() => {
+      const visible = element => element && element.getBoundingClientRect().width > 0
+        && element.getBoundingClientRect().height > 0 && getComputedStyle(element).visibility !== 'hidden';
+      return visible(document.querySelector('[aria-label="Clash-Ergebnis"]'))
+        || visible(document.querySelector('.reward-summary'))
+        || visible(document.querySelector('.combat-action-option--attack button'))
+        || visible(document.querySelector('.combat-action-option--block button'))
+        || [...document.querySelectorAll('button')].some(button => button.textContent.includes('NEUEN RUN VORBEREITEN') && visible(button));
+    }, undefined, { timeout: 15_000 });
+    if (await summary.isVisible()) return 'reward';
+    if (await failure.isVisible()) return 'failed';
+    if (await result.isVisible()) {
+      await result.getByRole('button', { name: 'WEITER', exact: true }).click();
+      await expect(result).toBeHidden();
+      continue;
+    }
+    const attack = page.getByRole('button', { name: /ANGREIFEN/ });
+    if (await attack.isVisible()) {
+      const stats = page.locator('.arena-card-wrapper .card-stat:not(.is-locked)');
+      const values = await stats.locator('.stat-header b').allTextContents();
+      const best = values.reduce((index, value, i) =>
+        (weakest ? Number(value) < Number(values[index]) : Number(value) > Number(values[index])) ? i : index, 0);
+      await stats.nth(best).click();
+      if (await attack.isEnabled()) await attack.click();
+      else {
+        await page.getByRole('button', { name: /ERHOLEN/ }).click();
+        await expect(page.locator('.arena-card-wrapper')).toHaveAttribute('data-selected-stat', '');
+        continue;
+      }
+    } else {
+      const block = page.getByRole('button', { name: /BLOCKEN/ });
+      if (!await block.isVisible()) continue;
+      await block.click({ timeout: 5000 });
+    }
+    await expect.poll(async () => await result.isVisible() || await summary.isVisible() || await failure.isVisible(), { timeout: 15_000 }).toBe(true);
+  }
+  return 'unfinished';
+}
+
+test('a fresh player clears the first node and chooses a reward', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.addInitScript(() => {
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    crypto.getRandomValues = array => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 12345;
+        return array;
+      }
+      return getRandomValues(array);
+    };
+  });
+  await startFreshRun(page);
+  await enterFirstNode(page);
+  expect(await playNodeUntilOutcome(page)).toBe('reward');
+
+  await expect(page.getByRole('heading', { name: 'Node geklärt' })).toBeVisible();
+  await page.getByRole('button', { name: 'Weiter zur Kartenwahl' }).click();
+  await page.getByRole('button', { name: /übernehmen$/ }).first().click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 2/7');
+});
+
+test('a defeated player can prepare another run', async ({ page }) => {
+  test.setTimeout(180_000);
+  await seedRun(page, { currentHP: 1 });
+  await page.goto('/');
+  await quickStart(page);
+  await enterFirstNode(page);
+  expect(await playNodeUntilOutcome(page, { weakest: true })).toBe('failed');
+  await expect(page.getByText('Deine Integrität ist aufgebraucht. Der Run ist beendet.')).toBeVisible();
+  await page.getByRole('button', { name: 'NEUEN RUN VORBEREITEN' }).click();
+  await expect(page.getByRole('heading', { name: 'AGENT WÄHLEN' })).toBeVisible();
+});
+
+test('an unfinished event resumes and can be passed without spending resources', async ({ page }) => {
+  await seedRun(page, { node: 2, currentHP: 400, pendingEvent: { id: '1-2-2', step: 2, type: 'dataleak', target: 'Korrupter Code' } });
+  await page.goto('/');
+  await quickStart(page);
+  await expect(page.getByText(/RISKANTES PROTOKOLL|DATA LEAK/).first()).toBeVisible();
+  await page.reload();
+  await quickStart(page);
+  await page.getByRole('button', { name: 'Ohne Transfer weiter' }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 3/7');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo.currentHP)).toBe(400);
+});
+
+test('a paid safehouse can be passed when credits are low', async ({ page }) => {
+  await seedRun(page, { seed: 12, node: 6, currentHP: 200 });
+  await page.addInitScript(() => localStorage.setItem('aoc_credits', '0'));
+  await page.goto('/');
+  await quickStart(page);
+  await page.getByRole('button', { name: /Node 6 · SAFEHOUSE/ }).click();
+  const details = page.getByRole('dialog', { name: 'Knotendetails' });
+  await expect(details.getByText('Nicht genügend Credits für eine Reparatur.')).toBeVisible();
+  await details.getByRole('button', { name: 'Ohne Heilung weiter' }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 7/7');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo.currentHP)).toBe(200);
+});
+
+test('an unclaimed reward survives reload and advances only once', async ({ page }) => {
+  const pendingReward = {
+    stage: 'draft', draft: cards.characters.slice(20, 23).map(card => ({ ...card, level: 1 })),
+    hpUpdate: { next: 450, max: 500, winHeal: 50 }, loot: { sp: 0, credits: 86, xp: 25, score: 200 },
+  };
+  await seedRun(page, { currentHP: 450, pendingReward });
+  await page.goto('/');
+  await quickStart(page);
+  await expect(page.getByText(/Wähle eine Karte. Vorhandene Karten/i)).toBeVisible();
+  await page.reload();
+  await quickStart(page);
+  await page.getByRole('button', { name: /ABLEHNEN/ }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 2/7');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo.pendingReward)).toBeNull();
+});
+
+test('a chosen draft resumes at the remaining augmentation', async ({ page }) => {
+  await seedRun(page, {
+    pendingReward: {
+      draft: cards.characters.slice(20, 23).map(card => ({ ...card, level: 1 })),
+      hpUpdate: { next: 450, max: 500, winHeal: 50 }, loot: { credits: 86 },
+      augments: [{ id: 'test-module', type: 'data_siphon', name: 'DATA SIPHON', desc: 'Mehr Credits' }],
+    },
+  });
+  await page.goto('/');
+  await quickStart(page);
+  await page.getByRole('button', { name: 'Weiter zur Kartenwahl' }).click();
+  await page.getByRole('button', { name: /ABLEHNEN/ }).click();
+  await expect(page.getByRole('heading', { name: 'NEURAL AUGMENTATION' })).toBeVisible();
+  await page.reload();
+  await quickStart(page);
+  await expect(page.getByRole('heading', { name: 'NEURAL AUGMENTATION' })).toBeVisible();
+  await page.getByRole('button', { name: /DATA SIPHON/ }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 2/7');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo.augments.length)).toBe(1);
+});
+
+test('the final checkpoint can finish the run', async ({ page }) => {
+  await seedRun(page, {
+    sector: 5, node: 7,
+    pendingReward: { stage: 'transcendence', isTranscendenceTrigger: true, draft: [], hpUpdate: { next: 400, max: 500 }, loot: {} },
+  });
+  await page.goto('/');
+  await quickStart(page);
+  await expect(page.getByRole('heading', { name: 'RUN ABGESCHLOSSEN' })).toBeVisible();
+  await page.getByRole('button', { name: 'RUN ABSCHLIESSEN' }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo)).toBeNull();
+});
+
+test('the final checkpoint can continue into the next endless sector', async ({ page }) => {
+  await seedRun(page, {
+    sector: 5, node: 7,
+    pendingReward: { stage: 'transcendence', isTranscendenceTrigger: true, draft: [], hpUpdate: { next: 400, max: 500 }, loot: {} },
+  });
+  await page.goto('/');
+  await quickStart(page);
+  await page.getByRole('button', { name: 'ENDLOS-MODUS STARTEN' }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('SEKTOR 6');
+  await expect.poll(() => page.evaluate(() => {
+    const run = JSON.parse(localStorage.getItem('aoc_all_runs')).solo;
+    return [run.sector, run.node, run.endless, run.pendingReward];
+  })).toEqual([6, 1, true, null]);
+});

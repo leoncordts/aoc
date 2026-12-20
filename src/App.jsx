@@ -21,6 +21,7 @@ import {
   ROGUE_DRAFT_UPGRADE_CHANCE,
   getRunMaxHP,
   pickForRun,
+  ROGUE_BUILD_AUGMENTS,
   ROGUE_UNLOCKS,
   shuffleForRun,
 } from './logic/roguelikeEngine';
@@ -28,8 +29,9 @@ import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
 import { getCardImageName, getPortraitName } from './logic/imageNames';
 import { getTacticCost } from './logic/combatEngine';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
-import { getShellMode } from './logic/navigation';
+import { getShellMode, routeToLegacyView } from './logic/navigation';
 import { getOnboardingState, shouldStartPrologue, withOnboarding } from './logic/onboarding';
+import { getInitialRunSelection, getRunCheckpoint, restoreRunSelection } from './logic/runJourney';
 import { useGameNavigation } from './hooks/useGameNavigation';
 import { Peer } from 'peerjs';
 import { Settings } from 'lucide-react';
@@ -219,7 +221,8 @@ export const GHOST_MODULES = [
   { id: 'mod_ep', type: 'ep_start', val: 2, icon: '🔋', name: 'EP-KONDENSATOR', desc: 'Starte jedes Match mit +2⚡ extra.' },
   { id: 'mod_crisis', type: 'crisis_anchor', icon: '⚓', name: 'CRISIS ANCHOR', desc: 'Macht ein bevorstehendes Krisensignal sichtbar.' },
   { id: 'mod_siphon', type: 'data_siphon', icon: 'CR', name: 'DATA SIPHON', desc: '+20% Credit-Gewinn nach jedem Node.' },
-  { id: 'mod_vault', type: 'vault_expander', icon: '🏦', name: 'VAULT EXPANDER', desc: 'Erweitert den Encryption Vault um 1 Slot.' }
+  { id: 'mod_vault', type: 'vault_expander', icon: '🏦', name: 'VAULT EXPANDER', desc: 'Erweitert den Encryption Vault um 1 Slot.' },
+  ...ROGUE_BUILD_AUGMENTS,
 ];
 
 export const SECTOR_FACTIONS = [
@@ -285,7 +288,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
   const [marketReward] = useState(() => {
     if (isMarket) {
       const legacies = cardsData.characters.filter(c => c.type === 'legacy');
-      return legacies[Math.floor(Math.random() * legacies.length)];
+      return pickForRun(legacies, roguelikeRun, 'market-legacy');
     }
     return null;
   });
@@ -298,7 +301,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
     setProcessed(true);
 
     // Deep copy for safe mutation
-    let nextRun = { ...roguelikeRun, runDeck: { chars: [...roguelikeRun.runDeck.chars], effs: [...roguelikeRun.runDeck.effs] } };
+    let nextRun = { ...roguelikeRun, bank: [...(roguelikeRun.bank || [])], runDeck: { chars: [...roguelikeRun.runDeck.chars], effs: [...roguelikeRun.runDeck.effs] } };
     let nextAvatar = { ...avatarCard };
 
     if (isLeak) {
@@ -335,15 +338,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
         nextRun.sector = newSec;
     }
 
-    if (isMarket) {
-        // Zwischenstand für die Button-Auswahl speichern
-        setPendingUpdates({ nextRun, nextAvatar });
-    } else {
-        // Auto-Close für andere Events
-        setTimeout(() => {
-          onComplete(nextRun, nextAvatar);
-        }, 1000);
-    }
+    setPendingUpdates({ nextRun, nextAvatar });
   };
 
   const title = isLeak ? 'DATA LEAK' : isNeuralLink ? 'SYNERGY UPLINK' : 'SHADOW BROKER';
@@ -442,9 +437,10 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
                 </div>
              )}
            </div>
-        ) : processed ? (
-           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '100px 0' }}>
-             <div className="mono" style={{ fontSize: '2rem', color: color, animation: 'pulse 1s infinite', textShadow: `0 0 20px ${color}` }}>SYSTEM WIRD AKTUALISIERT...</div>
+        ) : processed && pendingUpdates ? (
+           <div role="status" style={{ textAlign: 'center', margin: '30px 0' }}>
+             <p>{isLeak ? 'Transfer abgeschlossen · +2 SP für deinen Agenten. Die HP wurden angepasst.' : 'Fraktionsbonus für diesen Run aktiviert.'}</p>
+             <button className="menu-btn btn-primary" onClick={() => onComplete(pendingUpdates.nextRun, pendingUpdates.nextAvatar)}>ZUR KARTE</button>
            </div>
         ) : isMarket ? (
            <div style={{ display: 'flex', justifyContent: 'center', gap: '30px', flexWrap: 'wrap', maxWidth: '1400px' }}>
@@ -556,6 +552,12 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
               {btnText}
             </button>
           </div>
+        )}
+        {!processed && (
+          <button type="button" className="menu-btn" style={{ marginTop: '16px' }} onClick={() => {
+            const { run } = advanceRoguelikeRun(roguelikeRun);
+            onComplete(run, avatarCard);
+          }}>Ohne Transfer weiter</button>
         )}
       </div>
     </div>
@@ -703,7 +705,6 @@ export default function App() {
   const [showDifficultySelect, setShowDifficultySelect] = useState(false);
   const [pendingRunConfig, setPendingRunConfig] = useState(null);
   const runSetupStep = Math.max(1, Math.min(3, Number(navigation.route.params?.step) || 1));
-  const [runSetupSelection, setRunSetupSelection] = useState({ chars: [], effs: [] });
 
   // --- ADMIN BALANCING STATES (NORMAL GAMES) ---
   const [normalPlayerHp, setNormalPlayerHp] = useState(120);
@@ -761,6 +762,20 @@ export default function App() {
     ];
   });
   
+  const [runSetupSelection, setRunSetupSelection] = useState(() => {
+    const route = window.history.state?.aocRoute;
+    const draft = safeParseJSON(localStorage.getItem('aoc_run_setup_draft'), null);
+    return route?.area === 'play' && route?.screen === 'solo-setup' && draft
+      ? restoreRunSelection(inventory, draft, avatarCard)
+      : getInitialRunSelection(inventory, ghostPresets, avatarCard);
+  });
+  useEffect(() => {
+    if (currentView !== 'runsetup') return;
+    localStorage.setItem('aoc_run_setup_draft', JSON.stringify({
+      chars: runSetupSelection.chars.map(card => card.name),
+      effs: runSetupSelection.effs.map(card => card.name),
+    }));
+  }, [currentView, runSetupSelection]);
   const [decks, setDecks] = useState(() => {
     const savedDecks = localStorage.getItem('aoc_decks');
     if (savedDecks) {
@@ -1004,6 +1019,7 @@ export default function App() {
   const [roguelikeMatchData, setRoguelikeMatchData] = useState(null);
   const [roguelikeEventData, setRoguelikeEventData] = useState(null);
   const [rewardData, setRewardData] = useState(null);
+  const [runFailure, setRunFailure] = useState(null);
   const activeDeck = decks.find(d => d.isActive) || decks[0];
   const rogueProgress = getRogueLevel(metaStats.rogue_xp || 0);
   const nextRogueUnlock = ROGUE_UNLOCKS.find(unlock => unlock.level > rogueProgress.level) || null;
@@ -1366,9 +1382,15 @@ export default function App() {
   const handleQuickStart = () => {
     cloudSyncReady.current = true;
     setGuestMode(true);
+    if (['runsetup', 'roguelikemap', 'roguelikeevent', 'roguelikereward'].includes(currentView)
+      || (currentView === 'match' && navigation.route.params?.mode === 'rogue')) return;
     if (shouldStartPrologue({ metaStats, avatarCard, allRuns, stats })) {
       setMetaStats(prev => withOnboarding(prev, { status: 'prologue', step: onboardingState.step }));
       navigation.navigate({ area: 'play', screen: 'prologue' });
+      return;
+    }
+    if (allRuns.solo) {
+      openRunCheckpoint('solo', allRuns.solo);
       return;
     }
     navigation.navigate({ area: 'home', screen: 'main' });
@@ -1491,14 +1513,6 @@ export default function App() {
     };
     const starterChars = defaultStarterChars.slice(0, 5).map(card => ({ ...card, level: 1, isNew: false }));
     const starterEffs = defaultStarterEffs.slice(0, 2).map(card => ({ ...card, level: 1, isNew: false }));
-    const starterRun = createRoguelikeRun({
-      chars: [starterAgent, ...starterChars],
-      effs: starterEffs,
-      maxHP: getRunMaxHP({ failsafeUnlocked: false }),
-      isCoop: false,
-      mode: 'standard',
-    });
-
     setAvatarCard(starterAgent);
     setAvatars(previous => {
       const next = Array.isArray(previous) ? [...previous] : [null, null, null, null, null];
@@ -1516,9 +1530,10 @@ export default function App() {
       },
     ]);
     setRunContext('solo');
-    setAllRuns(previous => ({ ...previous, solo: starterRun }));
+    setPendingRunConfig(null);
+    setRunSetupSelection({ chars: starterChars, effs: starterEffs });
     setMetaStats(prev => withOnboarding(prev, { status: 'complete', step: 3 }));
-    navigation.navigate({ area: 'run', screen: 'map' }, { replace: true });
+    navigation.navigate({ area: 'play', screen: 'solo-setup', params: { step: 1 } }, { replace: true });
   };
 
   const generateAIDeck = (nodeObj, sector, overrideSquadSize = null, variant = 0) => {
@@ -1609,36 +1624,18 @@ export default function App() {
     };
   };
 
-  const getInitialRunSelection = () => {
-    const uniqueCards = Object.values(inventory.reduce((byName, card) => {
-      if (!byName[card.name] || (card.level || 1) > (byName[card.name].level || 1)) byName[card.name] = card;
-      return byName;
-    }, {}));
-    const byName = new Map(uniqueCards.map(card => [card.name, card]));
-    const preset = [...ghostPresets].reverse().find(candidate => {
-      const chars = (candidate.chars || []).map(name => byName.get(name)).filter(Boolean).slice(0, 5);
-      const effs = (candidate.effs || []).map(name => byName.get(name)).filter(Boolean).slice(0, 2);
-      return chars.length === 5 && effs.length === 2 && chars.reduce((sum, card) => sum + (card.gti || 0), 0) <= 450;
-    });
-    if (!preset) return { chars: [], effs: [] };
-    return {
-      chars: preset.chars.map(name => byName.get(name)).filter(Boolean).slice(0, 5),
-      effs: preset.effs.map(name => byName.get(name)).filter(Boolean).slice(0, 2),
-    };
-  };
-
   const beginSoloSetup = (config = null) => {
     setRunContext('solo');
     setIsCoopMode(false);
     setLobbyMode('select');
     setPendingRunConfig(config);
-    setRunSetupSelection(getInitialRunSelection());
+    setRunSetupSelection(getInitialRunSelection(inventory, ghostPresets, avatarCard));
     navigation.navigate({ area: 'play', screen: 'solo-setup', params: { step: 1 } });
   };
 
   const beginCoopSetup = () => {
     setPendingRunConfig({ mode: 'coop' });
-    setRunSetupSelection(getInitialRunSelection());
+    setRunSetupSelection(getInitialRunSelection(inventory, ghostPresets, avatarCard));
     navigation.navigate({ area: 'play', screen: 'solo-setup', params: { step: 1 } });
   };
 
@@ -1663,6 +1660,24 @@ export default function App() {
     if (allRuns.solo) return { context: 'solo', run: allRuns.solo };
     const entry = Object.entries(allRuns).find(([, run]) => !!run);
     return entry ? { context: entry[0], run: entry[1] } : null;
+  };
+
+  const openRunCheckpoint = (context, run) => {
+    setRunContext(context);
+    if (context === 'solo') {
+      setIsCoopMode(false);
+      setLobbyMode('select');
+    }
+    const checkpoint = getRunCheckpoint(run);
+    if (context === 'solo' && checkpoint === 'reward') {
+      setRewardData(run.pendingReward);
+      setCurrentView('roguelikereward');
+    } else if (context === 'solo' && checkpoint === 'event') {
+      setRoguelikeEventData(run.pendingEvent);
+      setCurrentView('roguelikeevent');
+    } else {
+      setCurrentView('roguelikemap');
+    }
   };
 
   const startRoguelikeRunWithDeck = (selectedChars, selectedEffs) => {
@@ -1726,6 +1741,7 @@ export default function App() {
     }
 
     // ── STRIKTER SINGLEPLAYER FALL ──
+    localStorage.removeItem('aoc_run_setup_draft');
     // DEEP CLONE: Isoliert die Run-Karten strikt vom globalen Inventar!
     let compiledChars = [{ ...avatarCard }, ...JSON.parse(JSON.stringify(selectedChars))];
     
@@ -1767,6 +1783,7 @@ export default function App() {
       return;
     }
 
+    if (!isCoopMode) setRoguelikeRun(prev => prev ? { ...prev, pendingEvent: nodeObj, pendingEncounter: null } : prev);
     setRoguelikeEventData(nodeObj);
     setCurrentView('roguelikeevent');
     if (conn && isCoopMode) {
@@ -1782,6 +1799,9 @@ export default function App() {
   // FIX: Nimmt jetzt das nodeObj von der RoguelikeMap entgegen!
   const startRoguelikeMatch = (nodeObj) => {
     if (!roguelikeRun || !nodeObj) return;
+
+    // Solo-Kämpfe werden bei einer Unterbrechung am Knotenanfang wiederholt.
+    if (!isCoopMode) setRoguelikeRun(prev => prev ? { ...prev, pendingEncounter: nodeObj } : prev);
 
     // NEU: Encrypted Nodes können zu ca. 35% ein Free-Reward sein (deterministisch via Seed)
     const isFreeEncrypted = nodeObj.type === 'encrypted' && (Math.sin(roguelikeRun.seed * 1234 + roguelikeRun.node * 5678) > 0.3);
@@ -1824,7 +1844,7 @@ export default function App() {
     // Singleplayer Fall
     const myData = generateAIDeck(nodeObj, roguelikeRun.sector);
     setRoguelikeMatchData(myData);
-    setCurrentView('match');
+    navigation.navigate({ area: 'match', screen: 'live', params: { mode: 'rogue' } }, { skipGuard: true });
   };
 
   // --- DIE REPARIERTE LOOT & DRAFT LOGIK ---
@@ -1913,6 +1933,7 @@ export default function App() {
     });
 
     if (!isWin || isAbort) {
+      setRunFailure({ sector: currentSector, node, isAbort, xp: rogueXpGain });
       setRoguelikeMatchData(null);
       setRoguelikeRun(null);
       setLobbyClientReady(false); // NEU: Ready-State für die Lobby zurücksetzen
@@ -1975,6 +1996,8 @@ export default function App() {
 
     const updatedRun = { 
       ...roguelikeRun, 
+      pendingEncounter: null,
+      pendingEvent: null,
       runDeck: runDeckAfter,
       currentHP: healedHP,
       augments: [...(roguelikeRun.augments || [])],
@@ -2000,7 +2023,6 @@ export default function App() {
        // HINWEIS: Wir speichern droppedModule in RewardData, um es gleich im UI anzuzeigen!
     }
 
-    setRoguelikeRun(updatedRun);
     const updatedAvatar = { ...avatarCard, sp: (avatarCard.sp || 0) + spGain };
 
     // 1. DRAFT GENERIEREN (20% Chance pro Slot auf eine Karte aus dem aktiven Run-Deck beider Spieler)
@@ -2103,7 +2125,6 @@ export default function App() {
     // 3. STATES AKTUALISIEREN
     setCredits(prev => prev + earnedCredits);
     setAvatarCard(updatedAvatar);
-    setRoguelikeRun(updatedRun);
     setRoguelikeMatchData(null);
 
     let augmentOptions = null;
@@ -2115,14 +2136,17 @@ export default function App() {
     }
 
     // 4. ZUM DRAFT-SCREEN LEITEN (Inkl. Transcendence Flag)
-    setRewardData({ 
+    const nextReward = {
       draft: draftPool,
       hpUpdate: { next: healedHP, max: roguelikeRun.maxHP, winHeal },
       loot: { sp: spGain || 0, credits: earnedCredits, xp: rogueXpGain, score: scoreGain, flawless, eliteUpgrade },
       isTranscendenceTrigger: isSector5Boss,
       augments: augmentOptions,
       droppedModule: droppedModule // Übergeben wir für den UI-Ausbau im nächsten Schritt
-    });
+    };
+    if (!isCoopMode) updatedRun.pendingReward = nextReward;
+    setRoguelikeRun(updatedRun);
+    setRewardData(nextReward);
     setCurrentView('roguelikereward');
     
     // KEIN manuelles saveToCloud hier! 
@@ -2733,9 +2757,38 @@ export default function App() {
   }, [session, inventory]);
 
   // ── Auth Guard ────────────────────────────────────────────────────────────
+  // Nach einem Reload fehlen flüchtige Bildschirmdaten. Der gespeicherte
+  // Knoten bleibt die Quelle für die Fortsetzung.
+  useEffect(() => {
+    if (session === undefined || (!session && !guestMode)) return;
+    // View Transitions commit the screen after history has already changed.
+    const intendedRoute = window.history.state?.aocRoute;
+    if (intendedRoute && routeToLegacyView(intendedRoute) !== currentView) return;
+    const checkpoint = getRunCheckpoint(roguelikeRun);
+    const replace = (area, screen) => navigation.navigate({ area, screen, origin: { area: 'play', screen: 'hub' } }, { replace: true, skipGuard: true, preserveOrigin: true });
+    if (currentView === 'match' && navigation.route.params?.mode === 'rogue' && !roguelikeMatchData) {
+      replace('run', checkpoint === 'none' ? 'failed' : 'map');
+    } else if (currentView === 'roguelikemap' && !roguelikeRun) {
+      replace('play', 'hub');
+    } else if (currentView === 'roguelikemap' && runContext === 'solo' && checkpoint === 'reward') {
+      setRewardData(roguelikeRun.pendingReward);
+      replace('run', 'reward');
+    } else if (currentView === 'roguelikemap' && runContext === 'solo' && checkpoint === 'event') {
+      setRoguelikeEventData(roguelikeRun.pendingEvent);
+      replace('run', 'event');
+    } else if (currentView === 'roguelikereward' && !rewardData) {
+      if (roguelikeRun?.pendingReward) setRewardData(roguelikeRun.pendingReward);
+      else replace('play', 'hub');
+    } else if (currentView === 'roguelikeevent' && !roguelikeEventData) {
+      if (roguelikeRun?.pendingEvent) setRoguelikeEventData(roguelikeRun.pendingEvent);
+      else replace('play', 'hub');
+    }
+  }, [session, guestMode, currentView, navigation.navigate, navigation.route.params?.mode, roguelikeMatchData, roguelikeRun, roguelikeEventData, rewardData, runContext]);
+
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('ui-gallery')) {
     return <UiGallery sampleCard={cardsData.characters[0]} />;
   }
+
   if (session === undefined) return (
     <div className="editorial-loader">
       <div>Verbindung wird hergestellt…</div>
@@ -2771,7 +2824,7 @@ export default function App() {
               primary: true,
               onClick: () => {
                 setRunContext('solo');
-                if (allRuns.solo) setCurrentView('roguelikemap');
+                if (allRuns.solo) openRunCheckpoint('solo', allRuns.solo);
                 else beginSoloSetup();
               },
             },
@@ -2873,6 +2926,7 @@ export default function App() {
     if (currentView === 'avatarlab') return (
       <div className="legacy-route-layer avatar-route-layer">
         <AvatarLab 
+          startInCreate={navigation.route.origin?.screen === 'solo-setup'}
           avatarCard={avatarCard} 
           updateAvatar={updateAvatar} 
           avatars={avatars}
@@ -2881,7 +2935,7 @@ export default function App() {
           username={username}
           onOpenShop={() => navigation.navigate({ area: 'arsenal', screen: 'market' })}
           onDirtyChange={handleAvatarDirtyChange}
-          onCreated={() => { if (navigation.route.origin?.screen === 'solo-setup') navigation.back(); }}
+          onCreated={navigation.route.origin?.screen === 'solo-setup' ? () => navigation.back() : undefined}
           onBack={() => navigation.back()}
           onGoToMission={() => { if (roguelikeRun) setCurrentView('roguelikemap'); else beginSoloSetup(); }}
           allFactions={allFactions} 
@@ -2965,16 +3019,17 @@ export default function App() {
         cardsData={cardsData} 
         onComplete={(nextRun, nextAvatar) => {
           playSound('click');
-          setRoguelikeRun(nextRun);
+          const completedRun = { ...nextRun, pendingEvent: null };
+          setRoguelikeRun(completedRun);
           setAvatarCard(nextAvatar);
           setRoguelikeEventData(null);
-          saveToCloud({ active_run: { ...allRuns, [runContextRef.current]: nextRun }, avatar_card: nextAvatar });
+          saveToCloud({ active_run: { ...allRuns, [runContextRef.current]: completedRun }, avatar_card: nextAvatar });
           setCurrentView('roguelikemap');
         }} 
       />
     );
 
-    if (currentView === 'roguelikereward') return (
+    if (currentView === 'roguelikereward' && rewardData && roguelikeRun) return (
       <RoguelikeReward 
         rewardData={rewardData} 
         roguelikeRun={roguelikeRun} 
@@ -2982,6 +3037,10 @@ export default function App() {
         broadcast={broadcast}
         onApplyDraft={(card, idx, inList, isUpgrade, sendToBank, chosenAugment) => {
             applyRoguelikeDraft(card, idx, inList, isUpgrade, sendToBank, chosenAugment);
+        }}
+        onStageChange={stage => {
+          if (!isCoopMode) setRoguelikeRun(prev => prev?.pendingReward
+            ? { ...prev, pendingReward: { ...prev.pendingReward, stage } } : prev);
         }}
         onSkip={() => { 
             setRoguelikeRun(prev => {
@@ -2991,7 +3050,7 @@ export default function App() {
 
               const { run: nextRun, sectorAdvanced } = advanceRoguelikeRun(prev);
               if (sectorAdvanced) playSound('upgrade');
-              return nextRun;
+              return { ...nextRun, pendingReward: null };
             });
             setRewardData(null); 
             setCurrentView('roguelikemap'); 
@@ -3001,6 +3060,15 @@ export default function App() {
             setRoguelikeRun(null); 
             setLobbyClientReady(false); // NEU: Ready-State für die Lobby zurücksetzen
             setCurrentView(conn ? 'multiplayer' : 'playhub');
+        }}
+        onContinueEndless={() => {
+          setRoguelikeRun(prev => {
+            if (!prev) return prev;
+            const { run } = advanceRoguelikeRun(prev, { continueEndless: true });
+            return { ...run, pendingReward: null };
+          });
+          setRewardData(null);
+          setCurrentView('roguelikemap');
         }}
         isCoop={isCoopMode} 
         conn={conn}
@@ -3012,8 +3080,13 @@ export default function App() {
         <div className="glass-panel" style={{ width: '100%', maxWidth: '520px', padding: '50px 40px', textAlign: 'center', borderColor: 'var(--lose)' }}>
           <div style={{ fontSize: '3rem', marginBottom: '16px' }}>💀</div>
           <div style={{ fontFamily: "'Barlow Condensed', sans-serif", fontSize: '2.5rem', fontWeight: 900, letterSpacing: '6px', color: 'var(--lose)', textShadow: '0 0 30px rgba(255,0,50,0.5)', marginBottom: '8px' }}>RUN FAILED</div>
-          <div className="mono" style={{ color: '#ff6680', fontSize: '0.75rem', letterSpacing: '3px', marginBottom: '26px' }}>AGENT KOMPROMITTIERT — SYSTEM COLLAPSED</div>
-          <button className="menu-btn btn-play modern-btn" onClick={() => { setAllRuns(prev => ({ ...prev, [runContextRef.current]: null })); if (conn) setCurrentView('multiplayer'); else setCurrentView('playhub'); }}>ZURÜCK ZUR ÜBERSICHT</button>
+          <div role="status" style={{ marginBottom: '26px' }}>
+            <p>{runFailure?.isAbort ? 'Du hast den Run beendet.' : 'Deine Integrität ist aufgebraucht. Der Run ist beendet.'}</p>
+            {runFailure && <p>Sektor {runFailure.sector} · Node {runFailure.node} · +{runFailure.xp} Ghost XP</p>}
+            <p>Dein Agent und dein Inventar bleiben erhalten. Für einen neuen Run kannst du dein Team anpassen.</p>
+          </div>
+          {!conn && <button className="menu-btn btn-play modern-btn" onClick={() => beginSoloSetup()}>NEUEN RUN VORBEREITEN</button>}
+          <button className="menu-btn" onClick={() => { setAllRuns(prev => ({ ...prev, [runContextRef.current]: null })); if (conn) setCurrentView('multiplayer'); else setCurrentView('playhub'); }}>ZURÜCK ZUR ÜBERSICHT</button>
         </div>
       </div>
     );
@@ -3072,12 +3145,12 @@ export default function App() {
       beginSoloSetup();
       return;
     }
-    setRunContext(preferredRun.context);
     if (preferredIsCoop && (!conn || !isCoopMode)) {
+      setRunContext(preferredRun.context);
       setCurrentView('socialhub');
       return;
     }
-    setCurrentView('roguelikemap');
+    openRunCheckpoint(preferredRun.context, preferredRun.run);
   };
 
   return (
@@ -3106,7 +3179,7 @@ export default function App() {
           onProfile={() => setCurrentView('socialhub')}
           onSettings={openSettingsOverlay}
           onHelp={() => openGameHelp()}
-          runActionLabel={mainActionLabel}
+          runActionLabel={currentView === 'runsetup' || (currentView === 'avatarlab' && navigation.route.origin?.screen === 'solo-setup') ? null : mainActionLabel}
           runActionMeta={preferredRun ? `SEKTOR ${preferredRun.run?.sector ?? 1}` : null}
           onRunAction={handleMainAction}
           actionable={{
@@ -3152,6 +3225,7 @@ export default function App() {
           onTutorialProgress={handlePrologueProgress}
           onTutorialComplete={() => handlePrologueProgress(3)}
           onEndGame={() => handlePrologueProgress(3)}
+          onPause={() => navigation.navigate({ area: 'home', screen: 'main' }, { skipGuard: true })}
           onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }}
           onShowSettings={() => { playSound('click'); openSettingsOverlay(); }}
           onConfirmAction={setConfirmDialog}
@@ -3260,6 +3334,10 @@ export default function App() {
             initialPHP={roguelikeRun.currentHP}
             initialAHP={roguelikeMatchData.initialAHP}
             onEndGame={handleRoguelikeEndGame}
+            onPause={!isCoopMode ? () => {
+              setRoguelikeMatchData(null);
+              setCurrentView('playhub');
+            } : undefined}
             onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }}
             onShowSettings={() => { playSound('click'); openSettingsOverlay(); }}
             onConfirmAction={setConfirmDialog}

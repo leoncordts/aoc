@@ -14,7 +14,7 @@ export default function FirstRunPrologue({ onComplete }) {
       <div className="prologue-identity ui-motion-panel">
         <p className="prologue-kicker">Einsatzbereit</p>
         <h1>Wie nennen wir dich?</h1>
-        <p><RichGameText>Der Codename ist alles, was du für deinen ersten Run brauchst.</RichGameText></p>
+        <p><RichGameText>Dein Codename wird für den Startagenten verwendet. Im nächsten Schritt kannst du deinen Agenten und dein Team prüfen.</RichGameText></p>
         <TextField
           label="Codename"
           value={codename}
@@ -25,7 +25,7 @@ export default function FirstRunPrologue({ onComplete }) {
           autoFocus
         />
         <Button variant="primary" icon={<ArrowRight size={18} />} disabled={!cleanName} onClick={() => onComplete?.(cleanName)}>
-          Ersten Run starten
+          Run vorbereiten
         </Button>
       </div>
     </Screen>

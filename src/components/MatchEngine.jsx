@@ -171,7 +171,7 @@ const termLines = id => {
 };
 /* MOBILE OPTIMIZATION END */
 
-export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', tutorialClashes = 0, tutorialOffset = 0, onTutorialProgress, onTutorialComplete }) {
+export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onPause, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', tutorialClashes = 0, tutorialOffset = 0, onTutorialProgress, onTutorialComplete }) {
   const netSend = (data) => {
       if (typeof broadcast === 'function') broadcast(data);
       else sendNetworkMessage(conn, data, username);
@@ -2076,7 +2076,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             LOG {combatLog.length}
           </button>
           <button className="btn-info" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '0 10px' }}><Settings size={14} /></button>
-          <button className="btn-back" onClick={handleAbort}>VERLASSEN</button>
+          {onPause && <button className="btn-back" onClick={() => onConfirmAction({
+            message: isTutorial
+              ? 'Prolog pausieren? Du setzt beim letzten abgeschlossenen Clash fort.'
+              : 'Run pausieren? Beim Fortsetzen startest du diesen Kampf am Knotenanfang erneut.',
+            onConfirm: onPause,
+          })}>PAUSIEREN</button>}
+          <button className="btn-back" onClick={handleAbort}>{isTutorial ? 'PROLOG ÜBERSPRINGEN' : onPause ? 'RUN BEENDEN' : 'VERLASSEN'}</button>
         </div>
       </div>
 
@@ -2491,9 +2497,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         </div>
         <div className="cockpit-arena-column" style={{ gap: '15px' }}>
 
-          {isTutorial && (
+          {(isTutorial || isRoguelike) && (
             <div className="match-coach" role="status">
-              <span className="match-coach__step">Prolog · Clash {Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von {tutorialClashes + tutorialOffset}</span>
+              <span className="match-coach__step">{isTutorial ? `Prolog · Clash ${Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von ${tutorialClashes + tutorialOffset}` : contextLabel || 'Run · Kampf'}</span>
               <span className="match-coach__text">
                 {clashData
                   ? 'Hier siehst du, wie der Clash ausgegangen ist. Weiter mit WEITER.'

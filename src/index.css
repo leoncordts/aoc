@@ -182,15 +182,16 @@
 .view-menu .spotlight-tools { display: none !important; }
 
 .spotlight-all-modes {
-  margin-top: 17px;
-  padding: 8px 2px;
+  min-height: var(--control-lg);
+  margin: 0 0 0 var(--space-3);
+  padding: 0 var(--space-2);
   border: 0;
   border-bottom: 1px solid rgba(255,255,255,0.28);
   background: transparent;
-  color: rgba(255,255,255,0.58);
+  color: var(--ui-text-secondary);
   font-family: 'IBM Plex Mono', monospace;
   font-size: 0.75rem;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.08em;
   cursor: pointer;
   transition: color 160ms ease, border-color 160ms ease;
 }
@@ -354,7 +355,7 @@
 @media (max-width: 1180px) {
   .game-shell { padding: 0 12px; }
   .game-shell-logo { width: 190px; padding-left: 18px; }
-  .game-shell-tabs button { min-width: 92px; padding: 0 11px; font-size: 0.72rem; }
+  .game-shell-tabs button { min-width: 92px; padding: 0 11px; font-size: var(--type-meta); }
   .game-shell-run { min-width: 216px; margin-right: 8px; padding-left: 15px; padding-right: 27px; }
   .shell-help { display: none; }
   .nav-hub { padding-left: 54px; padding-right: 54px; }
@@ -1030,14 +1031,14 @@ body, html {
   font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   font-size: clamp(6.3rem, 11.2vw, 11.8rem);
   font-weight: 900;
-  line-height: 0.7;
-  letter-spacing: -0.055em;
+  line-height: 0.82;
+  letter-spacing: -0.025em;
   text-transform: uppercase;
 }
 
 .spotlight-copy h1 span {
   display: block;
-  margin-left: 0.43em;
+  margin-left: 0.3em;
   color: transparent;
   -webkit-text-stroke: 1.5px rgba(233,229,217,0.72);
 }
@@ -1070,9 +1071,8 @@ body, html {
 }
 
 .spotlight-primary:hover {
-  color: var(--spot-paper);
-  background: var(--spot-red);
-  transform: translateX(5px);
+  color: var(--ui-canvas);
+  background: var(--ui-paper-bright);
 }
 
 .spotlight-modes {
@@ -1524,58 +1524,12 @@ body, html {
     backdrop-filter: none !important;
   }
 
-  .aoc-editorial:not(.view-menu) .menu-btn,
-  .aoc-editorial:not(.view-menu) .btn-back,
-  .aoc-editorial:not(.view-menu) .btn-info,
-  .aoc-editorial:not(.view-menu) .btn-act,
-  .aoc-editorial:not(.view-menu) .space-action-btn,
-  .aoc-editorial:not(.view-menu) .gn-sub-btn,
-  .aoc-editorial:not(.view-menu) .gn-coop-mode-btn {
+  .aoc-editorial:not(.view-menu) input:not(.ui-field__control),
+  .aoc-editorial:not(.view-menu) select:not(.ui-field__control),
+  .aoc-editorial:not(.view-menu) textarea:not(.ui-field__control) {
     border: 1px solid var(--ui-line) !important;
     border-radius: 0 !important;
-    clip-path: none !important;
-    background: transparent !important;
-    color: var(--ui-paper) !important;
-    box-shadow: none !important;
-    text-shadow: none !important;
-    font-family: 'IBM Plex Mono', monospace !important;
-    font-size: 0.75rem !important;
-    font-weight: 600 !important;
-    letter-spacing: 0.08em !important;
-    transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease !important;
-  }
-
-  .aoc-editorial:not(.view-menu) .menu-btn:hover,
-  .aoc-editorial:not(.view-menu) .btn-back:hover,
-  .aoc-editorial:not(.view-menu) .btn-info:hover,
-  .aoc-editorial:not(.view-menu) .btn-act:hover,
-  .aoc-editorial:not(.view-menu) .space-action-btn:hover,
-  .aoc-editorial:not(.view-menu) .gn-sub-btn:hover,
-  .aoc-editorial:not(.view-menu) .gn-coop-mode-btn:hover {
-    border-color: var(--ui-red) !important;
-    background: var(--ui-red) !important;
-    color: var(--ui-paper) !important;
-    box-shadow: none !important;
-    transform: translateX(3px) !important;
-  }
-
-  .aoc-editorial:not(.view-menu) .btn-primary {
-    border-color: var(--ui-paper) !important;
-    background: var(--ui-paper) !important;
-    color: #090807 !important;
-  }
-
-  .aoc-editorial:not(.view-menu) .btn-danger {
-    border-color: var(--ui-red) !important;
-    color: var(--ui-red) !important;
-  }
-
-  .aoc-editorial:not(.view-menu) input,
-  .aoc-editorial:not(.view-menu) select,
-  .aoc-editorial:not(.view-menu) textarea {
-    border: 1px solid var(--ui-line) !important;
-    border-radius: 0 !important;
-    background: rgba(5,5,4,0.92) !important;
+    background: var(--ui-control-surface) !important;
     color: var(--ui-paper) !important;
     box-shadow: none !important;
     font-family: 'IBM Plex Mono', monospace !important;

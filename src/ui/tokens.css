@@ -20,6 +20,21 @@
   --ui-success: #8da18a;
   --ui-warning: #c6a15b;
 
+  /* Matte Charcoal surfaces for controls and screen chrome. */
+  --ui-charcoal: #171715;
+  --ui-charcoal-hover: #22211e;
+  --ui-charcoal-selected: #292520;
+  --ui-paper-bright: #f8f3e7;
+  --ui-text-secondary: rgb(233 229 217 / 76%);
+  --ui-text-muted: rgb(233 229 217 / 64%);
+  --ui-focus: #f3cf92;
+  --ui-control-surface: var(--ui-charcoal);
+  --ui-control-hover: var(--ui-charcoal-hover);
+  --ui-selection: var(--ui-charcoal-selected);
+  --ui-content-max: 92rem;
+  --ui-reading-max: 72rem;
+  --ui-dialog-max: 32rem;
+
   /* Restrained semantic ink: reserved for game meaning inside text. */
   --semantic-tech: #72abb4;
   --semantic-capital: #c7aa66;
@@ -43,6 +58,7 @@
   --type-section: clamp(1.5rem, 2.2vw, 2rem);
   --type-body: 0.875rem;
   --type-meta: 0.75rem;
+  --type-action: 0.8125rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;

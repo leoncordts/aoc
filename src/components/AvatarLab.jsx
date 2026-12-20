@@ -84,10 +84,10 @@ function StatCostRef({ working }) {
 }
 
 // ── Main Component ─────────────────────────────────────────────────────────
-export default function AvatarLab({ avatarCard, updateAvatar, onBack, onGoToMission, allFactions=[], credits, username, onOpenShop, avatars = [], onUpdateAvatars, onCreated, onDirtyChange }) {
+export default function AvatarLab({ avatarCard, updateAvatar, onBack, onGoToMission, allFactions=[], credits, username, onOpenShop, avatars = [], onUpdateAvatars, onCreated, onDirtyChange, startInCreate = false }) {
   // views: 'selection' | 'lab' | 'create'
-  const [view, setView] = useState(avatarCard ? 'lab' : 'selection');
-  const [selectedSlotIndex, setSelectedSlotIndex] = useState(null);
+  const [view, setView] = useState(() => startInCreate ? (avatars.some(slot => !slot) ? 'create' : 'selection') : avatarCard ? 'lab' : 'selection');
+  const [selectedSlotIndex, setSelectedSlotIndex] = useState(() => startInCreate ? avatars.findIndex(slot => !slot) : null);
   const [createStep, setCreateStep] = useState(1);
 
   /* MOBILE OPTIMIZATION START */
@@ -654,6 +654,7 @@ export default function AvatarLab({ avatarCard, updateAvatar, onBack, onGoToMiss
           <footer className="agent-editorial__actions">
             <Button variant="ghost" icon={<ArrowLeft size={17} />} onClick={() => {
               if (createStep > 1) setCreateStep(step => step - 1);
+              else if (startInCreate) onBack();
               else setView('selection');
             }}>Zurück</Button>
             <Button

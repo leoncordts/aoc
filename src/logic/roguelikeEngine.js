@@ -2,6 +2,8 @@ import { createRunSeed, createSeededRandom, normalizeSeed, seededPick, seededShu
 import { SAVE_SCHEMA_VERSION, migrateRun } from './saveSchema.js';
 import { STAT_KEYS, calculateCombatValue } from './combatEngine.js';
 
+export { ROGUE_BUILD_AUGMENTS, ROGUE_BUILD_PATHS, ROGUE_BUILD_STAT_BONUS } from './rogueBuilds.js';
+
 export const NODES_PER_SECTOR = 7;
 export const FINAL_SECTOR = 5;
 
@@ -108,11 +110,19 @@ export function getDailyRunIdentity(date = new Date()) {
   return { day, seed: normalizeSeed(`architects-of-chaos-daily-${day}`) };
 }
 
-export function advanceRoguelikeRun(run, { sectorHealPercent = 0.2 } = {}) {
+export function advanceRoguelikeRun(run, { sectorHealPercent = 0.2, continueEndless = false } = {}) {
   const current = migrateRun(run);
   if (!current) return { run: null, sectorAdvanced: false, completed: false };
 
-  const completed = current.sector >= FINAL_SECTOR && current.node >= NODES_PER_SECTOR;
+  const completed = !current.endless && current.sector >= FINAL_SECTOR && current.node >= NODES_PER_SECTOR;
+  if (completed && continueEndless) {
+    return {
+      run: { ...current, endless: true, sector: current.sector + 1, node: 1,
+        currentHP: Math.min(current.maxHP, current.currentHP + Math.floor(current.maxHP * sectorHealPercent)) },
+      sectorAdvanced: true,
+      completed: false,
+    };
+  }
   if (completed) return { run: current, sectorAdvanced: false, completed: true };
 
   let node = current.node + 1;
