@@ -2709,6 +2709,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               })}
             </div>
 
+            <div className="hand-hub__tactics">
             <div className="tactic-separator"></div>
 
             <div className="tactic-grid" style={{ display: 'flex', alignItems: 'center' }}>
@@ -2740,6 +2741,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 </div>
               )}
 
+            </div>
             </div>
           </div>
           <div className="mono match-deck-meta">

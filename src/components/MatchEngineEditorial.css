@@ -983,9 +983,16 @@
   display: none;
 }
 
+.hand-hub__tactics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 @media (min-width: 769px) {
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .cockpit-layout {
-    grid-template-columns: minmax(230px, 300px) minmax(420px, 820px) minmax(170px, 250px) !important;
+    /* Gleich breite Seitenspalten: Karte und Hand stehen exakt in der Bildschirmmitte. */
+    grid-template-columns: minmax(230px, 280px) minmax(420px, 820px) minmax(230px, 280px) !important;
   }
 
   /* Aktionen stehen links: Hinweise klappen nach rechts aus statt aus dem Bild. */
@@ -1095,7 +1102,30 @@
   }
 
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-hub {
+    display: grid !important;
+    width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important;
+    align-items: end !important;
     margin-top: 22px !important;
+  }
+
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-hub > .hand-grid {
+    grid-column: 2;
+  }
+
+  /* Taktik hängt rechts an der Hand, ohne die Mitte zu verschieben */
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-hub__tactics {
+    display: flex;
+    grid-column: 3;
+    justify-self: start;
+    align-items: center;
+    gap: 14px;
+    padding-left: 14px;
+  }
+
+  body #root .aoc-editorial.view-match #game-ui.match-center-stage .match-enemy-panel {
+    max-width: 250px;
+    justify-self: end;
   }
 
   body #root .aoc-editorial.view-match #game-ui.match-center-stage .hand-grid {
