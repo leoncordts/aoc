@@ -663,7 +663,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const chars   = runDeck.chars || [];
   const effs    = runDeck.effs || [];
   const vaultSize = 2 + (roguelikeRun.augments || []).filter(a => a.type === 'vault_expander').length;
-  const activeFactionIds = React.useMemo(() => {
+  const factionProgress = React.useMemo(() => {
     const counts = new Map();
     chars.forEach(card => {
       if (!card?.faction || card.type === 'effect') return;
@@ -675,17 +675,29 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         if (id) counts.set(id, (counts.get(id) || 0) + 1);
       });
     });
-    const active = new Set([...counts].filter(([, count]) => count >= 3).map(([id]) => id));
+    const boosted = new Set();
     (roguelikeRun.augments || []).forEach(augment => {
-      if (augment?.type === 'synergy' && augment.faction) active.add(String(augment.faction).trim().toUpperCase());
+      if (augment?.type === 'synergy' && augment.faction) boosted.add(String(augment.faction).trim().toUpperCase());
     });
-    return [...active].sort().map(id => ({
-      id,
-      name: id,
-      icon: getFactionIcon(id),
-      color: getFactionColor(id),
-    }));
+    return [...new Set([...counts.keys(), ...boosted])]
+      .filter(Boolean)
+      .map(id => {
+        const count = counts.get(id) || 0;
+        const hasBoost = boosted.has(id);
+        return {
+          id,
+          name: id,
+          count,
+          threshold: hasBoost ? 2 : 3,
+          hasBoost,
+          active: count >= 3 || hasBoost,
+          icon: getFactionIcon(id),
+          color: getFactionColor(id),
+        };
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active) || b.count - a.count || a.name.localeCompare(b.name));
   }, [chars, roguelikeRun.augments]);
+  const activeFactionCount = factionProgress.filter(faction => faction.active).length;
 
   const handleSwapClick = React.useCallback((loc, type, idx, cardObj) => {
       if (!swapSource) {
@@ -1694,18 +1706,20 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <section className="rl-map-faction-rail" aria-label="Aktive Fraktionen" aria-live="polite">
                 <header>
                   <b>AKTIVE FRAKTIONEN</b>
-                  <small>{activeFactionIds.length}</small>
+                  <small>{activeFactionCount}</small>
                 </header>
                 <div className="rl-map-faction-list">
-                  {activeFactionIds.length ? activeFactionIds.map(faction => (
+                  {factionProgress.length ? factionProgress.map(faction => (
                     <span
                       key={faction.id}
-                      className="rl-map-faction-chip"
-                      title={`${faction.name} · aktiv`}
+                      className={`rl-map-faction-chip${faction.active ? ' is-active' : ' is-inactive'}`}
+                      title={`${faction.name} · ${faction.count}/${faction.threshold}${faction.hasBoost ? ' · Fraktionsboost aktiv' : ''}`}
+                      aria-label={`${faction.name}, ${faction.count} von ${faction.threshold}${faction.active ? ', aktiv' : ', noch nicht aktiv'}${faction.hasBoost ? ' durch Fraktionsboost' : ''}`}
                       style={{ '--faction-accent': faction.color }}
                     >
                       <i aria-hidden="true">{faction.icon}</i>
                       <b>{faction.name}</b>
+                      <small>{faction.count}/{faction.threshold}</small>
                     </span>
                   )) : <span className="rl-map-faction-empty">KEINE AKTIV</span>}
                 </div>

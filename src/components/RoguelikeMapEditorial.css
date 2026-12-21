@@ -336,6 +336,13 @@
   letter-spacing: 0.035em;
 }
 
+.roguelike-map-editorial .rl-map-faction-chip.is-inactive {
+  border-color: rgba(232, 230, 219, 0.14);
+  background: rgba(232, 230, 219, 0.025);
+  color: var(--rl-map-dim);
+  opacity: 0.62;
+}
+
 .roguelike-map-editorial .rl-map-faction-chip > i {
   width: 18px;
   flex: 0 0 18px;
@@ -346,8 +353,22 @@
 
 .roguelike-map-editorial .rl-map-faction-chip > b {
   min-width: 0;
+  flex: 1 1 auto;
   font: inherit;
   overflow-wrap: anywhere;
+}
+
+.roguelike-map-editorial .rl-map-faction-chip > small {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--faction-accent);
+  font: 700 10px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0;
+}
+
+.roguelike-map-editorial .rl-map-faction-chip.is-inactive > i,
+.roguelike-map-editorial .rl-map-faction-chip.is-inactive > small {
+  color: var(--rl-map-dim);
 }
 
 .roguelike-map-editorial .rl-map-faction-empty {
