@@ -1017,9 +1017,8 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
 
     const handleDockHoverMove = event => {
       if (dragSource || !card) return;
-      const row = event.currentTarget.parentElement;
-      if (!row) return;
-      const candidates = Array.from(row.querySelectorAll(':scope > .rl-map-card-tile'))
+      const mapRoot = event.currentTarget.closest('.roguelike-map-editorial') || document;
+      const candidates = Array.from(mapRoot.querySelectorAll('.rl-map-card-tile[data-dock-loc]'))
         .filter(tile => tile !== event.currentTarget && tile.dataset.dockLocked !== 'true')
         .map(tile => {
           const rect = tile.getBoundingClientRect();
