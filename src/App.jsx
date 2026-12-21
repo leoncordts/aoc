@@ -27,7 +27,9 @@ import {
 } from './logic/roguelikeEngine';
 import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
 import { getCardImageName, getPortraitName } from './logic/imageNames';
+import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, uniqueCards } from './logic/retiredCards';
 import { getTacticCost } from './logic/combatEngine';
+import { upgradeExistingRunCard } from './logic/runCardRewards.js';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode, routeToLegacyView } from './logic/navigation';
 import { getOnboardingState, shouldStartPrologue, withOnboarding } from './logic/onboarding';
@@ -159,7 +161,10 @@ const canonicalById = new Map(canonicalCards.map(card => [String(card.id), card]
 const canonicalByName = new Map(canonicalCards.map(card => [card.name, card]));
 const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
   if (!savedCard) return null;
-  const baseCard = canonicalById.get(String(savedCard.id)) || canonicalByName.get(savedCard.name);
+  const replacementId = RETIRED_CARD_IDS.get(String(savedCard.id)) || RETIRED_CARD_NAMES.get(savedCard.name);
+  const baseCard = replacementId
+    ? canonicalById.get(replacementId)
+    : canonicalById.get(String(savedCard.id)) || canonicalByName.get(savedCard.name);
   if (!baseCard) return savedCard;
   return {
     ...baseCard,
@@ -170,7 +175,7 @@ const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
 };
 const rehydrateDeck = deck => ({
   ...deck,
-  chars: (deck?.chars || []).map(card => rehydrateCard(card)).filter(Boolean),
+  chars: uniqueCards((deck?.chars || []).map(card => rehydrateCard(card))),
   effs: (deck?.effs || []).map(card => rehydrateCard(card)).filter(Boolean),
 });
 const allFactions = [...new Set(cardsData.characters.flatMap(c =>
@@ -303,6 +308,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
     // Deep copy for safe mutation
     let nextRun = { ...roguelikeRun, bank: [...(roguelikeRun.bank || [])], runDeck: { chars: [...roguelikeRun.runDeck.chars], effs: [...roguelikeRun.runDeck.effs] } };
     let nextAvatar = { ...avatarCard };
+    let marketUpgradeLocation = null;
 
     if (isLeak) {
       nextRun.currentHP = Math.max(1, nextRun.currentHP - 50);
@@ -317,7 +323,10 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
       else if (eIdx > -1) nextRun.runDeck.effs.splice(eIdx, 1);
       else if (bIdx > -1) nextRun.bank.splice(bIdx, 1);
 
-      setRewardCard({ ...marketReward, level: 1 });
+      const marketResult = upgradeExistingRunCard(nextRun, marketReward);
+      nextRun = marketResult.run;
+      marketUpgradeLocation = marketResult.location;
+      setRewardCard(marketResult.card);
     } else if (isNeuralLink) {
       nextRun.augments = [...(nextRun.augments || [])];
       nextRun.augments.push({ id: 'synergy_' + Date.now(), type: 'synergy', faction: selectedFaction, name: `SYNERGY: ${selectedFaction}`, desc: 'Dauerhaft aktiv für den gesamten Run' });
@@ -338,7 +347,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
         nextRun.sector = newSec;
     }
 
-    setPendingUpdates({ nextRun, nextAvatar });
+    setPendingUpdates({ nextRun, nextAvatar, duplicateUpgrade: marketUpgradeLocation });
   };
 
   const title = isLeak ? 'DATA LEAK' : isNeuralLink ? 'SYNERGY UPLINK' : 'SHADOW BROKER';
@@ -385,7 +394,22 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
                  <Card card={rewardCard} context="hand" />
                </div>
              </div>
-             {showVaultReplace ? (
+             {pendingUpdates.duplicateUpgrade ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', marginTop: '28px', width: '100%', maxWidth: '560px', textAlign: 'center' }}>
+                   <div className="mono" style={{ color: '#62efff', fontSize: '1rem', fontWeight: 900, letterSpacing: '2px', textShadow: '0 0 14px rgba(0,229,255,0.5)' }}>
+                     DUPLIKAT → UPGRADE AUF LEVEL {rewardCard.level || 2}
+                   </div>
+                   <div className="mono" style={{ color: 'rgba(255,255,255,0.52)', fontSize: '0.8rem', lineHeight: 1.6 }}>
+                     Diese Karte ist bereits {pendingUpdates.duplicateUpgrade === 'vault' ? 'im Vault' : 'im Squad'}. Sie wurde dort aufgewertet und wird nicht doppelt hinzugefügt.
+                   </div>
+                   <button className="menu-btn" style={{ minWidth: '260px', borderColor: '#62efff', color: '#8bf6ff', padding: '15px 20px', fontWeight: 'bold' }} onClick={() => {
+                      playSound('upgrade');
+                      onComplete(pendingUpdates.nextRun, pendingUpdates.nextAvatar);
+                   }}>
+                      UPGRADE ÜBERNEHMEN ›
+                   </button>
+                </div>
+             ) : showVaultReplace ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', marginTop: '30px' }}>
                    <div className="mono" style={{ color: '#bc13fe', marginBottom: '15px', letterSpacing: '2px' }}>WÄHLE EINE KARTE IM VAULT ZUM ERSETZEN</div>
                    <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>
@@ -733,7 +757,7 @@ export default function App() {
       let parsedInv = safeParseJSON(savedInv, []);
       if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
       
-      parsedInv = parsedInv.map(savedCard => rehydrateCard(savedCard)).filter(Boolean);
+      parsedInv = uniqueCards(parsedInv.map(savedCard => rehydrateCard(savedCard)));
 
       const savedDecks = localStorage.getItem('aoc_decks');
       if (savedDecks) {
@@ -744,11 +768,13 @@ export default function App() {
         
         parsedDecks.forEach(d => {
           [...(d.chars || []), ...(d.effs || [])].forEach(deckCard => {
-            const poolCard = invMap.get(deckCard.name);
+            const restoredCard = rehydrateCard(deckCard);
+            if (!restoredCard) return;
+            const poolCard = invMap.get(restoredCard.name);
             
             // Wenn die Karte im Deck ein HÖHERES Level hat, überschreiben!
             if (!poolCard || (deckCard.level || 1) > (poolCard.level || 1)) {
-              invMap.set(deckCard.name, { ...rehydrateCard(deckCard), isNew: false });
+              invMap.set(restoredCard.name, { ...restoredCard, isNew: false });
             }
           });
         });
@@ -1214,11 +1240,12 @@ export default function App() {
         const allBaseCards = [...cardsData.characters, ...(cardsData.effects || [])];
 
         if (p.inventory?.length) {
-          const syncedInv = p.inventory.map(savedCard => {
+          const syncedInv = uniqueCards(p.inventory.map(savedCard => {
+            if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
             const baseCard = allBaseCards.find(c => c.name === savedCard.name);
             // Falls die Karte in der JSON existiert, überschreibe Stats, behalte Level/SP
             return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-          });
+          }));
           setInventory(syncedInv);
           localStorage.setItem('aoc_inventory', JSON.stringify(syncedInv));
         }
@@ -1226,10 +1253,11 @@ export default function App() {
         if (p.decks?.length) {
           const syncedDecks = p.decks.map(deck => ({
             ...deck,
-            chars: (deck.chars || []).map(savedCard => {
+            chars: uniqueCards((deck.chars || []).map(savedCard => {
+              if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
               const baseCard = allBaseCards.find(c => c.name === savedCard.name);
               return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-            }),
+            })),
             effs: (deck.effs || []).map(savedCard => {
               const baseCard = allBaseCards.find(c => c.name === savedCard.name);
               return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;

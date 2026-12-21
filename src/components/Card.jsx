@@ -110,6 +110,7 @@ const Card = memo(function Card({
   highlightSynergyStat = null,
   lockedStat          = null,
   activeFactions      = [],
+  comparisonCard      = null,
   isEffectSynergyHint = false,
   isSynergyHint       = false,
   forceArtOnly        = false,  
@@ -506,7 +507,7 @@ const Card = memo(function Card({
                       loading="lazy"
                       decoding="async"
                       onError={handleImgError}
-                      style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition:'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
+                      style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition: fileName === 'nakamoto' ? 'center 38%' : 'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
                     />
                   </div>
                 )}
@@ -523,6 +524,12 @@ const Card = memo(function Card({
                     <path d="M3 319L27 292M332 504L358 475M358 82L316 123" fill="none" stroke="#ed6ddc" strokeWidth="3" />
                     <path d="M8 135V284L17 296M351 131V305L343 315M18 484L35 497H319L344 476" fill="none" stroke="#80eeed" strokeOpacity=".7" />
                   </svg>
+                )}
+
+                {isApex && flipState === 0 && (
+                  <div className="apex-fullart-wordmark" aria-label="APEX">
+                    <span>APEX</span>
+                  </div>
                 )}
 
                 
@@ -667,15 +674,25 @@ const Card = memo(function Card({
                           }).total
                           : null;
                         const previewDelta = hasLevelPreview ? val - previewBaseValue : null;
+                        const comparisonValue = comparisonCard
+                          ? getCombatValueBreakdown({ card: comparisonCard, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs }).total
+                          : null;
+                        const comparisonDelta = comparisonValue == null ? 0 : val - comparisonValue;
+                        const comparisonDirection = Math.sign(comparisonDelta);
+                        const comparisonColor = comparisonDirection > 0 ? 'var(--win)' : comparisonDirection < 0 ? 'var(--lose)' : null;
                         const isBoosted = breakdown.bonus > 0;
                         const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
                         const isSelected    = curCategory === k;
                         const isLocked      = lockedStat  === k;
                         const selectedClass = isSelected ? (isPlayerTurn ? 'selected-player' : 'selected-ai') : '';
-                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff') };
+                        const statStyle     = { color: comparisonColor || (isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff')) };
 
-                        const fillPct  = Math.min(100, Math.max(0, val));
+                        const barScale = comparisonValue == null ? 100 : Math.max(100, val, comparisonValue);
+                        const fillPct  = Math.min(100, Math.max(0, (val / barScale) * 100));
+                        const comparisonFillPct = comparisonValue == null
+                          ? null
+                          : Math.min(100, Math.max(0, (comparisonValue / barScale) * 100));
                         const barColor = isCrisisAffected ? 'var(--lose)' : themeColor;
                         
                         const isLeftColumn = STAT_KEYS.indexOf(k) % 2 === 0;
@@ -699,7 +716,7 @@ const Card = memo(function Card({
                         return (
                           <div
                             key={k}
-                            className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}`}
+                            className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}${comparisonDirection > 0 ? ' is-comparison-better' : comparisonDirection < 0 ? ' is-comparison-worse' : ''}`}
                             data-clash-category={clashSide && isSelected ? k : undefined}
                             aria-pressed={isSelected}
                             role={onStatClick ? 'button' : undefined}
@@ -773,12 +790,28 @@ const Card = memo(function Card({
                                 {hasLevelPreview && previewDelta === 0 && previewBaseValue >= 130 && (
                                   <span className="card-stat-upgrade-delta is-max" aria-label="Wert ist bereits am Maximum">MAX</span>
                                 )}
+                                {comparisonDirection !== 0 && (
+                                  <span
+                                    className="card-stat-comparison-delta mono"
+                                    aria-label={`${Math.abs(comparisonDelta)} ${comparisonDirection > 0 ? 'höher' : 'niedriger'} als die Vergleichskarte`}
+                                    style={{ color: comparisonColor, fontSize: '0.62em', fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}
+                                  >
+                                    {comparisonDelta > 0 ? '+' : '−'}{Math.abs(comparisonDelta)}
+                                  </span>
+                                )}
                               </div>
                             </div>
-                            <div className="stat-bar-bg" style={{ opacity: isLocked ? 0.3 : 1 }}>
+                            <div className="stat-bar-bg" style={{ opacity: isLocked ? 0.3 : 1, position: 'relative' }}>
                               <div className="stat-bar-fill"
-                                style={{ width:`${fillPct}%`, background:barColor, boxShadow:val >= 70 ? `0 0 5px ${barColor}` : 'none' }}
+                                style={{ width:`${fillPct}%`, background:comparisonColor || barColor, boxShadow:val >= 70 ? `0 0 5px ${comparisonColor || barColor}` : 'none' }}
                               />
+                              {comparisonDirection !== 0 && (
+                                <span
+                                  className="stat-bar-comparison-marker"
+                                  aria-hidden="true"
+                                  style={{ left: `${comparisonFillPct}%` }}
+                                />
+                              )}
                             </div>
                           </div>
                         );

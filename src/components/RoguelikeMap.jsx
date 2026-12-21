@@ -4,6 +4,8 @@ import Card, { getFactionColor, getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
+import TeamPlanner from './TeamPlanner';
+import { loadTeamPlan } from '../logic/teamPlan.js';
 import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
 import { findPendingEncounterNodeId } from '../logic/roguelikeMapNavigation';
 import { getRoguelikeCardSlotType, moveRoguelikeCard } from '../logic/roguelikeDeckMovement';
@@ -335,7 +337,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                </>
             )}
             
-            <div className="rl-node-dialog-actions" style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
+            <div className={`rl-node-dialog-actions${nodeObj.type === 'safehouse' && !isCoop && isActive ? ' has-secondary' : ''}`} style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
               <button 
                 onClick={onClose} 
                 disabled={myNodeReady || isProcessing} 
@@ -594,6 +596,14 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 // ── Main Component ────────────────────────────────────────────────────────
 export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoToLab, isCoop, isHost, conn, credits, onSpendCredits, onInstantHeal, baseHp = 200, avatarCard, onStartBattle, onStartEvent, squadSize = 2, broadcast, username = 'AGENT', inboxMessage = null, readOnly = false }) {
   const [selectedNodeObj, setSelectedNodeObj] = useState(null);
+  const [teamPlannerOpen, setTeamPlannerOpen] = useState(false);
+  const [teamPlan, setTeamPlan] = useState(() => loadTeamPlan(roguelikeRun, avatarCard));
+
+  useEffect(() => {
+    setTeamPlan(loadTeamPlan(roguelikeRun, avatarCard));
+  }, [roguelikeRun?.seed, avatarCard?.name]);
+
+  const closeTeamPlanner = React.useCallback(() => setTeamPlannerOpen(false), []);
 
   /* MOBILE OPTIMIZATION START */
   const [isMobile, setIsMobile] = useState(false);
@@ -640,6 +650,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const dragPointerRef = useRef(null);
   const dragPreviewRef = useRef(null);
   const [hoveredChipCard, setHoveredChipCard] = useState(null);
+  const [hoveredTileComparison, setHoveredTileComparison] = useState(null);
   const [glitchingSlots, setGlitchingSlots] = useState(new Set());
 
   useEffect(() => {
@@ -989,6 +1000,9 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     const isDragging = dragSource?.loc === loc && dragSource?.idx === idx && dragSource?.type === slotType;
     const isDropTarget = dropTarget === tileKey;
     const isGlitching = glitchingSlots.has(`${loc}-${slotType}-${idx}`);
+    const comparisonCard = isDropTarget && dragSource?.card && !(dragSource.loc === loc && dragSource.idx === idx && dragSource.type === slotType)
+      ? dragSource.card
+      : hoveredTileComparison?.targetKey === tileKey ? hoveredTileComparison.comparisonCard : null;
     const label = card?.name
       ? `${card.name} · ${loc === 'bank' ? 'Vault-Karte' : slotType === 'effs' ? 'Taktik' : 'Run-Karte'}`
       : `Leerer ${loc === 'bank' ? 'Vault-' : 'Run-'}Slot`;
@@ -996,8 +1010,49 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     const openCard = () => {
       if (!card) return;
       setSwapSource(null);
+      setHoveredTileComparison(null);
       setInspectDockCard({ card, label, loc, type: slotType });
       playSound('click');
+    };
+
+    const handleDockHoverMove = event => {
+      if (dragSource || !card) return;
+      const mapRoot = event.currentTarget.closest('.roguelike-map-editorial') || document;
+      const candidates = Array.from(mapRoot.querySelectorAll('.rl-map-card-tile[data-dock-loc]'))
+        .filter(tile => tile !== event.currentTarget && tile.dataset.dockLocked !== 'true')
+        .map(tile => {
+          const rect = tile.getBoundingClientRect();
+          const containsPointer = event.clientX >= rect.left && event.clientX <= rect.right
+            && event.clientY >= rect.top && event.clientY <= rect.bottom;
+          const distance = Math.hypot((rect.left + rect.right) / 2 - event.clientX, (rect.top + rect.bottom) / 2 - event.clientY);
+          return { tile, containsPointer, distance };
+        })
+        .filter(candidate => candidate.containsPointer)
+        .sort((first, second) => first.distance - second.distance);
+      const targetTile = candidates[0]?.tile;
+
+      if (!targetTile) {
+        setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
+        return;
+      }
+
+      const targetLoc = targetTile.dataset.dockLoc;
+      const targetType = targetTile.dataset.dockType;
+      const targetIdx = Number(targetTile.dataset.dockIdx);
+      const targetCard = targetLoc === 'bank' ? bank[targetIdx] : runDeck?.[targetType]?.[targetIdx];
+      if (!targetCard) {
+        setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
+        return;
+      }
+
+      const targetKey = `${targetLoc}-${targetType}-${targetIdx}`;
+      setHoveredTileComparison(previous => previous?.sourceKey === tileKey && previous?.targetKey === targetKey
+        ? previous
+        : { sourceKey: tileKey, targetKey, comparisonCard: card });
+    };
+
+    const clearDockHoverComparison = () => {
+      setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
     };
 
     return (
@@ -1014,7 +1069,12 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         aria-grabbed={isDragging || undefined}
         title={card ? `${label} · anklicken für Vollansicht${locked ? ' · geschützt' : ' · ziehen zum Verschieben'}` : label}
         draggable={false}
-        onPointerDown={(event) => handleDockPointerStart(event, card, loc, slotType, idx, locked)}
+        onPointerDown={(event) => {
+          setHoveredTileComparison(null);
+          handleDockPointerStart(event, card, loc, slotType, idx, locked);
+        }}
+        onPointerMove={handleDockHoverMove}
+        onPointerLeave={clearDockHoverComparison}
         onClick={(e) => {
           e.stopPropagation();
           if (suppressDockClickRef.current) return;
@@ -1027,12 +1087,19 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           }
         }}
       >
-        {card ? <Card card={card} context="deck" disableLongPress /> : (
+        {card ? (
+          <Card
+            card={card}
+            context="deck"
+            disableLongPress
+            comparisonCard={comparisonCard}
+          />
+        ) : (
           <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
         )}
       </div>
     );
-  }, [swapSource, dragSource, dropTarget, glitchingSlots, handleDockPointerStart]);
+  }, [swapSource, dragSource, dropTarget, glitchingSlots, hoveredTileComparison, bank, runDeck, handleDockPointerStart]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];
@@ -1281,6 +1348,19 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           </div>
         </div>
         <div className="hud-status-container" style={{ position: 'relative', top: 0, right: 0, filter: 'none', display: 'flex' }}>
+          {!readOnly && (
+            <button
+              type="button"
+              className={`team-planner-trigger${teamPlan.active ? ' is-active' : ''}`}
+              onClick={() => setTeamPlannerOpen(true)}
+              aria-label={`Team Planner öffnen, ${teamPlan.characterKeys.length} von 5 Agents und ${teamPlan.tacticKeys.length} von 2 Taktiken geplant`}
+              aria-haspopup="dialog"
+            >
+              <span className="team-planner-trigger__icon" aria-hidden="true">◈</span>
+              <span>TEAM PLAN</span>
+              <span className="team-planner-trigger__count">{teamPlan.characterKeys.length}/5 · {teamPlan.tacticKeys.length}/2</span>
+            </button>
+          )}
           {!readOnly && onGoToLab && (
             <div className="hud-status-module funds" onClick={onGoToLab} style={{ borderColor: '#bc13fe', color: '#bc13fe', paddingLeft: '35px', paddingRight: '25px', clipPath: 'polygon(15px 0, 100% 0, 100% 100%, 0 100%)', cursor: 'pointer', borderLeft: '2px solid #bc13fe' }}>
               <span className="hud-label" style={{ color: '#bc13fe' }}>AVATAR</span>
@@ -1898,6 +1978,14 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           conn={conn}
           sectorFaction={sectorFaction}
           username={username}
+        />
+      )}
+      {!readOnly && teamPlannerOpen && (
+        <TeamPlanner
+          run={roguelikeRun}
+          avatarCard={avatarCard}
+          onClose={closeTeamPlanner}
+          onSaved={setTeamPlan}
         />
       )}
 

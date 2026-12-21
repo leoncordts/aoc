@@ -5,9 +5,9 @@
 //
 // Safety rules:
 //   - cards.json is only overwritten when the sheet data passes validation.
-//   - The sheet holds the raw 8-stat data; scripts/migrate-combat-v3.mjs turns it into the
-//     Combat-V3 format the game uses, and scripts/validate-content.mjs checks the result,
-//     both on a temp file before cards.json is replaced.
+//   - The sheet is the source of truth for six combat stats and one compact Bonus field.
+//     scripts/migrate-combat-v3.mjs maps those fields into the runtime format, then
+//     scripts/validate-content.mjs checks a temp file before cards.json is replaced.
 //     On any error the old file stays, so a broken sheet or a Google outage never breaks the game.
 //   - Images are only saved when Google actually sent an image (not an HTML error page).
 //
@@ -25,6 +25,7 @@ import { Buffer } from 'buffer';
 import process from 'process';
 import { execFileSync } from 'child_process';
 import { getCardImageName as imageNameFor } from './src/logic/imageNames.js';
+import { RETIRED_CARD_IDS } from './src/logic/retiredCards.js';
 
 // Bildname (ohne Endung) – dieselbe Logik wie im Spiel (src/logic/imageNames.js).
 const getCardImageName = (name, isEffect, imageName) => imageNameFor({ name, type: isEffect ? 'effect' : 'std', imageName });
@@ -41,7 +42,8 @@ const SKIP_IMAGES = args.includes('--no-images');
 const FORCE = args.includes('--force');
 const STRICT = args.includes('--strict');
 
-const STATS = ['tech', 'finance', 'manipulation', 'erosion', 'kingmaking', 'system', 'arsenal', 'legitimacy'];
+const GAME_STATS = ['tech', 'capital', 'influence', 'intrigue', 'sabotage', 'force'];
+const BONUS_STATS = new Set(GAME_STATS);
 const CHARACTER_TYPES = ['std', 'legacy', 'legendary', 'apex', 'anomaly'];
 // Must match getFactionBuffs() in src/logic/gameLogic.js – unknown factions silently get a fallback buff there.
 const KNOWN_FACTIONS = [
@@ -95,20 +97,52 @@ function parseCsv(text) {
 function headerToKey(rawHeader) {
   let key = rawHeader.toLowerCase().trim();
   if (key === 'backtext') key = 'backText';
-  if (key.startsWith('financ')) key = 'finance';
-  if (key.startsWith('manipulat')) key = 'manipulation';
-  if (key.startsWith('erosio')) key = 'erosion';
-  if (key.startsWith('kingmak')) key = 'kingmaking';
-  if (key.startsWith('arsena')) key = 'arsenal';
-  if (key.startsWith('legitima')) key = 'legitimacy';
   if (key === 's' || key === 'synergie' || key === 'synergy') key = 'syn';
-  // Spielwerte (6 Achsen) direkt aus dem Sheet – haben Vorrang vor der Umrechnung der alten 8 Werte
-  const gameStat = { 'spiel tech': 'game_tech', 'spiel kapital': 'game_capital', 'spiel einfluss': 'game_influence', 'spiel intrige': 'game_intrigue', 'spiel sabotage': 'game_sabotage', 'spiel gewalt': 'game_force' }[key];
+  if (key === 'kapital') key = 'capital';
+  if (key === 'einfluss') key = 'influence';
+  if (key === 'intrige') key = 'intrigue';
+  if (key === 'gewalt') key = 'force';
+  // The six canonical sheet columns resolve to the live combat stats.
+  const gameStat = {
+    tech: 'game_tech', capital: 'game_capital', influence: 'game_influence',
+    intrigue: 'game_intrigue', sabotage: 'game_sabotage', force: 'game_force',
+  }[key];
   if (gameStat) key = gameStat;
   if (key === 'begründung' || key === 'begruendung') key = 'statNote';
   if (key === 'bild') key = 'imageName';
   if (key === 'moment') key = 'moment';
   return key;
+}
+
+const BONUS_ALIASES = Object.freeze({
+  tech: 'tech', capital: 'capital', finance: 'capital',
+  influence: 'influence', manipulation: 'influence', legitimacy: 'influence', shadow: 'influence',
+  intrigue: 'intrigue', kingmaking: 'intrigue',
+  sabotage: 'sabotage', erosion: 'sabotage', system: 'sabotage',
+  force: 'force', arsenal: 'force',
+});
+
+function parseBonus(raw, type) {
+  if (raw === undefined || raw === '') return null;
+  const value = String(raw).trim();
+  const match = type === 'effect'
+    ? /^([a-z]+)(?:\s+[+-]?\d+(?:[.,]\d+)?\s*%)?$/i.exec(value)
+    : /^([a-z]+)\s+([+-]?\d+(?:[.,]\d+)?)$/i.exec(value);
+  if (!match) {
+    const example = type === 'effect' ? 'tech' : 'capital +10';
+    return { error: `Bonus "${raw}" muss wie "${example}" aussehen.` };
+  }
+  const stat = BONUS_ALIASES[match[1].toLowerCase()];
+  if (!stat || !BONUS_STATS.has(stat)) {
+    return { error: `Bonus "${raw}" enthält eine unbekannte Spielachse.` };
+  }
+  if (type === 'effect') return { stat };
+
+  const amount = Number(match[2].replace(',', '.'));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { error: `Bonus "${raw}" braucht einen positiven Wert.` };
+  }
+  return { stat, value: amount };
 }
 
 function toValue(raw) {
@@ -135,32 +169,27 @@ function rowsToCards(rows) {
         : value;
     });
 
-    // Passive boosts for apex & anomaly cards
-    if ((card.type === 'apex' || card.type === 'anomaly') && card.passivestat && card.passiveval !== undefined) {
-      card.passiveBuff = {
-        stat: card.passivestat.toString().trim().toLowerCase(),
-        val: Number(card.passiveval) || 0,
-      };
+    // Archivierte Basiskarten bleiben im Sheet für die Historie erhalten.
+    if (RETIRED_CARD_IDS.has(String(card.id))) continue;
+
+    const bonus = parseBonus(card.bonus, card.type);
+    if (bonus?.error) errors.push(`Zeile ${line} (${card.name || 'unbenannt'}): ${bonus.error}`);
+    else if (bonus && card.type === 'effect') {
+      card.stat = bonus.stat;
+    } else if (bonus && (card.type === 'apex' || card.type === 'anomaly')) {
+      card.passiveBuff = { stat: bonus.stat, val: bonus.value };
+    } else if (bonus) {
+      errors.push(`Zeile ${line} (${card.name}): Bonus ist nur für Apex-, Anomaly- und Effekt-Karten vorgesehen.`);
     }
+    delete card.bonus;
 
-    // Tactic (effect) cards
-    if (card.type === 'effect' && card.passivestat && card.passiveval !== undefined) {
-      card.stat = card.passivestat.toString().trim().toLowerCase();
-      card.buffPercent = parseFloat(card.passiveval.toString().replace('%', '').trim()) || 0;
-    }
-
-    delete card.passivestat;
-    delete card.passiveval;
-
-    // Spielwerte aus dem Sheet: nur übernehmen, wenn alle sechs Achsen gefüllt sind
-    const GAME_KEYS = ['tech', 'capital', 'influence', 'intrigue', 'sabotage', 'force'];
-    const gameValues = GAME_KEYS.map(stat => card[`game_${stat}`]);
+    const gameValues = GAME_STATS.map(stat => card[`game_${stat}`]);
     if (gameValues.every(value => typeof value === 'number')) {
-      card.gameStats = Object.fromEntries(GAME_KEYS.map((stat, index) => [stat, gameValues[index]]));
+      card.gameStats = Object.fromEntries(GAME_STATS.map((stat, index) => [stat, gameValues[index]]));
     } else if (gameValues.some(value => value !== undefined)) {
-      warnings.push(`Zeile ${line} (${card.name}): Spielwerte unvollständig – es gilt die Umrechnung der alten Werte.`);
+      warnings.push(`Zeile ${line} (${card.name}): Die sechs Spielwerte sind unvollständig.`);
     }
-    GAME_KEYS.forEach(stat => delete card[`game_${stat}`]);
+    GAME_STATS.forEach(stat => delete card[`game_${stat}`]);
 
     if (card.name === undefined || card.name.toString().trim() === '') {
       if (Object.keys(card).length > 0) warnings.push(`Zeile ${line}: hat Daten, aber keinen Namen – wird ignoriert.`);
@@ -178,7 +207,8 @@ function rowsToCards(rows) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function validate(cards, keys, previousCount) {
-  const missingCols = ['id', 'name', 'type', ...STATS].filter(k => !keys.includes(k));
+  const missingCols = ['id', 'name', 'type', ...GAME_STATS.map(stat => `game_${stat}`), 'bonus', 'syn', 'cost']
+    .filter(k => !keys.includes(k));
   if (missingCols.length) errors.push(`Spalten fehlen im Sheet: ${missingCols.join(', ')}`);
 
   if (previousCount > 0 && cards.length < previousCount * MIN_CARD_RATIO && !FORCE) {
@@ -201,15 +231,13 @@ function validate(cards, keys, previousCount) {
     else seenIds.set(card.id, card._line);
 
     if (card.type === 'effect') {
-      if (!STATS.includes(card.stat)) errors.push(`${where}: PassiveStat "${card.stat ?? ''}" ist keiner der Werte ${STATS.join('/')}.`);
-      if (!(card.buffPercent > 0)) errors.push(`${where}: PassiveVal fehlt oder ist keine Zahl.`);
+      if (!GAME_STATS.includes(card.stat)) errors.push(`${where}: Bonus-Ziel fehlt oder ist keiner der sechs Spielwerte.`);
       if (typeof card.cost !== 'number') errors.push(`${where}: Cost fehlt oder ist keine Zahl.`);
     } else {
       if (!CHARACTER_TYPES.includes(card.type)) {
         errors.push(`${where}: Type "${card.type ?? ''}" unbekannt (erlaubt: ${[...CHARACTER_TYPES, 'effect'].join(', ')}).`);
       }
-      const badStats = STATS.filter(s => typeof card[s] !== 'number');
-      if (badStats.length) errors.push(`${where}: Werte fehlen oder sind keine Zahl: ${badStats.join(', ')}.`);
+      if (!card.gameStats) errors.push(`${where}: alle sechs Spielwerte (Tech bis Gewalt) müssen Zahlen sein.`);
       if (card.gti !== undefined && typeof card.gti !== 'number') warnings.push(`${where}: GTI ist keine Zahl.`);
       if (card.gameStats) {
         const badGame = Object.entries(card.gameStats).filter(([, value]) => !Number.isInteger(value) || value < 20 || value > 92);
@@ -219,8 +247,8 @@ function validate(cards, keys, previousCount) {
       for (const fac of card.faction || []) {
         if (!KNOWN_FACTIONS.includes(fac.toLowerCase())) warnings.push(`${where}: Fraktion "${fac}" ist im Code nicht bekannt (bekommt nur den Standard-Bonus).`);
       }
-      if ((card.type === 'apex' || card.type === 'anomaly') && card.passiveBuff && !STATS.includes(card.passiveBuff.stat)) {
-        errors.push(`${where}: PassiveStat "${card.passiveBuff.stat}" ist keiner der Werte ${STATS.join('/')}.`);
+      if ((card.type === 'apex' || card.type === 'anomaly') && card.passiveBuff && !GAME_STATS.includes(card.passiveBuff.stat)) {
+        errors.push(`${where}: Bonus-Ziel ist keiner der sechs Spielwerte.`);
       }
 
       const img = getCardImageName(card.name, false, card.imageName);
@@ -310,8 +338,7 @@ async function updateCards() {
     execFileSync(process.execPath, ['scripts/validate-content.mjs', tmp], { stdio: 'inherit' });
     json = fs.readFileSync(tmp, 'utf8');
   } catch (err) {
-    errors.push(`Combat-V3-Umwandlung oder Prüfung fehlgeschlagen (${err.message.split('\n')[0]}). `
-      + 'Neue Taktik-Karte? Dann in scripts/migrate-combat-v3.mjs (effectStats) eine Achse eintragen.');
+    errors.push(`Combat-V3-Umwandlung oder Inhaltsprüfung fehlgeschlagen. Die bisherige Kartendatei bleibt erhalten. (${err.message.split('\n')[0]})`);
     return cards;
   } finally {
     fs.rmSync(tmp, { force: true });
