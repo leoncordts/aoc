@@ -337,7 +337,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                </>
             )}
             
-            <div className="rl-node-dialog-actions" style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
+            <div className={`rl-node-dialog-actions${nodeObj.type === 'safehouse' && !isCoop && isActive ? ' has-secondary' : ''}`} style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
               <button 
                 onClick={onClose} 
                 disabled={myNodeReady || isProcessing} 
@@ -650,6 +650,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const dragPointerRef = useRef(null);
   const dragPreviewRef = useRef(null);
   const [hoveredChipCard, setHoveredChipCard] = useState(null);
+  const [hoveredTileComparison, setHoveredTileComparison] = useState(null);
   const [glitchingSlots, setGlitchingSlots] = useState(new Set());
 
   useEffect(() => {
@@ -999,6 +1000,9 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     const isDragging = dragSource?.loc === loc && dragSource?.idx === idx && dragSource?.type === slotType;
     const isDropTarget = dropTarget === tileKey;
     const isGlitching = glitchingSlots.has(`${loc}-${slotType}-${idx}`);
+    const comparisonCard = isDropTarget && dragSource?.card && !(dragSource.loc === loc && dragSource.idx === idx && dragSource.type === slotType)
+      ? dragSource.card
+      : hoveredTileComparison?.targetKey === tileKey ? hoveredTileComparison.comparisonCard : null;
     const label = card?.name
       ? `${card.name} · ${loc === 'bank' ? 'Vault-Karte' : slotType === 'effs' ? 'Taktik' : 'Run-Karte'}`
       : `Leerer ${loc === 'bank' ? 'Vault-' : 'Run-'}Slot`;
@@ -1006,8 +1010,50 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     const openCard = () => {
       if (!card) return;
       setSwapSource(null);
+      setHoveredTileComparison(null);
       setInspectDockCard({ card, label, loc, type: slotType });
       playSound('click');
+    };
+
+    const handleDockHoverMove = event => {
+      if (dragSource || !card) return;
+      const row = event.currentTarget.parentElement;
+      if (!row) return;
+      const candidates = Array.from(row.querySelectorAll(':scope > .rl-map-card-tile'))
+        .filter(tile => tile !== event.currentTarget && tile.dataset.dockLocked !== 'true')
+        .map(tile => {
+          const rect = tile.getBoundingClientRect();
+          const containsPointer = event.clientX >= rect.left && event.clientX <= rect.right
+            && event.clientY >= rect.top && event.clientY <= rect.bottom;
+          const distance = Math.hypot((rect.left + rect.right) / 2 - event.clientX, (rect.top + rect.bottom) / 2 - event.clientY);
+          return { tile, containsPointer, distance };
+        })
+        .filter(candidate => candidate.containsPointer)
+        .sort((first, second) => first.distance - second.distance);
+      const targetTile = candidates[0]?.tile;
+
+      if (!targetTile) {
+        setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
+        return;
+      }
+
+      const targetLoc = targetTile.dataset.dockLoc;
+      const targetType = targetTile.dataset.dockType;
+      const targetIdx = Number(targetTile.dataset.dockIdx);
+      const targetCard = targetLoc === 'bank' ? bank[targetIdx] : runDeck?.[targetType]?.[targetIdx];
+      if (!targetCard) {
+        setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
+        return;
+      }
+
+      const targetKey = `${targetLoc}-${targetType}-${targetIdx}`;
+      setHoveredTileComparison(previous => previous?.sourceKey === tileKey && previous?.targetKey === targetKey
+        ? previous
+        : { sourceKey: tileKey, targetKey, comparisonCard: card });
+    };
+
+    const clearDockHoverComparison = () => {
+      setHoveredTileComparison(previous => previous?.sourceKey === tileKey ? null : previous);
     };
 
     return (
@@ -1024,7 +1070,12 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         aria-grabbed={isDragging || undefined}
         title={card ? `${label} · anklicken für Vollansicht${locked ? ' · geschützt' : ' · ziehen zum Verschieben'}` : label}
         draggable={false}
-        onPointerDown={(event) => handleDockPointerStart(event, card, loc, slotType, idx, locked)}
+        onPointerDown={(event) => {
+          setHoveredTileComparison(null);
+          handleDockPointerStart(event, card, loc, slotType, idx, locked);
+        }}
+        onPointerMove={handleDockHoverMove}
+        onPointerLeave={clearDockHoverComparison}
         onClick={(e) => {
           e.stopPropagation();
           if (suppressDockClickRef.current) return;
@@ -1037,12 +1088,19 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           }
         }}
       >
-        {card ? <Card card={card} context="deck" disableLongPress /> : (
+        {card ? (
+          <Card
+            card={card}
+            context="deck"
+            disableLongPress
+            comparisonCard={comparisonCard}
+          />
+        ) : (
           <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
         )}
       </div>
     );
-  }, [swapSource, dragSource, dropTarget, glitchingSlots, handleDockPointerStart]);
+  }, [swapSource, dragSource, dropTarget, glitchingSlots, hoveredTileComparison, bank, runDeck, handleDockPointerStart]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];

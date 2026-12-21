@@ -110,6 +110,7 @@ const Card = memo(function Card({
   highlightSynergyStat = null,
   lockedStat          = null,
   activeFactions      = [],
+  comparisonCard      = null,
   isEffectSynergyHint = false,
   isSynergyHint       = false,
   forceArtOnly        = false,  
@@ -653,15 +654,25 @@ const Card = memo(function Card({
                         // Eine Rechnung für alles: dieselbe wie im Kampf (combatEngine).
                         const breakdown = getCombatValueBreakdown({ card, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs });
                         const val = breakdown.total;
+                        const comparisonValue = comparisonCard
+                          ? getCombatValueBreakdown({ card: comparisonCard, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs }).total
+                          : null;
+                        const comparisonDelta = comparisonValue == null ? 0 : val - comparisonValue;
+                        const comparisonDirection = Math.sign(comparisonDelta);
+                        const comparisonColor = comparisonDirection > 0 ? 'var(--win)' : comparisonDirection < 0 ? 'var(--lose)' : null;
                         const isBoosted = breakdown.bonus > 0;
                         const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
                         const isSelected    = curCategory === k;
                         const isLocked      = lockedStat  === k;
                         const selectedClass = isSelected ? (isPlayerTurn ? 'selected-player' : 'selected-ai') : '';
-                        const statStyle     = { color: isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff') };
+                        const statStyle     = { color: comparisonColor || (isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff')) };
 
-                        const fillPct  = Math.min(100, Math.max(0, val));
+                        const barScale = comparisonValue == null ? 100 : Math.max(100, val, comparisonValue);
+                        const fillPct  = Math.min(100, Math.max(0, (val / barScale) * 100));
+                        const comparisonFillPct = comparisonValue == null
+                          ? null
+                          : Math.min(100, Math.max(0, (comparisonValue / barScale) * 100));
                         const barColor = isCrisisAffected ? 'var(--lose)' : themeColor;
                         
                         const isLeftColumn = STAT_KEYS.indexOf(k) % 2 === 0;
@@ -685,7 +696,7 @@ const Card = memo(function Card({
                         return (
                           <div
                             key={k}
-                            className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}`}
+                            className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}${comparisonDirection > 0 ? ' is-comparison-better' : comparisonDirection < 0 ? ' is-comparison-worse' : ''}`}
                             aria-pressed={isSelected}
                             role={onStatClick ? 'button' : undefined}
                             tabIndex={onStatClick && !isLocked ? 0 : undefined}
@@ -749,12 +760,28 @@ const Card = memo(function Card({
                                    onMouseLeave={breakdownTooltip ? () => setPortalTooltip(null) : undefined}>
                                   {val}
                                 </b>
+                                {comparisonDirection !== 0 && (
+                                  <span
+                                    className="card-stat-comparison-delta mono"
+                                    aria-label={`${Math.abs(comparisonDelta)} ${comparisonDirection > 0 ? 'höher' : 'niedriger'} als die Vergleichskarte`}
+                                    style={{ color: comparisonColor, fontSize: '0.62em', fontWeight: 800, lineHeight: 1, whiteSpace: 'nowrap' }}
+                                  >
+                                    {comparisonDelta > 0 ? '+' : '−'}{Math.abs(comparisonDelta)}
+                                  </span>
+                                )}
                               </div>
                             </div>
-                            <div className="stat-bar-bg" style={{ opacity: isLocked ? 0.3 : 1 }}>
+                            <div className="stat-bar-bg" style={{ opacity: isLocked ? 0.3 : 1, position: 'relative' }}>
                               <div className="stat-bar-fill"
-                                style={{ width:`${fillPct}%`, background:barColor, boxShadow:val >= 70 ? `0 0 5px ${barColor}` : 'none' }}
+                                style={{ width:`${fillPct}%`, background:comparisonColor || barColor, boxShadow:val >= 70 ? `0 0 5px ${comparisonColor || barColor}` : 'none' }}
                               />
+                              {comparisonDirection !== 0 && (
+                                <span
+                                  className="stat-bar-comparison-marker"
+                                  aria-hidden="true"
+                                  style={{ left: `${comparisonFillPct}%` }}
+                                />
+                              )}
                             </div>
                           </div>
                         );

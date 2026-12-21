@@ -311,6 +311,28 @@
   box-shadow: none !important;
 }
 
+.character-card-overhaul .card-stat.is-comparison-better {
+  border-color: rgba(0, 255, 112, 0.55) !important;
+  background: rgba(0, 255, 112, 0.09) !important;
+}
+
+.character-card-overhaul .card-stat.is-comparison-worse {
+  border-color: rgba(255, 64, 82, 0.55) !important;
+  background: rgba(255, 64, 82, 0.09) !important;
+}
+
+.character-card-overhaul .stat-bar-comparison-marker {
+  position: absolute;
+  z-index: 2;
+  top: -3px;
+  width: 2px;
+  height: 8px;
+  transform: translateX(-1px);
+  background: #f3f0e7;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
 .character-card-overhaul .card-stat.selected-player .stat-bar-bg,
 .character-card-overhaul .card-stat.selected-ai .stat-bar-bg {
   background: rgba(5, 6, 7, 0.22) !important;
