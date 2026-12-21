@@ -1549,7 +1549,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                  animation: 'modalScaleIn 0.2s ease-out forwards', pointerEvents: 'none'
                }}>
                  <div style={{ transform: 'scale(0.833)', transformOrigin: 'top left', width: '360px', height: '504px', boxShadow: '0 0 50px rgba(0,0,0,0.9)' }}>
-                    <Card card={hoveredChipCard} context="lexicon" />
+                    <Card card={hoveredChipCard} context="lexicon" showLevel />
                  </div>
                  <div style={{ position: 'absolute', inset: -20, background: 'radial-gradient(circle, rgba(0,229,255,0.15) 0%, transparent 70%)', zIndex: -1 }} />
                </div>
@@ -2025,7 +2025,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               </button>
             </header>
             <div className="rl-card-inspect-art">
-              <Card card={inspectDockCard.card} context="lexicon" disableLongPress isInspecting />
+              <Card card={inspectDockCard.card} context="lexicon" showLevel disableLongPress isInspecting />
             </div>
             <footer className="rl-card-inspect-footer">KLICK AUF DIE KARTE · FULL ART / KARTENSEITE</footer>
           </section>

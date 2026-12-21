@@ -1,3 +1,4 @@
+import process from 'node:process';
 import { expect, test } from '@playwright/test';
 
 const viewports = [
@@ -103,12 +104,16 @@ for (const viewport of viewports) {
       await page.locator('.run-setup-primary').click();
       await expect(page.locator('.roguelike-map-screen .map-network')).toBeVisible();
       const runCard = page.locator('.rl-map-card-tile').first();
+      await expect(runCard.locator('.level-badge')).toBeVisible();
       const cardSize = await runCard.boundingBox();
       expect(cardSize).not.toBeNull();
       expect(cardSize.width).toBeGreaterThanOrEqual(64);
       await runCard.hover();
       await expect.poll(() => runCard.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(cardSize.width * 1.4);
       await capture(page, testInfo, '15-run-map');
+      await runCard.click();
+      await expect(page.locator('.rl-card-inspect-art .level-badge')).toHaveCSS('opacity', '1');
+      await page.getByRole('button', { name: 'Kartenansicht schließen' }).click();
 
       const firstNode = page.getByRole('button', { name: /^Node 1 ·/ });
       await expectInViewport(firstNode, viewport);
@@ -151,6 +156,34 @@ for (const viewport of viewports) {
       await capture(page, testInfo, '09-primitives');
     });
 
+    test('Apex wordmarks sit at the foot of the archive portraits', async ({ page }, testInfo) => {
+      await seedAgent(page);
+      await page.goto('/');
+      await page.getByRole('button', { name: /ohne prolog ins menü/i }).click();
+      await page.getByRole('button', { name: 'ARSENAL', exact: true }).click();
+      await page.getByRole('button', { name: /KARTENARCHIV/ }).click();
+      const cards = page.locator('.card-grid .card-art-only.type-apex');
+      await expect(cards.first().locator('.apex-fullart-wordmark')).toBeVisible();
+      const levels = page.locator('.card-grid .level-badge');
+      await expect(levels).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      await capture(page, testInfo, '18-apex-archive');
+      for (const card of await cards.all()) {
+        const face = await card.boundingBox();
+        const label = await card.locator('.apex-fullart-wordmark span').boundingBox();
+        // Reserve the bottom strip for the “Nicht im Besitz” overlay.
+        expect(label.y - face.y).toBeGreaterThan(face.height * 0.75);
+        expect(label.y + label.height - face.y).toBeLessThan(face.height * 0.94);
+      }
+      const apex = page.locator('.card-grid .type-apex').first();
+      await apex.click();
+      await expect(apex.locator('.apex-fullart-wordmark')).toHaveCount(0);
+      await expect(levels).toHaveCount(0);
+      await page.locator('.lex-screen .top-bar').getByText('TAKTIKEN', { exact: true }).click();
+      await expect(page.locator('.card-grid .gti-label').first()).toHaveText('KOSTEN');
+      await expect(levels).toHaveCount(0);
+    });
+
     test('collection and career screens fit the desktop viewport', async ({ page }, testInfo) => {
       test.setTimeout(60_000);
       await seedAgent(page);
@@ -159,6 +192,7 @@ for (const viewport of viewports) {
       await page.getByRole('button', { name: 'ARSENAL', exact: true }).click();
       await page.getByRole('button', { name: /DECKS & UPGRADES/ }).click();
       await expect(page.locator('.inv-screen')).toBeVisible();
+      await expect(page.locator('.inv-screen .level-badge').first()).toBeVisible();
       await capture(page, testInfo, '11-inventory');
       await page.locator('.game-shell-back').click();
       await page.getByRole('button', { name: /MARKT/ }).click();
@@ -174,6 +208,7 @@ for (const viewport of viewports) {
         await page.getByRole('button', { name: 'SOFORT AUFDECKEN' }).click();
       }
       await expect(page.locator('.reveal-container .pulled-card-wrapper')).toHaveCount(3, { timeout: 5000 });
+      await expect(page.locator('.reveal-container .level-badge')).toHaveCount(0);
       await expectInViewport(page.getByRole('button', { name: 'ÜBERNEHMEN' }), viewport);
       await capture(page, testInfo, '17-pack-reveal');
       await page.getByRole('button', { name: 'ÜBERNEHMEN' }).click();

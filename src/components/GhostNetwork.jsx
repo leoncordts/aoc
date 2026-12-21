@@ -388,9 +388,8 @@ export default function GhostNetwork({ session, isOpen, onClose, onInvite, onLog
                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '15px' }}>
                  {(inspectedUser.inventory || []).sort((a,b) => (b.gti||0) - (a.gti||0)).map((card, i) => (
                     <div key={i} style={{ position: 'relative', overflow: 'hidden', border: '1px solid #222', background: '#050508', aspectRatio: '5/7' }}>
-                      <div className="mono" style={{ position: 'absolute', top: 2, right: 4, zIndex: 10, fontSize: '0.75rem', color: '#fff', textShadow: '0 0 5px #000' }}>LVL {card.level || 1}</div>
                       <div style={{ transform: 'scale(0.33)', transformOrigin: 'top left', pointerEvents: 'none', width: '360px', height: '504px' }}>
-                        <Card card={card} context="inventory" />
+                        <Card card={card} context="inventory" showLevel={false} />
                       </div>
                     </div>
                  ))}
