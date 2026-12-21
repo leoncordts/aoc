@@ -156,7 +156,7 @@ for (const viewport of viewports) {
       await capture(page, testInfo, '09-primitives');
     });
 
-    test('Apex wordmarks sit at the foot of the archive portraits', async ({ page }, testInfo) => {
+    test('archive greys out missing cards and keeps Apex wordmarks below portraits', async ({ page }, testInfo) => {
       await seedAgent(page);
       await page.goto('/');
       await page.getByRole('button', { name: /ohne prolog ins menü/i }).click();
@@ -175,12 +175,23 @@ for (const viewport of viewports) {
         expect(label.y - face.y).toBeGreaterThan(face.height * 0.75);
         expect(label.y + label.height - face.y).toBeLessThan(face.height * 0.94);
       }
-      const apex = page.locator('.card-grid .type-apex').first();
-      await apex.click();
-      await expect(apex.locator('.apex-fullart-wordmark')).toHaveCount(0);
+      const owned = page.locator('.card-grid-cell:not(.card-unowned)').first();
+      const missing = page.locator('.card-unowned:has(.edge-apex)').first();
+      await expect(owned).toHaveCSS('filter', 'none');
+      await expect(missing).toHaveCSS('filter', 'grayscale(1)');
+      await missing.hover();
+      await expect(missing).toHaveCSS('filter', 'grayscale(1)');
+      await missing.click();
+      await expect(missing.locator('.apex-fullart-wordmark')).toHaveCount(0);
+      await expect(missing).toHaveCSS('filter', 'grayscale(1)');
       await expect(levels).toHaveCount(0);
+      await missing.click();
+      await expect(missing.locator('.card-back')).toBeVisible();
+      await expect(missing).toHaveCSS('filter', 'grayscale(1)');
       await page.locator('.lex-screen .top-bar').getByText('TAKTIKEN', { exact: true }).click();
       await expect(page.locator('.card-grid .gti-label').first()).toHaveText('KOSTEN');
+      await expect(page.locator('.card-grid .card-unowned').first()).toHaveCSS('filter', 'grayscale(1)');
+      await expect(owned).toHaveCSS('filter', 'none');
       await expect(levels).toHaveCount(0);
     });
 
