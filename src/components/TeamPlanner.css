@@ -338,7 +338,7 @@
 .team-planner__slot {
   position: relative;
   min-width: 0;
-  height: 137px;
+  height: 178px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -364,14 +364,36 @@
   box-shadow: inset 0 0 22px rgba(0, 229, 255, 0.04);
 }
 
+.team-planner__agent-slots .team-planner__slot.is-filled::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 8, 14, 0.04) 20%, rgba(4, 8, 14, 0.24) 54%, rgba(4, 8, 14, 0.96) 100%);
+  content: '';
+  pointer-events: none;
+}
+
+.team-planner__agent-slots .team-planner__slot-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 24%;
+  border: 0;
+  box-shadow: none;
+}
+
 .team-planner__slot-index {
   position: absolute;
   top: 7px;
   left: 7px;
   z-index: 2;
   color: rgba(255, 255, 255, 0.46);
-  font: 700 7px/1 'IBM Plex Mono', monospace;
-  letter-spacing: 0.6px;
+  font: 700 12px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.35px;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
 }
 
 .team-planner__slot-art {
@@ -385,13 +407,20 @@
 
 .team-planner__slot-name {
   width: 100%;
+  position: relative;
+  z-index: 2;
+  display: -webkit-box;
   overflow: hidden;
-  padding: 0 5px;
+  min-height: 38px;
+  padding: 7px 5px 6px;
   color: #eefaff;
-  font: 700 9px/1.1 'IBM Plex Mono', monospace;
+  background: rgba(3, 8, 15, 0.7);
+  font: 700 12px/1.15 'IBM Plex Mono', monospace;
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .team-planner__empty-mark {
@@ -432,23 +461,25 @@
 }
 
 .team-planner__tactic-slots .team-planner__slot {
-  height: 92px;
+  height: 112px;
   flex-direction: row;
   justify-content: flex-start;
-  padding: 8px 10px 8px 42px;
+  padding: 8px 10px 8px 14px;
   text-align: left;
 }
 
 .team-planner__tactic-slots .team-planner__slot-art {
-  width: 37px;
-  height: 54px;
+  width: 60px;
+  height: 86px;
   flex: 0 0 auto;
 }
 
 .team-planner__tactic-slots .team-planner__slot-name {
-  max-width: calc(100% - 44px);
+  max-width: calc(100% - 68px);
+  min-height: 0;
+  padding: 7px 6px;
+  background: transparent;
   text-align: left;
-  white-space: normal;
 }
 
 .team-planner__tactic-slots .team-planner__empty-mark {
@@ -908,13 +939,22 @@
     height: 117px;
   }
 
-  .team-planner__slot-art {
-    width: 39px;
-    height: 57px;
+  .team-planner__agent-slots .team-planner__slot {
+    height: 142px;
   }
 
-  .team-planner__slot-name {
-    font-size: 12px;
+  .team-planner__tactic-slots .team-planner__slot {
+    height: 104px;
+    padding-left: 8px;
+  }
+
+  .team-planner__tactic-slots .team-planner__slot-art {
+    width: 52px;
+    height: 76px;
+  }
+
+  .team-planner__tactic-slots .team-planner__slot-name {
+    max-width: calc(100% - 54px);
   }
 
   .team-planner__section-head--tactics {

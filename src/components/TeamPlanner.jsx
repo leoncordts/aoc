@@ -58,7 +58,7 @@ function CardPortrait({ card, className = '' }) {
 }
 
 function getCardLabel(card) {
-  return card?.title || card?.name || 'Unbekannte Karte';
+  return card?.name || card?.title || 'Unbekannte Karte';
 }
 
 export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
@@ -221,8 +221,8 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
         <span className="team-planner__slot-index">{label}</span>
         {card ? (
           <>
-            <CardPortrait card={card} className="team-planner__slot-art" />
-            <span className="team-planner__slot-name">{getCardLabel(card)}</span>
+            <CardPortrait card={card} className={`team-planner__slot-art${isTactic(card) ? ' is-tactic' : ' is-agent'}`} />
+            <span className="team-planner__slot-name" title={card.title || card.name}>{getCardLabel(card)}</span>
             <button type="button" className="team-planner__remove" onClick={() => removeSlot(type, index)} aria-label={`${card.name} aus dem Plan entfernen`}>×</button>
           </>
         ) : (
