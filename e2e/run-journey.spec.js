@@ -317,7 +317,12 @@ test('pack reveals count each pull in order and mark only the active team', asyn
   await page.goto('/');
   await openReward();
   const pulls = page.locator('.pack-pull');
-  await expect(pulls.locator('.pack-pull__result')).toHaveText(['Neu', '2. Exemplar', '2. Exemplar']);
+  await expect(pulls.locator('.pack-pull__result')).toHaveText(['Neu', 'Duplikat', 'Duplikat']);
+  await expect(pulls.nth(1).locator('.pack-pull__result')).toHaveAttribute('title', '2× in deiner Sammlung');
+  const freshArt = pulls.first().locator('.pulled-card-wrapper');
+  const glowOpacity = () => freshArt.evaluate(art => getComputedStyle(art, '::after').opacity);
+  await expect.poll(glowOpacity).toBe('1');
+  await expect(pulls.locator('[data-new-glow]')).toHaveCount(1);
   await expect(pulls.nth(0).locator('.team-plan-mark')).toBeVisible();
   await expect(pulls.nth(1).locator('.team-plan-mark')).toBeVisible();
   await expect(pulls.nth(2).locator('.team-plan-mark')).toHaveCount(0);
@@ -335,6 +340,12 @@ test('pack reveals count each pull in order and mark only the active team', asyn
   expect(mark.x + mark.width).toBeLessThanOrEqual(score.x + 1);
   if (process.env.UI_CAPTURE === '1') await page.screenshot({ path: testInfo.outputPath('pack-status-mobile.png') });
   await page.setViewportSize(desktop);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await freshArt.hover();
+  await expect.poll(glowOpacity).toBe('0');
+  await page.mouse.move(0, 0);
+  await expect.poll(glowOpacity).toBe('0');
+  await expect(pulls.first().locator('.pack-pull__result')).toHaveText('Neu');
   await page.getByRole('button', { name: 'ÜBERNEHMEN' }).click();
   await page.evaluate(() => {
     const library = JSON.parse(localStorage.getItem('aoc_team_library_v1'));
@@ -343,7 +354,9 @@ test('pack reveals count each pull in order and mark only the active team', asyn
   });
   await page.reload();
   await openReward();
-  await expect(pulls.locator('.pack-pull__result')).toHaveText(['3. Exemplar']);
+  await expect(pulls.locator('.pack-pull__result')).toHaveText(['Duplikat']);
+  await expect(pulls.locator('.pack-pull__result')).toHaveAttribute('title', '3× in deiner Sammlung');
+  await expect(pulls.locator('[data-new-glow]')).toHaveCount(0);
   await expect(pulls.locator('.team-plan-mark')).toHaveCount(0);
 });
 

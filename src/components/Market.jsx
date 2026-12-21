@@ -6,6 +6,33 @@ import cardsData from '../data/cards.json';
 import { playSound } from '../logic/audio';
 import './MarketPacks.css';
 
+function PackPull({ card, owned, planned, index }) {
+  const [seen, setSeen] = useState(false);
+  const dismissGlow = card.isNew && !seen ? () => setSeen(true) : undefined;
+
+  return (
+    <div className="pack-pull">
+      <div
+        className="pulled-card-wrapper"
+        style={{ animationDelay: `${index * 0.12}s` }}
+        data-new-glow={card.isNew ? !seen : undefined}
+        onPointerMove={dismissGlow && (event => { if (event.pointerType !== 'touch') dismissGlow(); })}
+        onClickCapture={dismissGlow}
+        onFocus={dismissGlow}
+      >
+        <Card card={card} context="reveal" />
+        {planned && <TeamPlanMark />}
+      </div>
+      <span className={`pack-pull__result${card.isNew ? ' is-new' : ''}`}
+        title={card.isNew ? undefined : `${owned}× in deiner Sammlung`}>
+        {card.isNew
+          ? <><Sparkles size={15} aria-hidden="true" />Neu</>
+          : <><Layers2 size={15} aria-hidden="true" />Duplikat</>}
+      </span>
+    </div>
+  );
+}
+
 export default function Market({ 
   credits, 
   username,
@@ -335,17 +362,7 @@ export default function Market({
             gap: '2vw', width: '100%', maxWidth: '1800px', marginBottom: '40px', flexShrink: 0 
           }}>
             {pulledCards.map(({ card, owned }, index) => (
-              <div className="pack-pull" key={index}>
-                <div className="pulled-card-wrapper" style={{ animationDelay: `${index * 0.12}s` }}>
-                  <Card card={card} context="reveal" />
-                  {plannedNames.has(card.name) && <TeamPlanMark />}
-                </div>
-                <span className={`pack-pull__result${card.isNew ? ' is-new' : ''}`}>
-                  {card.isNew
-                    ? <><Sparkles size={15} aria-hidden="true" />Neu</>
-                    : <><Layers2 size={15} aria-hidden="true" />{owned}. Exemplar</>}
-                </span>
-              </div>
+              <PackPull key={index} card={card} owned={owned} index={index} planned={plannedNames.has(card.name)} />
             ))}
           </div>
           <button className="menu-btn btn-primary" style={{ flexShrink: 0, marginTop: '10px', maxWidth: '300px', zIndex: 100, padding: '15px 40px' }} onClick={closeReveal}>ÜBERNEHMEN</button>
