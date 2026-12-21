@@ -1,5 +1,6 @@
 // src/components/MatchEngine.jsx
 import React, { useState, useEffect, useMemo } from 'react';
+import ClashRecap from './ClashRecap';
 import Card, { CAT_CONFIG, getRarityClass, getFactionIcon } from './Card';
 import cardsData from '../data/cards.json'; // NEU: Import für den Random-Pool
 import {
@@ -928,14 +929,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       const breakdown = clashData.damageBreakdown;
       const modifiers = [];
-      if (breakdown?.afterAllIn > breakdown?.baseDamage) modifiers.push('modifier-allin');
-      if (breakdown?.afterCrisis > breakdown?.afterAllIn) modifiers.push('modifier-crisis');
+      if (breakdown?.damage && breakdown.afterAllIn !== breakdown.baseDamage) modifiers.push('modifier-allin');
+      if (breakdown?.damage && breakdown.afterCrisis !== breakdown.afterAllIn) modifiers.push('modifier-crisis');
       const phases = [
         ['impact', 400],
         ['difference', 250],
-        ['base', 560],
-        ...modifiers.map(phase => [phase, 520]),
-        ...(breakdown?.margin > 0 ? [['defense', 560]] : []),
+        ['base', 820],
+        ...modifiers.map(phase => [phase, 740]),
+        ...(breakdown?.margin > 0 ? [['defense', 740]] : []),
       ];
       const timers = [];
       let delay = 0;
@@ -949,7 +950,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       timers.push(setTimeout(() => {
         setClashPhase('resolved');
         setClashAnim(true);
-      }, delay + 420));
+      }, delay + 780));
 
       return () => timers.forEach(clearTimeout);
     } else {
@@ -1805,6 +1806,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   
   // FIX: Im Co-Op Modus (gegen KI) darf man SOFORT blocken, man muss nicht auf Remote-Daten warten!
   const canDefend = (!isOnline || isCoop) ? true : (remoteActionData !== null);
+
+  // The last hit can deal more damage than the HP remaining on the bar.
+  const playerHpLost = clashData && Math.floor(clashData.oldPHP) - Math.floor(clashData.newPHP);
+  const enemyHpLost = clashData && Math.floor(clashData.oldAHP) - Math.floor(clashData.newAHP);
 
   let localWins = false;
   let remoteWins = false;
@@ -3164,9 +3169,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     {isCoop ? 'TEAM HP' : 'DU'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    {clashAnim && (clashData.dmgP + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgP || 0), 0) || 0) : 0)) > 0 && (
+                    {clashAnim && playerHpLost > 0 && (
                       <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
-                        -{clashData.dmgP + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgP || 0), 0) || 0) : 0)}
+                        -{playerHpLost}
                       </span>
                     )}
                     <b className="mono clash-hp-value clash-hp-value--player" style={{
@@ -3234,9 +3239,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     {isCoop ? 'BOSS HP' : 'GEGNER'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    {clashAnim && (clashData.dmgA + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgA || 0), 0) || 0) : 0)) > 0 && (
+                    {clashAnim && enemyHpLost > 0 && (
                       <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
-                        -{clashData.dmgA + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgA || 0), 0) || 0) : 0)}
+                        -{enemyHpLost}
                       </span>
                     )}
                     <b className="mono clash-hp-value clash-hp-value--enemy" style={{ fontSize: '2rem', color: 'var(--lose)', textShadow: '0 0 20px var(--lose)', letterSpacing: '2px', lineHeight: '1' }}>
@@ -3314,7 +3319,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               <div className={`clash-flight-layer clash-flight-layer--${clashPhase}`} aria-hidden="true">
                 {clashFloaters.map(floater => {
                   const playerValue = floater.side === 'player';
-                  const isAttacker = (playerValue ? clashData.pV : clashData.aV) === clashData.damageBreakdown?.attacker;
+                  const isAttacker = !['BLOCK', 'KONTER'].includes(playerValue ? clashData.pAct : clashData.aAct);
                   const value = playerValue ? clashData.pV : clashData.aV;
                   const Icon = isAttacker ? Sword : Shield;
                   return (
@@ -3470,9 +3475,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                 {(() => {
                   const damageBreakdown = clashData.damageBreakdown;
-                  const attackerIsPlayer = damageBreakdown?.attacker === clashData.pV;
-                  const attacker = attackerIsPlayer ? clashData.pV : clashData.aV;
-                  const defender = attackerIsPlayer ? clashData.aV : clashData.pV;
+                  const defense = [clashData.pAct, clashData.aAct].includes('KONTER') ? 'Konter' : 'Block';
                   const baseRow = damageBreakdown?.rows?.find(row => row.key === 'base');
                   const modifierRow = clashPhase === 'modifier-allin'
                     ? damageBreakdown?.rows?.find(row => row.key === 'allin')
@@ -3482,21 +3485,24 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   const defenseRow = damageBreakdown?.rows?.find(row => row.key === 'defense');
                   const currentModifier = modifierRow?.parts?.find(part => part.tone === 'modifier')?.value;
                   const currentModifierLabel = clashPhase === 'modifier-allin' ? 'ALL-IN' : 'KRISE';
-                  const showDifference = clashPhase === 'difference';
+                  const showDifference = clashPhase === 'difference' && damageBreakdown;
                   const showBase = clashPhase === 'base';
                   const showModifier = Boolean(modifierRow);
                   const showDefense = clashPhase === 'defense' && damageBreakdown?.margin > 0;
                   const showStep = showDifference || showBase || showModifier || showDefense;
 
                   return (
-                    <div className={`clash-versus clash-versus--animated ${showStep ? 'has-step' : ''}`} aria-live="polite" aria-atomic="true">
+                    <div className={`clash-versus clash-versus--animated ${showStep ? 'has-step' : ''}`} data-margin={Math.sign(damageBreakdown?.margin ?? 0)} aria-live="polite" aria-atomic="true">
+                      {clashPhase === 'resolved' && !isCoop && (
+                        <ClashRecap clash={clashData} defense={defense} hpLost={playerHpLost || enemyHpLost} />
+                      )}
                       {showDifference && (
                         <div className="clash-step clash-step--difference">
                           <div className="clash-step__label">WERTUNG</div>
                           <div className="clash-step__comparison mono">
-                            <span className="clash-step__attack"><Sword aria-hidden="true" />{attacker}</span>
+                            <span className="clash-step__attack">{damageBreakdown.attacker}<Sword aria-hidden="true" /></span>
                             <span className="clash-step__operator">−</span>
-                            <span className="clash-step__block"><Shield aria-hidden="true" />{defender}</span>
+                            <span className="clash-step__block">{damageBreakdown.defender}<Shield aria-hidden="true" /></span>
                           </div>
                           <div className="clash-step__margin mono">
                             {damageBreakdown.margin > 0 ? '+' : ''}{damageBreakdown.margin}
@@ -3505,16 +3511,22 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                         </div>
                       )}
 
-                      {showBase && baseRow && (
+                      {showBase && baseRow && !damageBreakdown.damage && (
+                        <div className="clash-step">
+                          <div className="clash-step__label">{damageBreakdown.margin === 0 ? 'GLEICHSTAND' : 'BLOCK HÄLT'}</div>
+                          <div className="clash-step__formula mono"><strong>0 HP</strong></div>
+                        </div>
+                      )}
+                      {showBase && baseRow && damageBreakdown.damage > 0 && (
                         <div className="clash-step clash-step--base">
                           <div className="clash-step__label">GRUNDSCHADEN</div>
                           <div className="clash-step__formula mono">
-                            {damageBreakdown.gap <= 20 ? (
+                            {baseRow.parts.length === 3 ? (
                               <>
                                 <span>{baseRow.parts[0]?.value}</span>
                                 <small>BASIS</small>
                                 <span className="clash-step__operator">+</span>
-                                <span className="clash-step__attack">{damageBreakdown.gap}</span>
+                                <span className="clash-step__term--advantage">{damageBreakdown.gap}</span>
                                 <small>VORTEIL</small>
                               </>
                             ) : baseRow.parts.map((part, index) => (
@@ -3541,7 +3553,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                       {showDefense && (
                         <div className="clash-step clash-step--defense">
-                          <div className="clash-step__label">BLOCK</div>
+                          <div className="clash-step__label">{defense.toUpperCase()}</div>
                           <div className="clash-step__formula mono">
                             <span>{damageBreakdown.afterCrisis}</span>
                             <span className="clash-step__operator">−</span>
