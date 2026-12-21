@@ -29,6 +29,8 @@ import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
 import { getCardImageName, getPortraitName } from './logic/imageNames';
 import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, uniqueCards } from './logic/retiredCards';
 import { getTacticCost } from './logic/combatEngine';
+import { isCardInTeamPlan, loadTeamPlan } from './logic/teamPlan.js';
+import TeamPlanMark from './components/TeamPlanMark';
 import { upgradeExistingRunCard } from './logic/runCardRewards.js';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode, routeToLegacyView } from './logic/navigation';
@@ -159,6 +161,12 @@ const defaultStarterEffs = cardsData.effects ? [...cardsData.effects].slice(0, 3
 const canonicalCards = [...cardsData.characters, ...(cardsData.effects || [])];
 const canonicalById = new Map(canonicalCards.map(card => [String(card.id), card]));
 const canonicalByName = new Map(canonicalCards.map(card => [card.name, card]));
+function plannedCardNames(run) {
+  if (!run) return new Set();
+  const plan = loadTeamPlan(run);
+  const candidates = [...canonicalCards, ...(run.runDeck?.chars || []), ...(run.runDeck?.effs || [])];
+  return new Set(candidates.filter(card => isCardInTeamPlan(plan, card)).map(card => card.name));
+}
 const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
   if (!savedCard) return null;
   const replacementId = RETIRED_CARD_IDS.get(String(savedCard.id)) || RETIRED_CARD_NAMES.get(savedCard.name);
@@ -173,6 +181,35 @@ const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
     sp: savedCard.sp || 0,
   };
 };
+function restoreCollection(saved, decks = []) {
+  const copies = [];
+  const references = [];
+  const strongest = new Map();
+  for (const card of saved.filter(Boolean)) {
+    const restored = rehydrateCard(card);
+    if (RETIRED_CARD_IDS.has(String(card.id)) || RETIRED_CARD_NAMES.has(card.name)) {
+      references.push(restored);
+      continue;
+    }
+    const index = copies.push(restored) - 1;
+    const previous = copies[strongest.get(restored.name)];
+    if (!previous || restored.level > previous.level) strongest.set(restored.name, index);
+  }
+
+  // A retired printing or a deck entry refers to an owned copy.
+  for (const deck of decks) {
+    references.push(...[...(deck.chars || []), ...(deck.effs || [])].map(card => rehydrateCard(card)));
+  }
+  for (const card of references.filter(Boolean)) {
+    const index = strongest.get(card.name);
+    if (index === undefined) {
+      strongest.set(card.name, copies.push(card) - 1);
+    } else if (card.level > copies[index].level) {
+      copies[index] = { ...card, isNew: copies[index].isNew };
+    }
+  }
+  return copies;
+}
 const rehydrateDeck = deck => ({
   ...deck,
   chars: uniqueCards((deck?.chars || []).map(card => rehydrateCard(card))),
@@ -389,18 +426,16 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
              <div className="mono" style={{ fontSize: '1.2rem', color: color, marginBottom: '25px', letterSpacing: '4px', textShadow: `0 0 15px ${color}` }}>
                LEGACY ASSET ERHALTEN
              </div>
-             <div style={{ width: '342px', height: '478px', borderRadius: '12px', boxShadow: `0 0 50px ${color}88` }}>
+             <div style={{ position: 'relative', width: '342px', height: '478px', borderRadius: '12px', boxShadow: `0 0 50px ${color}88` }}>
                <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                 <Card card={rewardCard} context="hand" />
+                 <Card card={rewardCard} context="draft" />
                </div>
+               {plannedCardNames(roguelikeRun).has(rewardCard.name) && <TeamPlanMark />}
              </div>
              {pendingUpdates.duplicateUpgrade ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', marginTop: '28px', width: '100%', maxWidth: '560px', textAlign: 'center' }}>
                    <div className="mono" style={{ color: '#62efff', fontSize: '1rem', fontWeight: 900, letterSpacing: '2px', textShadow: '0 0 14px rgba(0,229,255,0.5)' }}>
-                     DUPLIKAT → UPGRADE AUF LEVEL {rewardCard.level || 2}
-                   </div>
-                   <div className="mono" style={{ color: 'rgba(255,255,255,0.52)', fontSize: '0.8rem', lineHeight: 1.6 }}>
-                     Diese Karte ist bereits {pendingUpdates.duplicateUpgrade === 'vault' ? 'im Vault' : 'im Squad'}. Sie wurde dort aufgewertet und wird nicht doppelt hinzugefügt.
+                     {pendingUpdates.duplicateUpgrade === 'vault' ? 'Vault' : 'Squad'} · Level {rewardCard.level || 2} erreicht
                    </div>
                    <button className="menu-btn" style={{ minWidth: '260px', borderColor: '#62efff', color: '#8bf6ff', padding: '15px 20px', fontWeight: 'bold' }} onClick={() => {
                       playSound('upgrade');
@@ -754,33 +789,10 @@ export default function App() {
   const [inventory, setInventory] = useState(() => {
     const savedInv = localStorage.getItem('aoc_inventory');
     if (savedInv !== null) {
-      let parsedInv = safeParseJSON(savedInv, []);
+      const parsedInv = safeParseJSON(savedInv, []);
       if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
-      
-      parsedInv = uniqueCards(parsedInv.map(savedCard => rehydrateCard(savedCard)));
-
-      const savedDecks = localStorage.getItem('aoc_decks');
-      if (savedDecks) {
-        const parsedDecks = safeParseJSON(savedDecks, []);
-        
-        // FIX: Verwandle das Inventar in eine Map für perfekten Level-Vergleich
-        const invMap = new Map(parsedInv.map(c => [c.name, c]));
-        
-        parsedDecks.forEach(d => {
-          [...(d.chars || []), ...(d.effs || [])].forEach(deckCard => {
-            const restoredCard = rehydrateCard(deckCard);
-            if (!restoredCard) return;
-            const poolCard = invMap.get(restoredCard.name);
-            
-            // Wenn die Karte im Deck ein HÖHERES Level hat, überschreiben!
-            if (!poolCard || (deckCard.level || 1) > (poolCard.level || 1)) {
-              invMap.set(restoredCard.name, { ...restoredCard, isNew: false });
-            }
-          });
-        });
-        return Array.from(invMap.values());
-      }
-      return parsedInv;
+      const savedDecks = safeParseJSON(localStorage.getItem('aoc_decks'), []);
+      return restoreCollection(parsedInv, Array.isArray(savedDecks) ? savedDecks : []);
     }
     return [
       ...defaultStarterChars.map(c => ({ ...c, level: 1, isNew: false })),
@@ -1240,12 +1252,7 @@ export default function App() {
         const allBaseCards = [...cardsData.characters, ...(cardsData.effects || [])];
 
         if (p.inventory?.length) {
-          const syncedInv = uniqueCards(p.inventory.map(savedCard => {
-            if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
-            const baseCard = allBaseCards.find(c => c.name === savedCard.name);
-            // Falls die Karte in der JSON existiert, überschreibe Stats, behalte Level/SP
-            return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-          }));
+          const syncedInv = restoreCollection(p.inventory);
           setInventory(syncedInv);
           localStorage.setItem('aoc_inventory', JSON.stringify(syncedInv));
         }
@@ -1308,7 +1315,7 @@ export default function App() {
         }
 
         localStorage.setItem('aoc_credits', (p.credits || 500).toString());
-        localStorage.setItem('aoc_inventory', JSON.stringify(p.inventory || []));
+        if (!p.inventory?.length) localStorage.setItem('aoc_inventory', '[]');
         localStorage.setItem('aoc_decks', JSON.stringify(p.decks || []));
         localStorage.setItem('aoc_avatar', JSON.stringify(p.avatar_card || null));
         localStorage.setItem('aoc_all_runs', JSON.stringify(p.active_run ? (p.active_run.solo !== undefined ? p.active_run : { solo: p.active_run }) : { solo: null }));
@@ -2145,11 +2152,7 @@ export default function App() {
         if (pool.length === 0) pool = allPool.filter(c => c.type === 'std');
         const picked = pool[Math.floor(lootRandom() * pool.length)];
 
-        lootedCards.push({
-          ...picked, 
-          level: 1, 
-          isNew: !inventory.some(inv => inv.name === picked.name)
-        });
+        lootedCards.push({ ...picked, level: 1 });
       }
     }
 
@@ -3926,6 +3929,7 @@ export default function App() {
           onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }} 
           onPackBought={() => { handleMissionProgress('buy_pack', 1); handleStatUpdate('packsOpened', 1); }} 
           onCreditGain={handleCreditGain} 
+          plannedNames={plannedCardNames(roguelikeRun)}
           rewardPacks={rewardPacks}
           setRewardPacks={setRewardPacks}
         /> 

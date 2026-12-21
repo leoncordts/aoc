@@ -309,7 +309,8 @@ const Card = memo(function Card({
     : rarityClass === 'rarity-rare'      ? 'edge-rare'
     : 'edge-common';
 
-  const newClass   = card.isNew ? 'is-new-glow' : '';
+  const showNewTag = card.isNew && context !== 'reveal' && context !== 'draft';
+  const newClass   = showNewTag ? 'is-new-glow' : '';
   
   // Dynamische Level-Farben: 2=Blau, 3=Gelb, 4=Grün, 5+=Rot
   const gtiColor = currentLevel >= 5 ? '#ff0055' 
@@ -578,7 +579,7 @@ const Card = memo(function Card({
                 {levelBadge}
 
                 <div className="card-tags-container parallax-layer">
-                  {card.isNew           && <div className="new-tag">NEW</div>}
+                  {showNewTag           && <div className="new-tag">Neu</div>}
                   {card.isLevelUp       && <div className="levelup-tag">LEVEL UP!</div>}
                   {card.isMaxLevelRefund && <div className="refund-tag">MAX LVL (+{card.gti >= 90 ? 100 : 50} CR)</div>}
                 </div>

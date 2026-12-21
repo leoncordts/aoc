@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Layers2, Sparkles } from 'lucide-react';
 import Card from './Card';
+import TeamPlanMark from './TeamPlanMark';
 import cardsData from '../data/cards.json';
 import { playSound } from '../logic/audio';
 import './MarketPacks.css';
@@ -8,7 +10,8 @@ export default function Market({
   credits, 
   username,
   setCredits, 
-  inventory, 
+  inventory,
+  plannedNames,
   setInventory, 
   onBack, 
   onShowRules, 
@@ -21,9 +24,7 @@ export default function Market({
   const [showFlash, setShowFlash] = useState(false);
   const [showOdds, setShowOdds] = useState(false); // NEU: State für das Modal
   const [openingTier, setOpeningTier] = useState('standard'); // NEU: Animations-Stufe
-  const [pendingCards, setPendingCards] = useState([]);
-  const [pendingRewardId, setPendingRewardId] = useState(null);
-  const [pendingIsHighTier, setPendingIsHighTier] = useState(false);
+  const pendingPack = useRef(null);
   const openingTimer = useRef(null);
   const flashTimer = useRef(null);
 
@@ -94,19 +95,19 @@ export default function Market({
     const randomCard = pool[Math.floor(Math.random() * pool.length)];
     return { ...randomCard, id: Date.now() + Math.random(), level: 1 };
   };
-  const revealCards = (newCards, rewardId, isHighTier) => {
+  const revealCards = () => {
+    if (!pendingPack.current) return;
+    const { pulls, rewardId, isHighTier } = pendingPack.current;
+    pendingPack.current = null;
     window.clearTimeout(openingTimer.current);
     setIsOpening(false);
     setShowFlash(true);
     if (isHighTier) playSound('heavy_impact');
     playSound('reveal');
-    setPulledCards(newCards);
-    setInventory(prev => [...prev, ...newCards]);
+    setPulledCards(pulls);
+    setInventory(prev => [...prev, ...pulls.map(pull => pull.card)]);
     if (rewardId && setRewardPacks) setRewardPacks(prev => prev.filter(p => p.id !== rewardId));
     if (onPackBought && !rewardId) onPackBought();
-    setPendingCards([]);
-    setPendingRewardId(null);
-    setPendingIsHighTier(false);
     flashTimer.current = window.setTimeout(() => setShowFlash(false), 350);
   };
 
@@ -115,9 +116,14 @@ export default function Market({
     // Check, ob etwas extrem Seltenes drin ist
     const isHighTier = newCards.some(c => ['apex', 'legacy', 'anomaly'].includes(c.type) || (c.gti && c.gti >= 90));
     setOpeningTier(isHighTier ? 'high' : 'standard');
-    setPendingCards(newCards);
-    setPendingRewardId(rewardId);
-    setPendingIsHighTier(isHighTier);
+    const counts = new Map();
+    for (const card of inventory) counts.set(card.name, (counts.get(card.name) || 0) + 1);
+    const pulls = newCards.map(card => {
+      const owned = (counts.get(card.name) || 0) + 1;
+      counts.set(card.name, owned);
+      return { card: { ...card, isNew: owned === 1 }, owned };
+    });
+    pendingPack.current = { pulls, rewardId, isHighTier };
     setIsOpening(true);
     
     // Bei High Tier direkt Warn-Sound mit reinmischen
@@ -125,12 +131,12 @@ export default function Market({
     else { playSound('decrypt'); }
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      revealCards(newCards, rewardId, isHighTier);
+      revealCards();
       return;
     }
 
     window.clearTimeout(openingTimer.current);
-    openingTimer.current = window.setTimeout(() => revealCards(newCards, rewardId, isHighTier), 2600);
+    openingTimer.current = window.setTimeout(revealCards, 2600);
   };
 
   const handleBuy = (pack) => {
@@ -140,16 +146,7 @@ export default function Market({
     }
     setCredits(prev => prev - pack.cost);
     
-    let newCards = [];
-    let pulledNames = []; // NEU: Merkt sich Karten, die im exakt selben Pack stecken
-    for (let i = 0; i < pack.num; i++) {
-      const rawCard = getRandomCard(pack.id);
-      // Nur 'NEW', wenn sie weder im echten Inventar noch vorher im aktuellen Pack war
-      const isReallyNew = !inventory.some(inv => inv.name === rawCard.name) && !pulledNames.includes(rawCard.name);
-      
-      pulledNames.push(rawCard.name);
-      newCards.push({ ...rawCard, isNew: isReallyNew });
-    }
+    const newCards = Array.from({ length: pack.num }, () => getRandomCard(pack.id));
     processOpening(newCards);
   };
 
@@ -317,7 +314,7 @@ export default function Market({
             <div className="pack-sequence__label">{openingTier === 'high' ? 'KLASSIFIZIERTER FUND' : 'DATENCACHE'}</div>
             <h2>Siegel wird geöffnet</h2>
             <div className="pack-sequence__progress" aria-hidden="true"><i /></div>
-            <button type="button" className="pack-sequence__skip" onClick={() => revealCards(pendingCards, pendingRewardId, pendingIsHighTier)}>
+            <button type="button" className="pack-sequence__skip" onClick={revealCards}>
               SOFORT AUFDECKEN
             </button>
           </div>
@@ -337,30 +334,19 @@ export default function Market({
             display: 'flex', flexWrap: 'wrap', justifyContent: 'center', 
             gap: '2vw', width: '100%', maxWidth: '1800px', marginBottom: '40px', flexShrink: 0 
           }}>
-            {pulledCards.map((c, i) => {
-              // Zählt, wie oft diese Karte im gesamten Inventar existiert
-              const totalOwned = inventory.filter(inv => inv.name === c.name).length;
-              
-              return (
-                <div key={i} className="pulled-card-wrapper" style={{ animationDelay: `${i * 0.2}s`, position: 'relative', width: 'clamp(140px, 18vw, 300px)', aspectRatio: '5/7', height: 'auto' }}>
-                  <Card card={c} context="reveal" />
-                  
-                  {/* Badge wird nur angezeigt, wenn man die Karte als Duplikat zieht */}
-                  {totalOwned > 1 && (
-                    <div className="mono" style={{ 
-                      position: 'absolute', top: '-15px', right: '-15px', 
-                      background: 'rgba(10,10,15,0.95)', color: 'var(--win)', 
-                      padding: '6px 10px', borderRadius: '4px', 
-                      border: '1px solid var(--win)', borderLeft: '3px solid var(--win)',
-                      fontSize: '0.75rem', fontWeight: 900, zIndex: 50, letterSpacing: '1px',
-                      boxShadow: '0 0 15px rgba(0,229,255,0.3)'
-                    }}>
-                      {totalOwned}x IM BESITZ
-                    </div>
-                  )}
+            {pulledCards.map(({ card, owned }, index) => (
+              <div className="pack-pull" key={index}>
+                <div className="pulled-card-wrapper" style={{ animationDelay: `${index * 0.12}s` }}>
+                  <Card card={card} context="reveal" />
+                  {plannedNames.has(card.name) && <TeamPlanMark />}
                 </div>
-              );
-            })}
+                <span className={`pack-pull__result${card.isNew ? ' is-new' : ''}`}>
+                  {card.isNew
+                    ? <><Sparkles size={15} aria-hidden="true" />Neu</>
+                    : <><Layers2 size={15} aria-hidden="true" />{owned}. Exemplar</>}
+                </span>
+              </div>
+            ))}
           </div>
           <button className="menu-btn btn-primary" style={{ flexShrink: 0, marginTop: '10px', maxWidth: '300px', zIndex: 100, padding: '15px 40px' }} onClick={closeReveal}>ÜBERNEHMEN</button>
         </div>

@@ -183,8 +183,6 @@ const UpgradeCard = memo(function UpgradeCard({ group, isUpgrading, onInitiateUp
              </div>
          </div>
          
-         <div className="count-badge mono" style={{ position: 'absolute', top: '-10px', left: '-10px', zIndex: 5 }}>KOPIEN: {count}</div>
-         
          {isUpgrading && (
             <div className="mono" style={{
               position: 'absolute', top: '40%', left: '50%', transform: 'translate(-50%, -50%)',
@@ -199,6 +197,7 @@ const UpgradeCard = memo(function UpgradeCard({ group, isUpgrading, onInitiateUp
        {/* FIX: minHeight statt height:100% verhindert hässliches in-die-Länge-ziehen */}
        <div className="upgrade-actions" style={{ marginTop: '15px', display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '135px', justifyContent: 'flex-start' }}>
 
+         {count > 1 && <span className="inventory-copies">{count} Exemplare</span>}
          {/* ── Track 1: LVL 1 → 2 ── */}
          {showL1Track && (
            <div style={{

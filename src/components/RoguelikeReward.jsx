@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Card from './Card';
-import { Map } from 'lucide-react';
+import { Archive, ChevronsUp, Map } from 'lucide-react';
 import { playSound } from '../logic/audio';
 import cardsData from '../data/cards.json'; // NEU: Für Artwork-Lookup
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { deriveSeed, seededShuffle } from '../logic/random';
 import { isCardInTeamPlan, loadTeamPlan } from '../logic/teamPlan.js';
 import './RoguelikeReward.css';
-import './TeamPlanHighlight.css';
+import TeamPlanMark from './TeamPlanMark';
 
 // ── Components ──────────────────────────────────────────────────
 function Corners({ color='var(--win)', size=8 }) {
@@ -16,6 +16,44 @@ function Corners({ color='var(--win)', size=8 }) {
     <div style={{...b,top:-1,left:-1,borderWidth:'1px 0 0 1px'}}/><div style={{...b,top:-1,right:-1,borderWidth:'1px 1px 0 0'}}/>
     <div style={{...b,bottom:-1,left:-1,borderWidth:'0 0 1px 1px'}}/><div style={{...b,bottom:-1,right:-1,borderWidth:'0 1px 1px 0'}}/>
   </>);
+}
+
+function DraftOffer({ card, existing, planned, onPick, compact = false }) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const preview = existing && (hovered || focused);
+  const level = existing?.level || 1;
+  const result = existing ? `Level ${level} → ${level + 1}` : 'In den Vault';
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`team-plan-offer${compact ? ' team-plan-offer--pool' : ''}`}
+      aria-label={`${card.name} ${existing ? 'verbessern' : 'übernehmen'}`}
+      aria-description={[planned && 'Im aktiven Teamplan', result].filter(Boolean).join('. ')}
+      onClick={onPick}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onPick();
+        }
+      }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <div className="team-plan-offer__art">
+        <Card card={preview ? { ...existing, level: level + 1 } : existing || card}
+          levelPreviewFrom={preview ? level : null} context="draft" />
+      </div>
+      {planned && <TeamPlanMark />}
+      <span className={`draft-result${existing ? ' is-upgrade' : ''}`}>
+        {existing ? <ChevronsUp size={16} aria-hidden="true" /> : <Archive size={14} aria-hidden="true" />}
+        {result}
+      </span>
+    </div>
+  );
 }
 
 function CyberConfetti() {
@@ -124,7 +162,6 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
 // ── STAGE 2: CARD DRAFT ──────────────────────────
 function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOnSkip, isCoop = false, conn, squadSize = 2, broadcast }) {
   const [step, setStep] = useState(1); 
-  const [hoveredUpgradeKey, setHoveredUpgradeKey] = useState(null);
   
   const [phase1Readies, setPhase1Readies] = useState(0); 
   const [phase2Readies, setPhase2Readies] = useState(0); 
@@ -657,55 +694,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
           )}
           
           <div style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
-            {draftCards.map((c, i) => {
-              const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
-              const existingLevel = existing?.level || 1;
-              const upgradeKey = `draft-${i}`;
-              const showUpgradePreview = Boolean(existing) && hoveredUpgradeKey === upgradeKey;
-              const currentCard = existing ? getFullCardData(existing) : c;
-              const displayedCard = showUpgradePreview
-                ? { ...currentCard, level: existingLevel + 1 }
-                : currentCard;
-              const planned = isCardInTeamPlan(teamPlan, c);
-              return (
-              <div
-                key={i}
-                role="button"
-                tabIndex={0}
-                aria-pressed={planned}
-                aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`}
-                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleSelectSelfCard(c); } }}
-                onFocus={() => existing && setHoveredUpgradeKey(upgradeKey)}
-                onBlur={() => setHoveredUpgradeKey(null)}
-                onClick={() => handleSelectSelfCard(c)}
-                style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }}
-                onMouseEnter={event => {
-                  if (existing) setHoveredUpgradeKey(upgradeKey);
-                  event.currentTarget.style.transform = 'translateY(-15px) scale(1.03)';
-                }}
-                onMouseLeave={event => {
-                  if (existing) setHoveredUpgradeKey(null);
-                  event.currentTarget.style.transform = 'none';
-                }}
-                className={`team-plan-offer${planned ? ' is-planned' : ''}`}
-              >
-                <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '3px solid #62efff' : '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={event => { if (!planned) event.currentTarget.style.border = '3px solid var(--win)'; }} onMouseLeave={event => { if (!planned) event.currentTarget.style.border = '3px solid transparent'; }}>
-                  <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                    <Card card={displayedCard} levelPreviewFrom={showUpgradePreview ? existingLevel : null} context="hand" />
-                  </div>
-                </div>
-                {planned && <div className={`team-plan-offer__badge${existing ? ' is-upgrade' : ''}`}>TEAMPLAN{existing ? ' · UPGRADE' : ' · ZIEL'}</div>}
-                {existing
-                  ? <div className="draft-level-chip" aria-label={`Upgrade von Level ${existingLevel} auf Level ${existingLevel + 1}`}>
-                      <span>LVL {existingLevel}</span><b aria-hidden="true">→</b><strong>{showUpgradePreview ? `LVL ${existingLevel + 1} · VORSCHAU` : `LVL ${existingLevel + 1}`}</strong>
-                    </div>
-                  : <div className="draft-level-chip is-vault">LVL {c.level || 1} · VAULT</div>
-                }
-                <div className={`draft-upgrade-hint${showUpgradePreview ? ' is-previewing' : ''}`} aria-live="polite">
-                  {showUpgradePreview ? `VORSCHAU · LEVEL ${existingLevel + 1} · STATS AKTUALISIERT` : existing ? 'HOVER FÜR UPGRADE-VORSCHAU' : 'KARTE KOMMT IN DEN VAULT'}
-                </div>
-              </div>
-            )})}
+            {draftCards.map((card, index) => (
+              <DraftOffer key={card.instId || index} card={card} planned={isCardInTeamPlan(teamPlan, card)}
+                existing={getFullCardData([...deck.chars, ...deck.effs].find(item => item.name === card.name))}
+                onPick={() => handleSelectSelfCard(card)} />
+            ))}
           </div>
 
           <div style={{ marginTop: '70px', display: 'flex', justifyContent: 'center', width: '100%' }}>
@@ -775,52 +768,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             {sharedPool.length === 0 ? (
                 <div className="mono" style={{ alignSelf: 'center', color: '#444', fontSize: '1.5rem', letterSpacing: '4px' }}>[ POOL IST LEER ]</div>
             ) : (
-                sharedPool.map((c) => {
-                  const planned = isCardInTeamPlan(teamPlan, c);
-                  const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
-                  const existingLevel = existing?.level || 1;
-                  const upgradeKey = `shared-${c.instId}`;
-                  const showUpgradePreview = Boolean(existing) && hoveredUpgradeKey === upgradeKey;
-                  const currentCard = existing ? getFullCardData(existing) : c;
-                  const displayedCard = showUpgradePreview
-                    ? { ...currentCard, level: existingLevel + 1 }
-                    : currentCard;
-                  return (
-                    <div
-                      key={c.instId}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={planned}
-                      aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`}
-                      className={`team-plan-offer${planned ? ' is-planned team-plan-offer--pool' : ''}`}
-                      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pickResidual(c); } }}
-                      onFocus={() => existing && setHoveredUpgradeKey(upgradeKey)}
-                      onBlur={() => setHoveredUpgradeKey(null)}
-                      onClick={() => pickResidual(c)}
-                      style={{ width: '280px', height: '392px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }}
-                      onMouseEnter={event => {
-                        if (existing) setHoveredUpgradeKey(upgradeKey);
-                        event.currentTarget.style.transform = 'translateY(-10px) scale(1.03)';
-                      }}
-                      onMouseLeave={event => {
-                        if (existing) setHoveredUpgradeKey(null);
-                        event.currentTarget.style.transform = 'none';
-                      }}
-                    >
-                      <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '2px solid #62efff' : '2px solid transparent', transition: 'border 0.2s' }} onMouseEnter={event => { if (!planned) event.currentTarget.style.border='2px solid #bc13fe'; }} onMouseLeave={event => { if (!planned) event.currentTarget.style.border='2px solid transparent'; }}>
-                        <div style={{ transform: 'scale(0.77)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                          <Card card={displayedCard} levelPreviewFrom={showUpgradePreview ? existingLevel : null} context="hand" />
-                        </div>
-                      </div>
-                      {planned && <div className={`team-plan-offer__badge${existing ? ' is-upgrade' : ''}`}>TEAMPLAN{existing ? ' · UPGRADE' : ' · ZIEL'}</div>}
-                      <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.75rem', letterSpacing: '2px', opacity: 0.8 }}>
-                        {existing
-                          ? showUpgradePreview ? `LVL ${existingLevel} → ${existingLevel + 1} · VORSCHAU` : `LVL ${existingLevel} → ${existingLevel + 1} · HOVER`
-                          : 'KLICK ZUM ÜBERNEHMEN'}
-                      </div>
-                    </div>
-                  );
-                })
+                sharedPool.map(card => (
+                  <DraftOffer key={card.instId} card={card} compact planned={isCardInTeamPlan(teamPlan, card)}
+                    existing={getFullCardData([...deck.chars, ...deck.effs].find(item => item.name === card.name))}
+                    onPick={() => pickResidual(card)} />
+                ))
             )}
           </div>
 

@@ -205,10 +205,6 @@
   box-shadow: 0 0 17px rgba(0, 229, 255, 0.15);
 }
 
-.team-planner-trigger__icon {
-  font-size: 16px;
-}
-
 .team-planner-trigger__count {
   padding: 5px 6px;
   color: #07151b;
@@ -229,7 +225,5 @@
     display: none;
   }
 
-  .team-planner-trigger__icon {
-    font-size: 13px;
-  }
+  .team-planner-trigger svg { width: 17px; height: 17px; }
 }

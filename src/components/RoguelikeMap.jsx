@@ -5,6 +5,7 @@ import { playSound } from '../logic/audio';
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
 import TeamPlanner from './TeamPlanner';
+import { TeamPlanIcon } from './TeamPlanMark';
 import { loadTeamPlan } from '../logic/teamPlan.js';
 import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
 import { findPendingEncounterNodeId } from '../logic/roguelikeMapNavigation';
@@ -1356,7 +1357,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               aria-label={`Team Planner öffnen, ${teamPlan.characterKeys.length} von 5 Agents und ${teamPlan.tacticKeys.length} von 2 Taktiken geplant`}
               aria-haspopup="dialog"
             >
-              <span className="team-planner-trigger__icon" aria-hidden="true">◈</span>
+              <TeamPlanIcon />
               <span>TEAM PLAN</span>
               <span className="team-planner-trigger__count">{teamPlan.characterKeys.length}/5 · {teamPlan.tacticKeys.length}/2</span>
             </button>

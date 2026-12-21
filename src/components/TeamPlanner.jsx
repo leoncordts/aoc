@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, Check, CircuitBoard, Crosshair, Filter, LockKeyhole, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CircuitBoard, Filter, LockKeyhole, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import { TeamPlanIcon } from './TeamPlanMark';
 import TeamLibraryView from './TeamLibraryView';
 import cardsData from '../data/cards.json';
 import { getFactionBuffs, getTacticStat, hasEffectSynergy } from '../logic/combatEngine.js';
@@ -273,7 +274,7 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
         if (event.code === 'Space') event.stopPropagation();
       }}>
       <header className="tp-header"><div>
-        {plan ? <button className="tp-close" aria-label="Zurück zu Meine Teams" onClick={() => setEditingId(null)}><ArrowLeft size={20}/></button> : <Crosshair aria-hidden="true"/>}
+        {plan ? <button className="tp-close" aria-label="Zurück zu Meine Teams" onClick={() => setEditingId(null)}><ArrowLeft size={20}/></button> : <TeamPlanIcon />}
         <h1 id="team-planner-title" ref={heading} tabIndex={-1}>{plan ? 'Team Planner' : 'Meine Teams'}</h1></div>
         <div>{plan && <button className="tp-toggle" aria-pressed={plan.id === activeId} onClick={() => toggleTeam(plan.id)}><i/>{plan.id === activeId ? 'Im Run aktiv' : 'Aktivieren'}</button>}
         <button className="tp-close" aria-label="Team Planner schließen" onClick={onClose}><X size={22}/></button></div>
