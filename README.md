@@ -86,7 +86,23 @@ Die abgeschlossenen Fundament-Phasen und der nächste Produkt-Backlog stehen in
 
 ## Daten und Veröffentlichungen
 
-Der Kartenbestand wird extern gepflegt und mit `npm run sync:cards`
-eingelesen. Web-Deployments laufen über GitHub Pages. Desktop-Releases werden
-mit Electron Builder erzeugt; die Android-App verwendet den Inhalt aus
-`dist/`.
+Der Kartenbestand wird im veröffentlichten Tab `JSON Ref` gepflegt und mit
+`npm run sync:cards` eingelesen. Die Spalten bleiben stabil: `ID`, `Name`,
+`Title`, `Faction`, `Type`, `Bio`, `BackText`, `GTI`, `Syn`, `Cost`, `Tech`,
+`Kapital`, `Einfluss`, `Intrige`, `Sabotage`, `Gewalt`, `Bonus`, `Begründung`,
+`Bild` und `Moment`.
+
+Neue Charaktere bekommen eindeutige `ID` und `Name`, einen unterstützten `Type`
+und sechs ganze Spielwerte von 20 bis 92 in `Tech` bis `Gewalt`. `Syn` und
+`Faction` enthalten bei mehreren Einträgen kommagetrennte Namen. `Bonus` bleibt
+bei normalen Charakteren leer. Apex- und Anomaly-Boni verwenden zum Beispiel
+`capital +10`. Effekte verwenden in `Bonus` nur ihre Zielachse, zum Beispiel
+`tech`. `Cost` muss eine positive Zahl sein und bestimmt Stärke sowie
+Energiekosten. Bestehende Prozent-Suffixe werden weiter gelesen, ändern aber
+nicht die Spielstärke. Für neue Karten werden keine Spalten oder Formeln ergänzt.
+
+Lokal kann ein CSV-Export mit `node updateCards.js --csv <datei.csv>
+--no-images --strict` geprüft werden. Der Import kontrolliert die erforderlichen
+Spalten und Kartendaten, bevor `src/data/cards.json` ersetzt wird.
+Web-Deployments laufen über GitHub Pages. Desktop-Releases werden mit Electron
+Builder erzeugt; die Android-App verwendet den Inhalt aus `dist/`.

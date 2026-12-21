@@ -91,7 +91,10 @@ function validateEffects(effects) {
     if (stats.some(stat => Number(effect.stats?.[stat]) !== 0)) errors.push(`${label}: Taktik-Stats müssen 0 sein`);
   }
   for (const stat of stats) {
-    if (targetCounts[stat] < 6 || targetCounts[stat] > 7) errors.push(`${stat}: ${targetCounts[stat]} Taktiken statt 6..7`);
+    const share = targetCounts[stat] / effects.length;
+    if (effects.length && (share < 0.05 || share > 0.35)) {
+      warnings.push(`${stat}: ${targetCounts[stat]} von ${effects.length} Taktiken (${(share * 100).toFixed(1)}%) zielen auf diese Achse`);
+    }
   }
 }
 
@@ -99,7 +102,7 @@ if (!Array.isArray(cardsData.characters) || !Array.isArray(cardsData.effects)) {
   errors.push('cards.json muss characters[] und effects[] enthalten');
 } else {
   if (cardsData.characters.length < 173) errors.push(`Mindestens 173 Charaktere erwartet, gefunden ${cardsData.characters.length}`);
-  if (cardsData.effects.length !== 41) errors.push(`Erwartet 41 Taktiken, gefunden ${cardsData.effects.length}`);
+  if (!cardsData.effects.length) errors.push('Mindestens eine Taktik wird erwartet');
   validateCharacters(cardsData.characters);
   validateEffects(cardsData.effects);
 }

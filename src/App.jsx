@@ -28,6 +28,7 @@ import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
 import { getCardImageName, getPortraitName } from './logic/imageNames';
 import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, uniqueCards } from './logic/retiredCards';
 import { getTacticCost } from './logic/combatEngine';
+import { upgradeExistingRunCard } from './logic/runCardRewards.js';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode } from './logic/navigation';
 import { getOnboardingState, shouldStartPrologue, withOnboarding } from './logic/onboarding';
@@ -304,6 +305,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
     // Deep copy for safe mutation
     let nextRun = { ...roguelikeRun, runDeck: { chars: [...roguelikeRun.runDeck.chars], effs: [...roguelikeRun.runDeck.effs] } };
     let nextAvatar = { ...avatarCard };
+    let marketUpgradeLocation = null;
 
     if (isLeak) {
       nextRun.currentHP = Math.max(1, nextRun.currentHP - 50);
@@ -318,7 +320,10 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
       else if (eIdx > -1) nextRun.runDeck.effs.splice(eIdx, 1);
       else if (bIdx > -1) nextRun.bank.splice(bIdx, 1);
 
-      setRewardCard({ ...marketReward, level: 1 });
+      const marketResult = upgradeExistingRunCard(nextRun, marketReward);
+      nextRun = marketResult.run;
+      marketUpgradeLocation = marketResult.location;
+      setRewardCard(marketResult.card);
     } else if (isNeuralLink) {
       nextRun.augments = [...(nextRun.augments || [])];
       nextRun.augments.push({ id: 'synergy_' + Date.now(), type: 'synergy', faction: selectedFaction, name: `SYNERGY: ${selectedFaction}`, desc: 'Dauerhaft aktiv für den gesamten Run' });
@@ -341,7 +346,7 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
 
     if (isMarket) {
         // Zwischenstand für die Button-Auswahl speichern
-        setPendingUpdates({ nextRun, nextAvatar });
+        setPendingUpdates({ nextRun, nextAvatar, duplicateUpgrade: marketUpgradeLocation });
     } else {
         // Auto-Close für andere Events
         setTimeout(() => {
@@ -394,7 +399,22 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
                  <Card card={rewardCard} context="hand" />
                </div>
              </div>
-             {showVaultReplace ? (
+             {pendingUpdates.duplicateUpgrade ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', marginTop: '28px', width: '100%', maxWidth: '560px', textAlign: 'center' }}>
+                   <div className="mono" style={{ color: '#62efff', fontSize: '1rem', fontWeight: 900, letterSpacing: '2px', textShadow: '0 0 14px rgba(0,229,255,0.5)' }}>
+                     DUPLIKAT → UPGRADE AUF LEVEL {rewardCard.level || 2}
+                   </div>
+                   <div className="mono" style={{ color: 'rgba(255,255,255,0.52)', fontSize: '0.8rem', lineHeight: 1.6 }}>
+                     Diese Karte ist bereits {pendingUpdates.duplicateUpgrade === 'vault' ? 'im Vault' : 'im Squad'}. Sie wurde dort aufgewertet und wird nicht doppelt hinzugefügt.
+                   </div>
+                   <button className="menu-btn" style={{ minWidth: '260px', borderColor: '#62efff', color: '#8bf6ff', padding: '15px 20px', fontWeight: 'bold' }} onClick={() => {
+                      playSound('upgrade');
+                      onComplete(pendingUpdates.nextRun, pendingUpdates.nextAvatar);
+                   }}>
+                      UPGRADE ÜBERNEHMEN ›
+                   </button>
+                </div>
+             ) : showVaultReplace ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', marginTop: '30px' }}>
                    <div className="mono" style={{ color: '#bc13fe', marginBottom: '15px', letterSpacing: '2px' }}>WÄHLE EINE KARTE IM VAULT ZUM ERSETZEN</div>
                    <div style={{ display: 'flex', gap: '15px', justifyContent: 'center', flexWrap: 'wrap' }}>

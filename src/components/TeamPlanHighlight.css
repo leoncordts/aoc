@@ -1,0 +1,41 @@
+.team-plan-offer.is-planned {
+  box-shadow: 0 0 29px rgba(0, 229, 255, 0.25), 0 0 60px rgba(0, 229, 255, 0.08) !important;
+}
+
+.team-plan-offer.is-planned .team-plan-offer__frame {
+  border-color: #62efff !important;
+  box-shadow: inset 0 0 24px rgba(0, 229, 255, 0.11), 0 0 22px rgba(0, 229, 255, 0.2);
+}
+
+.team-plan-offer__badge {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  z-index: 11;
+  padding: 6px 10px;
+  color: #03151b;
+  background: #68f2ff;
+  border: 1px solid #d5fcff;
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.48);
+  font: 900 9px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.team-plan-offer__badge.is-upgrade {
+  color: #fff;
+  background: #bc13fe;
+  border-color: #e49fff;
+  box-shadow: 0 0 17px rgba(188, 19, 254, 0.52);
+}
+
+.team-plan-offer--pool {
+  outline: 2px solid rgba(0, 229, 255, 0.8);
+  outline-offset: 3px;
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.28) !important;
+}
+
+.team-plan-offer--pool .team-plan-offer__badge {
+  top: -17px;
+}

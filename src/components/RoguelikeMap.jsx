@@ -3,6 +3,8 @@ import Card, { getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
+import TeamPlanner from './TeamPlanner';
+import { loadTeamPlan } from '../logic/teamPlan.js';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
 
@@ -598,6 +600,14 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 // ── Main Component ────────────────────────────────────────────────────────
 export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoToLab, isCoop, isHost, conn, credits, onSpendCredits, onInstantHeal, baseHp = 200, avatarCard, onStartBattle, onStartEvent, squadSize = 2, broadcast, username = 'AGENT', inboxMessage = null }) {
   const [selectedNodeObj, setSelectedNodeObj] = useState(null);
+  const [teamPlannerOpen, setTeamPlannerOpen] = useState(false);
+  const [teamPlan, setTeamPlan] = useState(() => loadTeamPlan(roguelikeRun, avatarCard));
+
+  useEffect(() => {
+    setTeamPlan(loadTeamPlan(roguelikeRun, avatarCard));
+  }, [roguelikeRun?.seed, avatarCard?.name]);
+
+  const closeTeamPlanner = React.useCallback(() => setTeamPlannerOpen(false), []);
 
   /* MOBILE OPTIMIZATION START */
   const [isMobile, setIsMobile] = useState(false);
@@ -1029,6 +1039,17 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           </div>
         </div>
         <div className="hud-status-container" style={{ position: 'relative', top: 0, right: 0, filter: 'none', display: 'flex' }}>
+          <button
+            type="button"
+            className={`team-planner-trigger${teamPlan.active ? ' is-active' : ''}`}
+            onClick={() => setTeamPlannerOpen(true)}
+            aria-label={`Team Planner öffnen, ${teamPlan.characterKeys.length} von 5 Agents und ${teamPlan.tacticKeys.length} von 2 Taktiken geplant`}
+            aria-haspopup="dialog"
+          >
+            <span className="team-planner-trigger__icon" aria-hidden="true">◈</span>
+            <span>TEAM PLAN</span>
+            <span className="team-planner-trigger__count">{teamPlan.characterKeys.length}/5 · {teamPlan.tacticKeys.length}/2</span>
+          </button>
           {onGoToLab && (
             <div className="hud-status-module funds" onClick={onGoToLab} style={{ borderColor: '#bc13fe', color: '#bc13fe', paddingLeft: '35px', paddingRight: '25px', clipPath: 'polygon(15px 0, 100% 0, 100% 100%, 0 100%)', cursor: 'pointer', borderLeft: '2px solid #bc13fe' }}>
               <span className="hud-label" style={{ color: '#bc13fe' }}>AVATAR</span>
@@ -1531,6 +1552,14 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           conn={conn}
           sectorFaction={sectorFaction}
           username={username}
+        />
+      )}
+      {teamPlannerOpen && (
+        <TeamPlanner
+          run={roguelikeRun}
+          avatarCard={avatarCard}
+          onClose={closeTeamPlanner}
+          onSaved={setTeamPlan}
         />
       )}
     </div>

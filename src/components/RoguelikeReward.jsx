@@ -4,7 +4,9 @@ import { playSound } from '../logic/audio';
 import cardsData from '../data/cards.json'; // NEU: Für Artwork-Lookup
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { deriveSeed, seededShuffle } from '../logic/random';
+import { isCardInTeamPlan, loadTeamPlan } from '../logic/teamPlan.js';
 import './RoguelikeReward.css';
+import './TeamPlanHighlight.css';
 
 // ── Components ──────────────────────────────────────────────────
 function Corners({ color='var(--win)', size=8 }) {
@@ -130,6 +132,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
   
   const deck = roguelikeRun?.runDeck || { chars: [], effs: [] };
   const draftCards = rewardData?.draft || [];
+  const teamPlan = loadTeamPlan(roguelikeRun);
   const allPool = [...(cardsData.characters || []), ...(cardsData.effects || []), ...(cardsData.actions || []), ...(cardsData.items || [])];
   
   const getFullCardData = (c) => {
@@ -655,17 +658,19 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
           <div style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
             {draftCards.map((c, i) => {
               const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
+              const planned = isCardInTeamPlan(teamPlan, c);
               return (
-              <div key={i} onClick={() => handleSelectSelfCard(c)} style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-15px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
-                <div style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={(e)=>e.currentTarget.style.border='3px solid var(--win)'} onMouseLeave={(e)=>e.currentTarget.style.border='3px solid transparent'}>
+              <div key={i} className={`team-plan-offer${planned ? ' is-planned' : ''}`} onClick={() => handleSelectSelfCard(c)} style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-15px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
+                <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '3px solid #62efff' : '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={e=>{ if (!planned) e.currentTarget.style.border='3px solid var(--win)'; }} onMouseLeave={e=>{ if (!planned) e.currentTarget.style.border='3px solid transparent'; }}>
                   <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
                     <Card card={c} context="hand" />
                   </div>
                 </div>
-                {existing
+                {planned && <div className={`team-plan-offer__badge${existing ? ' is-upgrade' : ''}`}>TEAMPLAN{existing ? ' · UPGRADE' : ' · ZIEL'}</div>}
+                {!planned && (existing
                   ? <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: '#bc13fe', color: '#000', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, boxShadow: '0 0 20px #bc13fe', border: '1px solid #fff' }}>⬆ UPGRADE → SQUAD</div>
                   : <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: 'rgba(0,0,0,0.85)', color: '#bc13fe', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, border: '1px solid #bc13fe' }}>→ VAULT</div>
-                }
+                )}
               </div>
             )})}
           </div>
@@ -738,14 +743,17 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 <div className="mono" style={{ alignSelf: 'center', color: '#444', fontSize: '1.5rem', letterSpacing: '4px' }}>[ POOL IST LEER ]</div>
             ) : (
                 sharedPool.map((c) => {
+                  const planned = isCardInTeamPlan(teamPlan, c);
+                  const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
                   return (
-                    <div key={c.instId} onClick={() => pickResidual(c)} 
+                    <div key={c.instId} className={`team-plan-offer${planned ? ' is-planned team-plan-offer--pool' : ''}`} onClick={() => pickResidual(c)}
                          style={{ width: '280px', height: '392px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-10px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
-                      <div style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: '2px solid transparent', transition: 'border 0.2s' }} onMouseEnter={(e)=>e.currentTarget.style.border='2px solid #bc13fe'} onMouseLeave={(e)=>e.currentTarget.style.border='2px solid transparent'}>
+                      <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '2px solid #62efff' : '2px solid transparent', transition: 'border 0.2s' }} onMouseEnter={e=>{ if (!planned) e.currentTarget.style.border='2px solid #bc13fe'; }} onMouseLeave={e=>{ if (!planned) e.currentTarget.style.border='2px solid transparent'; }}>
                         <div style={{ transform: 'scale(0.77)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
                           <Card card={c} context="hand" />
                         </div>
                       </div>
+                      {planned && <div className={`team-plan-offer__badge${existing ? ' is-upgrade' : ''}`}>TEAMPLAN{existing ? ' · UPGRADE' : ' · ZIEL'}</div>}
                       <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.75rem', letterSpacing: '2px', opacity: 0.8 }}>KLICK ZUM ÜBERNEHMEN</div>
                     </div>
                   );
