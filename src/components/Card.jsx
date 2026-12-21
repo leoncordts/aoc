@@ -10,7 +10,10 @@ import {
   getCombatValueBreakdown,
   getAuraValue,
 } from '../logic/combatEngine';
-import { getSafeImageName, getPortraitName } from '../logic/imageNames';
+import { getCrisisAdjustedValue, isCrisisStatLocked } from '../logic/crisisEngine';
+import { getCardImageName } from '../logic/imageNames';
+import { cardArtUrl } from '../logic/cardArt';
+import CardArt from './CardArt';
 import { playSound } from '../logic/audio';
 import { STAT_META } from '../logic/gameTerms';
 import { formatApexYears } from '../logic/apexDisplay';
@@ -89,13 +92,20 @@ export function getFactionIcon(faction) {
   return '⬢'; // Cyberpunk Fallback Hexagon
 }
 
-// Globaler Bild-Cache
-const globalImgExts  = {};
-const globalImgFails = {};
-
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 // CARD COMPONENT
 // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// Older mobile browsers need a numeric scale for the 360 × 504 card canvas.
+function fitCardCanvas(canvas) {
+  if (!canvas || CSS.supports('transform', 'scale(calc(100cqi / 360px))')) return;
+  const host = canvas.parentElement;
+  const fit = width => { canvas.style.transform = `scale(${width / 360}) translateZ(0)`; };
+  fit(host.clientWidth);
+  const observer = new ResizeObserver(([entry]) => fit(entry.contentRect.width));
+  observer.observe(host);
+  return () => observer.disconnect();
+}
+
 const Card = memo(function Card({
   card,
   context             = 'deck',
@@ -105,6 +115,7 @@ const Card = memo(function Card({
   curCategory         = '',
   isPlayerTurn        = true,
   onStatClick,
+  statSelectionDisabled = false,
   isInspecting        = false,
   lightGyro           = false,
   highlightSynergyStat = null,
@@ -124,7 +135,7 @@ const Card = memo(function Card({
   const wrapperRef = useRef(null);
   const cardRef    = useRef(null);
 
-  const [, setRenderTrigger] = useState(0);
+  const [failedUrl, setFailedUrl] = useState(null);
   const [hoveredStat, setHoveredStat] = useState(null);
   const [portalTooltip, setPortalTooltip] = useState(null);
 
@@ -176,6 +187,10 @@ const Card = memo(function Card({
     }
 
     const targetState = flipState === 1 ? 2 : 0;
+    if (context === 'reveal' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setFlipState(targetState);
+      return;
+    }
     setIsFlipping(true);
 
     el.style.transition = 'transform 0.22s ease-in';
@@ -198,13 +213,10 @@ const Card = memo(function Card({
     }, 220);
   };
 
-  const currentExt = globalImgExts[card?.name] || '.png';
-  const isFailed   = globalImgFails[card?.name] || false;
-
   // â”€â”€ Gyro-Effekt (Mobile) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   useEffect(() => {
     if (!wrapperRef.current || !cardRef.current) return;
-    if (!isInspecting && !lightGyro) {
+    if ((!isInspecting && !lightGyro) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       wrapperRef.current.style.transform = `rotateX(0deg) rotateY(0deg)`;
       return;
     }
@@ -321,37 +333,9 @@ const Card = memo(function Card({
   const levelBadge = showLevel && <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
-  const fileName  = isEffect ? getSafeImageName(card.name) : getPortraitName(card);
-  
-  // FIX: Wir erzwingen für Electron immer den relativen Pfad (.)
-  const cleanBase = '.';
-
-  // FIX: Wir beziehen jetzt card.photo mit ein, da die App.jsx Leon diesen Wert übergibt!
-  const customAvatarArt = customArt || card.customArt || card.photo;
-
-  let photoSrc = '';
-  if (isAvatar && customAvatarArt) {
-      // Wenn es ein Avatar ist, schneiden wir die starre Endung ab und nutzen
-      // die intelligente Fallback-Endung (currentExt) von React!
-      const pathWithoutExt = customAvatarArt.substring(0, customAvatarArt.lastIndexOf('.'));
-      const finalPath = `${pathWithoutExt}${currentExt}`;
-      
-      // Falls der Pfad schon "photos/" enthält (wie im AVATAR_ARTS Array)
-      photoSrc = finalPath.includes('photos/') 
-          ? (finalPath.startsWith('.') ? finalPath : `.${finalPath}`) 
-          : `${cleanBase}/photos/${finalPath}`;
-  } else if (isEffect) {
-      photoSrc = `${cleanBase}/photos/effects/${fileName}${currentExt}`;
-  } else {
-      photoSrc = `${cleanBase}/photos/${fileName}${currentExt}`;
-  }
-
-  const handleImgError = () => {
-    if (currentExt === '.png')  { globalImgExts[card.name] = '.jpg';  }
-    else if (currentExt === '.jpg') { globalImgExts[card.name] = '.jpeg'; }
-    else { globalImgFails[card.name] = true; }
-    setRenderTrigger(prev => prev + 1);
-  };
+  const fileName = getCardImageName(card);
+  const photoSrc = cardArtUrl(card, 'play', customArt);
+  const isFailed = !photoSrc || failedUrl === photoSrc;
 
   // â”€â”€ Titel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Bauchbinde: wer ist diese Person? (Titel aus dem Sheet, bei Legacy inkl. Jahreszahl)
@@ -456,12 +440,21 @@ const Card = memo(function Card({
       onTouchCancel={handleTouchCancel}
     >
       <div className="card-drop-shadow magic-scaler-host">
-        <div className="magic-scaler-inner">
+        <div ref={fitCardCanvas} className="magic-scaler-inner">
           <div
             ref={wrapperRef}
             className={`card-3d-wrapper ${!isEffect ? 'character-card-overhaul-host' : ''} ${isFlipContext ? 'is-flip-context' : ''} ${flipState === 0 ? 'flip-art-only' : ''}`}
             data-clash-side={clashSide || undefined}
             onClick={isFlipContext ? handleCardClick : undefined}
+            role={context === 'reveal' ? 'button' : undefined}
+            tabIndex={context === 'reveal' ? 0 : undefined}
+            aria-label={context === 'reveal' ? card.name + ' · ' + ['Werte anzeigen', 'Rückseite zeigen', 'Artwork zeigen'][flipState] : undefined}
+            onKeyDown={context === 'reveal' ? event => {
+              if (event.target === event.currentTarget && (event.key === 'Enter' || event.code === 'Space')) {
+                event.preventDefault();
+                if (!event.repeat) handleCardClick(event);
+              }
+            } : undefined}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
             style={{ cursor: isFlipContext ? 'pointer' : 'default', '--faction-color': themeColor }}
@@ -502,12 +495,13 @@ const Card = memo(function Card({
                     maskImage:'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
                     WebkitMaskImage:'linear-gradient(to bottom, rgba(0,0,0,1) 45%, rgba(0,0,0,0) 100%)',
                   }}>
-                    <img
-                      src={photoSrc}
+                    <CardArt
+                      card={card}
+                      customArt={customArt}
+                      detail={isInspecting || context === 'lexicon' || context === 'reveal'}
                       alt={card.name}
-                      loading="lazy"
-                      decoding="async"
-                      onError={handleImgError}
+                      loading={['game', 'hand', 'clash', 'reveal'].includes(context) || isInspecting ? 'eager' : 'lazy'}
+                      onError={() => setFailedUrl(photoSrc)}
                       style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition: fileName === 'nakamoto' ? 'center 38%' : 'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
                     />
                   </div>
@@ -664,7 +658,9 @@ const Card = memo(function Card({
                       {STAT_KEYS.map(k => {
                         // Eine Rechnung für alles: dieselbe wie im Kampf (combatEngine).
                         const breakdown = getCombatValueBreakdown({ card, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs });
-                        const val = breakdown.total;
+                        const val = context === 'game'
+                          ? getCrisisAdjustedValue({ value: breakdown.total, category: k, card, effect: activeEffect, activeCrisis, isAttacker: isPlayerTurn })
+                          : breakdown.total;
                         const previewBaseValue = hasLevelPreview
                           ? getCombatValueBreakdown({
                             card: { ...card, level: previewFromLevel },
@@ -685,7 +681,9 @@ const Card = memo(function Card({
                         const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
                         const isSelected    = curCategory === k;
-                        const isLocked      = lockedStat  === k;
+                        const crisisLock = context === 'game' && isPlayerTurn && isCrisisStatLocked(activeCrisis, k);
+                        const isLocked = lockedStat === k || crisisLock;
+                        const canSelect = onStatClick && !statSelectionDisabled && !isLocked;
                         const selectedClass = isSelected ? (isPlayerTurn ? 'selected-player' : 'selected-ai') : '';
                         const statStyle     = { color: comparisonColor || (isCrisisAffected ? 'var(--lose)' : (isBoosted ? 'var(--stat-boost, #f2c94c)' : '#fff')) };
 
@@ -721,17 +719,18 @@ const Card = memo(function Card({
                             data-clash-category={clashSide && isSelected ? k : undefined}
                             aria-pressed={isSelected}
                             role={onStatClick ? 'button' : undefined}
-                            tabIndex={onStatClick && !isLocked ? 0 : undefined}
-                            onKeyDown={onStatClick && !isLocked ? (e) => {
+                            aria-disabled={onStatClick ? !canSelect : undefined}
+                            tabIndex={canSelect ? 0 : undefined}
+                            onKeyDown={canSelect ? (e) => {
                               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onStatClick(k); }
                             } : undefined}
-                            onClick={isLocked ? undefined : () => onStatClick?.(k)}
+                            onClick={canSelect ? () => onStatClick(k) : undefined}
                             onMouseEnter={(e) => {
                               setHoveredStat(`${k}_locked`);
                               if (isLocked) {
                                 showTooltip(e, (
                                   <div style={{ background:'rgba(10,10,15,0.98)', backdropFilter:'blur(10px)', WebkitBackdropFilter:'blur(10px)', border:'1px solid var(--lose)', padding:'6px 12px', borderRadius:'4px', boxShadow:'0 0 20px rgba(255,0,50,0.6)' }}>
-                                    <div className="mono" style={{ fontSize:'0.75rem', color:'var(--lose)', letterSpacing:'1px', fontWeight:'bold' }}>STAT GESPERRT (COOLDOWN)</div>
+                                    <div className="mono" style={{ fontSize:'0.75rem', color:'var(--lose)', letterSpacing:'1px', fontWeight:'bold' }}>{crisisLock ? 'STAT DURCH KRISE GESPERRT' : 'STAT GESPERRT (COOLDOWN)'}</div>
                                   </div>
                                 ));
                               }

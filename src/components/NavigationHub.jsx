@@ -1,9 +1,8 @@
 import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useState } from 'react';
 import cardsData from '../data/cards.json';
-import { getPortraitName } from '../logic/imageNames';
+import CardArt from './CardArt';
 
-const BACKDROP_EXTS = ['.png', '.jpg', '.jpeg'];
 
 // Zufälliges Kartenportrait als ruhiger Hintergrund rechts (wie auf der Startseite, nur zurückhaltender).
 function HubBackdrop() {
@@ -11,12 +10,10 @@ function HubBackdrop() {
     const characters = cardsData.characters || [];
     return characters.length ? characters[Math.floor(Math.random() * characters.length)] : null;
   });
-  const [extIndex, setExtIndex] = useState(0);
-  if (!card || extIndex >= BACKDROP_EXTS.length) return null;
-  const src = `${import.meta.env.BASE_URL}photos/${getPortraitName(card)}${BACKDROP_EXTS[extIndex]}`;
+  if (!card) return null;
   return (
     <div className="nav-hub-backdrop" aria-hidden="true">
-      <img src={src} alt="" onError={() => setExtIndex(index => index + 1)} />
+      <CardArt card={card} size="detail" alt="" />
       <span className="nav-hub-backdrop__name">{card.name}</span>
     </div>
   );

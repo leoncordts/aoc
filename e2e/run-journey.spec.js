@@ -139,6 +139,10 @@ test('pausing the prologue retains the last completed clash', async ({ page }) =
       if (phase && phase !== previousPhase) {
         window.__clashObservedPhases.push(phase);
         previousPhase = phase;
+        if (phase === 'difference') {
+          const element = document.querySelector('.clash-step__comparison');
+          window.__clashComparisonVisible = Boolean(element?.getClientRects().length && getComputedStyle(element).visibility === 'visible');
+        }
       }
     };
     new MutationObserver(recordPhase).observe(document.body, {
@@ -149,9 +153,8 @@ test('pausing the prologue retains the last completed clash', async ({ page }) =
   });
   await page.getByRole('button', { name: /ANGREIFEN/ }).click();
   const clashResult = page.getByRole('dialog', { name: 'Clash-Ergebnis' });
-  await expect(clashResult).toHaveAttribute('data-clash-phase', 'difference');
-  await expect(clashResult.locator('.clash-step__comparison')).toBeVisible();
   await expect(clashResult).toHaveAttribute('data-clash-phase', 'resolved', { timeout: 5_000 });
+  expect(await page.evaluate(() => window.__clashComparisonVisible)).toBe(true);
   const phases = await page.evaluate(() => window.__clashObservedPhases);
   expect(phases).toEqual(expect.arrayContaining(['launch', 'impact', 'difference', 'base', 'resolved']));
   await clashResult.getByRole('button', { name: 'WEITER', exact: true }).click();

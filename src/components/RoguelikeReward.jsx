@@ -1,3 +1,4 @@
+import { cardArtUrl, prepareArt } from '../logic/cardArt';
 import React, { useState, useEffect, useRef } from 'react';
 import Card from './Card';
 import { Map } from 'lucide-react';
@@ -629,7 +630,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
 
   if (step === 1) {
     return (
-      <div className="screen active" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', overflowY: 'auto' }}>
+      <div className="screen active reward-draft-screen" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px', overflowY: 'auto' }}>
         <style>{`
           @keyframes shimmerBtn {
             0%   { transform: translateX(-100%); }
@@ -656,7 +657,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
             </div>
           )}
           
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
+          <div className="reward-draft-choices" style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
             {draftCards.map((c, i) => {
               const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
               const existingLevel = existing?.level || 1;
@@ -944,6 +945,9 @@ function TranscendenceStage({ onEndless, onExit }) {
 
 // ── MAIN COMPONENT ──────────────────────────────────────────
 export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft, onSkip, onFinishRun, onContinueEndless, onStageChange, onViewRunMap, onCloseRunMap, runMapPreview = null, isCoop = false, conn, squadSize = 2, broadcast }) {
+  React.useEffect(() => {
+    for (const card of rewardData?.draft || []) prepareArt(cardArtUrl(card));
+  }, [rewardData?.draft]);
   const [stage, setStage] = useState(rewardData?.stage || 'summary');
   const runMapTriggerRef = useRef(null);
   const wasRunMapOpenRef = useRef(false);

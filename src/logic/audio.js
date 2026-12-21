@@ -7,8 +7,6 @@ const activeNodes = {}; // Speichert laufende Sounds für Fade-Outs
 const basePath = import.meta.env.BASE_URL || '/';
 
 const filesToLoad = {
-  packOpen: 'sounds/pack_open.wav',
-  packThud: 'sounds/pack_thud.wav',
   thudLoss: 'sounds/thud_loss.wav',
   crisis: 'sounds/crisis.wav',
   matchIntro: 'sounds/match_intro.wav',
@@ -25,7 +23,21 @@ let musicNode = null;
 let sfxVol = 1.0;
 let musicVol = 0.05;
 
-export function setSFXVolume(val) { sfxVol = val; }
+let packOutput;
+export function setSFXVolume(val) {
+  sfxVol = val;
+  if (packOutput) packOutput.gain.value = val;
+}
+
+export function getPackOutput() {
+  initAudio();
+  if (!packOutput) {
+    packOutput = audioCtx.createGain();
+    packOutput.gain.value = sfxVol;
+    packOutput.connect(audioCtx.destination);
+  }
+  return packOutput;
+}
 export function setMusicVolume(val) { 
   musicVol = val; 
   if (musicNode) {
@@ -83,19 +95,6 @@ export function playSound(type) {
 
     // --- WEB AUDIO API BUFFERS ---
     
-    if (type === 'decrypt') {
-      if (activeNodes.decrypt) activeNodes.decrypt.source.stop();
-      activeNodes.decrypt = playBuffer('packOpen', 0.65);
-      setTimeout(() => {
-        if (activeNodes.decrypt) {
-          activeNodes.decrypt.source.stop();
-          activeNodes.decrypt = null;
-        }
-      }, 2000);
-      return;
-    }
-
-    if (type === 'reveal') { playBuffer('packThud', 0.8); return; }
     if (type === 'lose' || type === 'roundLose') { playBuffer('thudLoss', 0.8); return; }
     if (type === 'matchIntro') { playBuffer('matchIntro', 0.8); return; }
     if (type === 'patt') { playBuffer('patt', 0.7); return; }

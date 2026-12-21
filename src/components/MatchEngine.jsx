@@ -33,7 +33,10 @@ import { Settings, Shield, Sword } from 'lucide-react';
 import { getTermDefinition, STAT_META } from '../logic/gameTerms';
 import { getCrisisActionCost, getCrisisAdjustedValue, getCrisisEventForStat, isCrisisStatLocked } from '../logic/crisisEngine.js';
 import RichGameText from '../ui/RichGameText';
+import PhoneBattleCard, { PhoneHand } from './PhoneBattleCards';
+import { cardArtUrl, prepareArt } from '../logic/cardArt';
 import './MatchEngineEditorial.css';
+import './PhoneRun.css';
 
 
 function shuffle(array, random) {
@@ -245,7 +248,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
   /* MOBILE OPTIMIZATION START */
   // isMobile: true wenn Touchscreen oder Viewport <= 768px
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => matchMedia('(max-width: 768px), (pointer: coarse)').matches);
+  const phoneFaceRef = React.useRef(null);
+  const phoneRun = isMobile && !isOnline && (isRoguelike || isTutorial);
   // Mobile Sidebar States
   const [isSquadMobileOpen, setIsSquadMobileOpen] = useState(false);
   const [isWarRoomMobileOpen, setIsWarRoomMobileOpen] = useState(false);
@@ -397,6 +402,16 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         });
     }
   }, [clashData, waiting, matchStats.turns, isHost, isOnline, isCoop, conn, broadcast]);
+
+  useEffect(() => {
+    if (!phoneRun) return;
+    let active = true;
+    const visible = [...pHand, pEffHand[0], ...aHand].filter(Boolean);
+    Promise.all(visible.map(card => prepareArt(cardArtUrl(card)))).then(() => {
+      if (active) for (const card of [pDeck[0], pEffDeck[0]]) prepareArt(cardArtUrl(card));
+    });
+    return () => { active = false; };
+  }, [phoneRun, pHand, pEffHand, aHand, pDeck, pEffDeck]);
 
   const activeCard = pHand[activeIdx];
   // Im Co-Op bekämpft jeder seine eigene KI-Instanz, im PvP ist der Gegner der Partner (remoteActionData)
@@ -1849,12 +1864,48 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     setPEffDiscard([]);
   };
 
+ const matchControls = (<>
+          <button className="btn-info" onClick={onShowRules}>REGELN</button>
+          <button className="btn-info" onClick={() => setCombatLogOpen(open => !open)}>
+            LOG {combatLog.length}
+          </button>
+          <button className="btn-info" aria-label="Einstellungen" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '0 10px' }}><Settings size={14} /></button>
+          {onPause && <button className="btn-back" onClick={() => onConfirmAction({
+            message: isTutorial
+              ? 'Prolog pausieren? Du setzt beim letzten abgeschlossenen Clash fort.'
+              : 'Run pausieren? Beim Fortsetzen startest du diesen Kampf am Knotenanfang erneut.',
+            onConfirm: onPause,
+          })}>PAUSIEREN</button>}
+          <button className="btn-back" onClick={handleAbort}>{isTutorial ? 'PROLOG ÜBERSPRINGEN' : onPause ? 'RUN BEENDEN' : 'VERLASSEN'}</button>
+ </>);
+
+  const battleCard = (
+    <Card
+      card={activeCard}
+      context="game"
+      activeEffect={activeEffObj}
+      apexBuffs={pApexBuffs}
+      activeCrisis={activeCrisis}
+      curCategory={curK}
+      isPlayerTurn={pTurn}
+      onStatClick={handleStatClick}
+      highlightSynergyStat={isSynergyAvailable ? getTacticStat(activeEffOnCard) : null}
+      lightGyro={!phoneRun}
+      disableLongPress={phoneRun}
+      statSelectionDisabled={!pTurn || waiting}
+      lockedStat={pTurn ? lastAttackStat : null}
+      activeFactions={pActiveFactions}
+    />
+  );
+
  return (
     <div
       id="game-ui"
       className={`screen active match-center-stage ${clashData ? 'has-clash' : ''}`}
+      data-phone-run={phoneRun || undefined}
       data-turn={pTurn ? 'player' : 'enemy'}
       onMouseMove={(e) => {
+        if (isMobile) return;
         // PERFORMANCE BOOST: requestAnimationFrame verhindert React Re-Render Überlastung
         window.requestAnimationFrame(() => {
             const uiElement = document.getElementById('game-ui');
@@ -2059,7 +2110,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         /* ── MOBILE WIRD JETZT ZENTRAL ÜBER DIE INDEX.CSS GESTEUERT ── */
       `}</style>
 
-      {showMatchIntro && (
+      {showMatchIntro && !phoneRun && (
         <div style={{
           position: 'fixed', inset: 0, zIndex: 9999,
           background: '#000',
@@ -2118,6 +2169,19 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       {/* Das alte, störende Vollbild-Overlay wurde entfernt! */}
 
+      {phoneRun ? (
+        <header className="phone-run-top">
+          <div><small>{isTutorial ? 'Prolog · Clash ' + (tutorialDone + 1 + tutorialOffset) : contextLabel}</small><strong>{pTurn ? 'Dein Zug' : 'Gegner am Zug'}</strong></div>
+          <span aria-label={pEP + ' Energie'}>{pEP} ⚡</span>
+          <details className="phone-run-menu">
+            <summary>Menü</summary>
+            <div onClick={event => { if (event.target.closest('button')) event.currentTarget.parentElement.open = false; }}>
+              {matchControls}
+              {isRoguelike && <button onClick={() => setIsSquadMobileOpen(true)}>Squad</button>}
+            </div>
+          </details>
+        </header>
+      ) : (
       <div className="top-bar match-top-bar">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: isMobile ? 'space-between' : 'flex-start', width: isMobile ? '100%' : 'auto' }}>
           <div className="game-title-small" style={{ marginRight: isMobile ? '0' : '20px', fontSize: isMobile ? '0.9rem' : undefined }}>
@@ -2167,20 +2231,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               {isRoguelike && contextLabel ? contextLabel : `LVL ${difficulty} Threat`}
             </div>
           )}
-          <button className="btn-info" onClick={onShowRules}>REGELN</button>
-          <button className="btn-info" onClick={() => setCombatLogOpen(open => !open)}>
-            LOG {combatLog.length}
-          </button>
-          <button className="btn-info" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '0 10px' }}><Settings size={14} /></button>
-          {onPause && <button className="btn-back" onClick={() => onConfirmAction({
-            message: isTutorial
-              ? 'Prolog pausieren? Du setzt beim letzten abgeschlossenen Clash fort.'
-              : 'Run pausieren? Beim Fortsetzen startest du diesen Kampf am Knotenanfang erneut.',
-            onConfirm: onPause,
-          })}>PAUSIEREN</button>}
-          <button className="btn-back" onClick={handleAbort}>{isTutorial ? 'PROLOG ÜBERSPRINGEN' : onPause ? 'RUN BEENDEN' : 'VERLASSEN'}</button>
+          {matchControls}
         </div>
       </div>
+      )}
 
       {combatLogOpen && (
         <div style={{
@@ -2212,7 +2266,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       {isMobile && (
         <>
           {/* Squad Monitor Toggle Button (linke Seite) */}
-          {isRoguelike && (
+          {isRoguelike && !phoneRun && (
             <button
               className="mobile-squad-toggle"
               onClick={() => { setIsSquadMobileOpen(o => !o); setIsWarRoomMobileOpen(false); }}
@@ -2586,18 +2640,20 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       )}
       {/* MOBILE OPTIMIZATION END */}
 
-     <div className="cockpit-layout">
+     <div className={phoneRun ? "phone-cockpit" : "cockpit-layout"}>
         {/* ── Draw pile ── */}
         <div className="cockpit-draw-column" style={isRoguelike ? { width: '0px', padding: 0, margin: 0, overflow: 'hidden' } : {}}>
           {!isRoguelike && <DrawPile charCount={pDeck.length} effCount={pEffDeck.length}/>}
         </div>
-        <div className="cockpit-arena-column" style={{ gap: '15px' }}>
+        <div className={phoneRun ? "phone-arena" : "cockpit-arena-column"} style={{ gap: '15px' }}>
 
           {(isTutorial || isRoguelike) && (
             <div className="match-coach" role="status">
               <span className="match-coach__step">{isTutorial ? `Prolog · Clash ${Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von ${tutorialClashes + tutorialOffset}` : contextLabel || 'Run · Kampf'}</span>
               <span className="match-coach__text">
-                {clashData
+                {phoneRun && !clashData
+                  ? pTurn ? curK ? 'Wähle deine Aktion.' : 'Tippe einen Wert auf deiner Karte an.' : 'Wähle deine Abwehrkarte und Aktion.'
+                  : clashData
                   ? 'Hier siehst du, wie der Clash ausgegangen ist. Weiter mit WEITER.'
                   : pTurn
                     ? (!curK
@@ -2716,7 +2772,11 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             </button>
           )}
           {/* ── Arena: ⚡ links | Karte | KRISE rechts ───────────────── */}
-          <div className="arena-row">
+           {phoneRun ? (
+             <PhoneBattleCard key={activeCard?.id || activeCard?.name} card={activeCard} target={phoneFaceRef} selectedStat={curK}>
+               {battleCard}
+             </PhoneBattleCard>
+           ) : <><div className="arena-row">
             <div className="arena-side-bars left-bars">
               {/* MOBILE OPTIMIZATION START: onClick für Mobile-Tooltips, onMouseEnter/Leave für Desktop */}
               <div className="bar-pod" style={{ '--accent': 'var(--ep)', position: 'relative', cursor: 'help' }}
@@ -2743,20 +2803,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               className="arena-card-wrapper"
               data-selected-stat={curK || ''}
             >
-              <Card 
-                card={activeCard} 
-                context="game" 
-                activeEffect={activeEffObj} 
-                apexBuffs={pApexBuffs}
-                activeCrisis={activeCrisis}
-                curCategory={curK} 
-                isPlayerTurn={pTurn} 
-                onStatClick={handleStatClick} 
-                highlightSynergyStat={isSynergyAvailable ? getTacticStat(activeEffOnCard) : null}
-                lightGyro={true}
-                lockedStat={pTurn ? lastAttackStat : null}
-                activeFactions={pActiveFactions}
-              />
+              {battleCard}
             </div>
 
           </div>
@@ -2822,10 +2869,11 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           <div className="mono match-deck-meta">
             DECK: {pDeck.length} · TAKTIKEN: {pEffDeck.length} · ABLAGE: {pEffDiscard.length}
           </div>
+          </>}
         </div>
 
-        <div className="cockpit-action-column">
-          <div className="action-container">
+        <div className={phoneRun ? "phone-actions-wrap" : "cockpit-action-column"}>
+          <div className={phoneRun ? "phone-actions" : "action-container"}>
             {curK && !myLockedAction && !syncBarrier && (
               <div className="match-attack-readout" aria-live="polite">
                 <span className="match-attack-readout__kicker">{pTurn ? 'Dein Angriff' : 'Gegner greift an mit'}</span>
@@ -2927,6 +2975,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           </div>
         </div>
 
+        {phoneRun && <PhoneHand
+          hand={pHand} activeIndex={activeIdx} selectCard={index => { playSound('click'); setActiveIdx(index); }}
+          tactic={pEffHand[0]} tacticActive={activeEffObj} toggleTactic={handleToggleEffect}
+          target={phoneFaceRef} reload={handleReloadTactics} recycleCost={TACTIC_RECYCLE_COST} energy={pEP}
+          canRecycle={!pEffDeck.length && pEffDiscard.length > 0}
+          activeFactions={pActiveFactions} apexBuffs={pApexBuffs} activeEffect={activeEffObj}
+        />}
         <aside className="match-enemy-panel" aria-label="Gegner">
           <span className="match-enemy-panel__label">{pTurn ? 'Gegner verteidigt' : 'Gegner greift an'}</span>
           <div className="match-enemy-panel__card" aria-hidden="true">
@@ -3561,6 +3616,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                             <span className="clash-step__operator">=</span>
                             <strong>{defenseRow?.result}</strong>
                           </div>
+                        </div>
+                      )}
+                      {phoneRun && clashPhase === 'resolved' && (
+                        <div className="phone-clash-score">
+                          <strong>Du {clashData.pV} · Gegner {clashData.aV}</strong>
+                          <span>{[
+                            clashData.dmgP > 0 && `Du verlierst ${clashData.dmgP} HP`,
+                            clashData.dmgA > 0 && `Gegner verliert ${clashData.dmgA} HP`,
+                          ].filter(Boolean).join(' · ') || 'Kein Schaden'}</span>
                         </div>
                       )}
                     </div>

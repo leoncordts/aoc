@@ -207,23 +207,25 @@ for (const viewport of viewports) {
       await capture(page, testInfo, '11-inventory');
       await page.locator('.game-shell-back').click();
       await page.getByRole('button', { name: /MARKT/ }).click();
-      await expect(page.locator('.view-market .command-center-layout')).toBeVisible();
+      await expect(page.locator('.view-market .bm-product')).toHaveCount(3);
       await capture(page, testInfo, '12-market');
-      await page.getByRole('button', { name: 'PURCHASE ACCESS' }).first().click();
-      await expect(page.locator('.pack-opening-center .pack-sequence')).toBeVisible();
+      await page.getByRole('button', { name: /Basic Datacache für 500 Credits öffnen/i }).click();
+      const pack = page.locator('.bm-stage');
+      await expect(pack.locator('.bm-case')).toBeVisible();
       if (process.env.UI_CAPTURE === '1') {
         await page.screenshot({ path: testInfo.outputPath('16-pack-opening.png') });
       }
-      await expect(page.getByRole('heading', { name: 'Siegel wird geöffnet' })).toBeVisible();
-      if (viewport.width > 1280) {
-        await page.getByRole('button', { name: 'SOFORT AUFDECKEN' }).click();
+      if (viewport.width === 1280) {
+        await expect(pack.getByRole('button', { name: 'Nächste Karte' })).toBeEnabled();
+        await expect(pack.locator('.bm-front .card-art-only')).toHaveCount(1);
       }
-      await expect(page.locator('.reveal-container .pulled-card-wrapper')).toHaveCount(3, { timeout: 5000 });
-      await expect(page.locator('.reveal-container .level-badge')).toHaveCount(0);
-      await expectInViewport(page.getByRole('button', { name: 'ÜBERNEHMEN' }), viewport);
+      await pack.getByRole('button', { name: 'Alle zeigen' }).click();
+      await expect(pack.locator('.bm-result .card-art-only')).toHaveCount(3);
+      await expect(pack.locator('.level-badge')).toHaveCount(0);
+      await expectInViewport(pack.getByRole('button', { name: 'Fertig' }), viewport);
       await capture(page, testInfo, '17-pack-reveal');
-      await page.getByRole('button', { name: 'ÜBERNEHMEN' }).click();
-      await expect(page.locator('.reveal-container')).toBeHidden();
+      await pack.getByRole('button', { name: 'Fertig' }).click();
+      await expect(pack).toBeHidden();
       await page.locator('.game-shell-back').click();
       await page.getByRole('button', { name: /GHOST AGENT/ }).click();
       await expect(page.getByText('GHOST NETWORK', { exact: true })).toBeVisible();

@@ -7,11 +7,21 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.resolve(process.argv[2] || path.join(root, 'dist'));
 const cardsData = JSON.parse(fs.readFileSync(path.join(root, 'src/data/cards.json'), 'utf8'));
 const failures = [];
+const artDirectory = path.join(dist, 'card-art');
+const artManifest = JSON.parse(fs.readFileSync(path.join(artDirectory, 'manifest.json'), 'utf8'));
+for (const [key, digest] of Object.entries(artManifest)) {
+  for (const size of ['thumb', 'play', 'detail']) {
+    const file = path.join(artDirectory, digest + '-' + size + '.webp');
+    if (!fs.statSync(file, { throwIfNoEntry: false })?.size) failures.push('Kartenbild fehlt: ' + key + ' (' + size + ')');
+  }
+}
 
 for (const [kind, cards] of [['characters', cardsData.characters], ['effects', cardsData.effects]]) {
   const directory = kind === 'effects' ? path.join(dist, 'photos', 'effects') : path.join(dist, 'photos');
   for (const card of cards || []) {
     const imageName = getCardImageName(card);
+    const key = (kind === 'effects' ? 'effects/' : '') + imageName;
+    if (!artManifest[key]) failures.push('Karte fehlt im Bildverzeichnis: ' + key);
     const present = ['.png', '.jpg', '.jpeg', '.webp'].some(extension =>
       fs.existsSync(path.join(directory, `${imageName}${extension}`)),
     );

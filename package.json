@@ -16,6 +16,7 @@
     "lint": "eslint src electron-main.cjs preload.cjs updateCards.js",
     "test": "node --test",
     "test:e2e": "playwright test",
+    "test:mobile": "npm run build && playwright test --config playwright.mobile.config.js",
     "test:ui": "playwright test e2e/ui-consistency.spec.js --workers=1 --output=.ui-test-results",
     "simulate:balance": "node scripts/simulate-combat.mjs 50000",
     "validate:content": "node scripts/validate-content.mjs",
@@ -54,6 +55,7 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "gh-pages": "^6.3.0",
     "globals": "^17.5.0",
+    "sharp": "^0.35.6",
     "vite": "^8.0.10"
   },
   "build": {

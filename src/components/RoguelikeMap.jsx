@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import CardArt from './CardArt';
 import Card, { getFactionColor, getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
@@ -232,7 +233,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   };
 
   return (
-    <div className="rl-node-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="rl-node-dialog-title" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
+    <div className="rl-node-dialog-overlay" role="dialog" aria-modal="true" aria-label="Knotendetails" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
       <div className="rl-node-dialog" style={{'--node-accent': info.color}} onClick={e=>e.stopPropagation()}>
         
         <div className="rl-node-dialog-header" style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
@@ -1374,6 +1375,20 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         </div>
       </div>
 
+      {readOnly && isMobile && (
+        <section className="phone-team-preview" aria-label="Aktuelles Team">
+          {[['Agenten', chars], ['Taktiken', effs], ['Vault', bank]].map(([label, cards]) => (
+            <section key={label}>
+              <h2>{label}</h2>
+              <ul>{cards.filter(Boolean).map((card, index) => (
+                <li key={(card.id || card.name) + '-' + index}><CardArt card={card} size="thumb" alt="" />
+                  <strong>{card.name}</strong><span>Lv. {card.level || 1}</span></li>
+              ))}</ul>
+              {!cards.some(Boolean) && <p>Leer</p>}
+            </section>
+          ))}
+        </section>
+      )}
       {!isMobile && (
         <div className="rl-map-runbar" aria-label="Aktueller Runstatus">
           <div className="rl-map-runbar-agent">
@@ -1605,7 +1620,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                             pathHistory={pathHistory}
                             reachableIds={getReachableNodeIds()}
                             isMobile={isMobile}
-                            onShowBottomSheet={handleShowBottomSheet}
+                            onShowBottomSheet={isCoop ? handleShowBottomSheet : handleNodeSelect}
                             ascension={roguelikeRun.ascension}
                           />
                         </div>
@@ -1688,7 +1703,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                               pathHistory={pathHistory}
                               reachableIds={getReachableNodeIds()}
                               isMobile={isMobile}
-                              onShowBottomSheet={handleShowBottomSheet}
+                              onShowBottomSheet={isCoop ? handleShowBottomSheet : handleNodeSelect}
                               ascension={roguelikeRun.ascension}
                             />
                           </div>
@@ -1757,7 +1772,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             ) : (
               <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.18)',letterSpacing:'1px'}}>
                 {/* MOBILE OPTIMIZATION START */}
-                {roguelikeRun.pendingEncounter
+                {isMobile && roguelikeRun.pendingEncounter
                   ? 'Kampf unterbrochen · Wähle den markierten Knoten zum Neustart.'
                   : isMobile ? 'Tippe auf einen verfügbaren Knoten für Details.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}
                 {/* MOBILE OPTIMIZATION END */}
@@ -1823,7 +1838,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 <small>{isCoop ? 'CO-OP ABSTIMMUNG' : 'NÄCHSTER KNOTEN'}</small>
                 <strong>{isCoop ? (myVote ? 'STIMME GESENDET' : 'PFAD WÄHLEN') : (roguelikeRun.pendingEncounter ? 'RUN FORTSETZEN' : `SEKTOR ${sector} · NODE ${node}/7`)}</strong>
                 {!isCoop ? (
-                  <span>{roguelikeRun.pendingEncounter ? 'Wähle den markierten Knoten zum Neustart.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}</span>
+                  <span>{roguelikeRun.pendingEncounter ? 'Kampf unterbrochen · Wähle den markierten Knoten zum Neustart.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}</span>
                 ) : (
                   <div className="rl-map-vote-status">
                     <span className={myVote ? 'is-ready' : ''}>{myVote ? 'DU · BEREIT' : 'DU · WARTEST'}</span>

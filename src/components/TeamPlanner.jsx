@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import cardsData from '../data/cards.json';
 import { hasEffectSynergy } from '../logic/combatEngine.js';
-import { getCardImageName } from '../logic/imageNames.js';
+import CardArt from './CardArt';
 import {
   TEAM_CHARACTER_SLOTS,
   TEAM_TACTIC_SLOTS,
@@ -31,33 +31,7 @@ function getFactions(card) {
 }
 
 function CardPortrait({ card, className = '', loading = 'lazy', fetchPriority = 'low' }) {
-  const imageName = card?.customArt || card?.photo;
-  const [fallback, setFallback] = useState({ source: '', index: 0 });
-  const extensions = ['png', 'jpg', 'jpeg', 'webp'];
-
-  if (imageName) {
-    return <img className={className} src={imageName} alt="" loading={loading} decoding="async" fetchPriority={fetchPriority} />;
-  }
-
-  const safeName = getCardImageName(card);
-  const folder = isTactic(card) ? 'effects/' : '';
-  const extensionIndex = fallback.source === safeName ? fallback.index : 0;
-  const path = `./photos/${folder}${safeName}.${extensions[extensionIndex]}`;
-
-  return (
-    <img
-      className={className}
-      src={path}
-      alt=""
-      loading={loading}
-      decoding="async"
-      fetchPriority={fetchPriority}
-      onError={() => setFallback(previous => ({
-        source: safeName,
-        index: Math.min(previous.source === safeName ? previous.index + 1 : 1, extensions.length - 1),
-      }))}
-    />
-  );
+  return <CardArt card={card} size="thumb" className={className} alt="" loading={loading} fetchPriority={fetchPriority} />;
 }
 
 function getCardLabel(card) {

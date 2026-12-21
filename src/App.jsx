@@ -26,8 +26,9 @@ import {
   shuffleForRun,
 } from './logic/roguelikeEngine';
 import { loadAllRuns, safeParseJSON } from './logic/saveSchema';
-import { getCardImageName, getPortraitName } from './logic/imageNames';
-import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, uniqueCards } from './logic/retiredCards';
+import { cardArtUrl } from './logic/cardArt';
+import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, restoreInventory, uniqueCards } from './logic/retiredCards';
+import { rollPackType, runPackRates } from './logic/packs';
 import { getTacticCost } from './logic/combatEngine';
 import { upgradeExistingRunCard } from './logic/runCardRewards.js';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
@@ -705,13 +706,9 @@ export default function App() {
     sessionStorage.setItem('aoc_menu_backdrop', nextCharacter.name);
     return nextCharacter;
   });
-  const [menuBackdropExt, setMenuBackdropExt] = useState('.png');
-  const menuBackdropSrc = menuBackdropExt === 'fallback'
-    ? `${import.meta.env.BASE_URL}photos/snowden.png`
-    : `${import.meta.env.BASE_URL}photos/${getPortraitName(menuBackdrop)}${menuBackdropExt}`;
-  const handleMenuBackdropError = () => setMenuBackdropExt(current => (
-    current === '.png' ? '.jpg' : current === '.jpg' ? '.jpeg' : 'fallback'
-  ));
+  const [backdropFailed, setBackdropFailed] = useState(false);
+  const menuBackdropSrc = cardArtUrl(backdropFailed ? { name: 'Snowden' } : menuBackdrop, 'detail');
+  const handleMenuBackdropError = () => setBackdropFailed(true);
   const [volSFX, setSFXVol] = useState(() => parseInt(localStorage.getItem('aoc_vol_sfx') || '70'));
   const [volMusic, setMusicVol] = useState(() => parseInt(localStorage.getItem('aoc_vol_music') || '40'));
 
@@ -754,33 +751,11 @@ export default function App() {
   const [inventory, setInventory] = useState(() => {
     const savedInv = localStorage.getItem('aoc_inventory');
     if (savedInv !== null) {
-      let parsedInv = safeParseJSON(savedInv, []);
+      const parsedInv = safeParseJSON(savedInv, []);
       if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
       
-      parsedInv = uniqueCards(parsedInv.map(savedCard => rehydrateCard(savedCard)));
-
-      const savedDecks = localStorage.getItem('aoc_decks');
-      if (savedDecks) {
-        const parsedDecks = safeParseJSON(savedDecks, []);
-        
-        // FIX: Verwandle das Inventar in eine Map für perfekten Level-Vergleich
-        const invMap = new Map(parsedInv.map(c => [c.name, c]));
-        
-        parsedDecks.forEach(d => {
-          [...(d.chars || []), ...(d.effs || [])].forEach(deckCard => {
-            const restoredCard = rehydrateCard(deckCard);
-            if (!restoredCard) return;
-            const poolCard = invMap.get(restoredCard.name);
-            
-            // Wenn die Karte im Deck ein HÖHERES Level hat, überschreiben!
-            if (!poolCard || (deckCard.level || 1) > (poolCard.level || 1)) {
-              invMap.set(restoredCard.name, { ...restoredCard, isNew: false });
-            }
-          });
-        });
-        return Array.from(invMap.values());
-      }
-      return parsedInv;
+      const savedDecks = safeParseJSON(localStorage.getItem('aoc_decks'), []);
+      return restoreInventory(parsedInv, savedDecks || [], rehydrateCard);
     }
     return [
       ...defaultStarterChars.map(c => ({ ...c, level: 1, isNew: false })),
@@ -1240,12 +1215,7 @@ export default function App() {
         const allBaseCards = [...cardsData.characters, ...(cardsData.effects || [])];
 
         if (p.inventory?.length) {
-          const syncedInv = uniqueCards(p.inventory.map(savedCard => {
-            if (RETIRED_CARD_IDS.has(String(savedCard.id)) || RETIRED_CARD_NAMES.has(savedCard.name)) return rehydrateCard(savedCard);
-            const baseCard = allBaseCards.find(c => c.name === savedCard.name);
-            // Falls die Karte in der JSON existiert, überschreibe Stats, behalte Level/SP
-            return baseCard ? { ...baseCard, level: savedCard.level, isNew: savedCard.isNew, sp: savedCard.sp } : savedCard;
-          }));
+          const syncedInv = restoreInventory(p.inventory, [], rehydrateCard);
           setInventory(syncedInv);
           localStorage.setItem('aoc_inventory', JSON.stringify(syncedInv));
         }
@@ -2119,27 +2089,7 @@ export default function App() {
       const count = isBoss ? 5 : 3;
       const lootRandom = createSeededRandom(roguelikeRun.seed, currentSector, node, 'loot-cache');
       for(let i=0; i < count; i++) {
-        const roll = lootRandom();
-        let cType = 'std';
-        
-        // NEU: Omniverse Cache Spezial-Quoten für Sektor 5 Boss
-        if (isSector5Boss) {
-          if (roll < 0.15) cType = 'anomaly';      // 15% Anomaly
-          else if (roll < 0.50) cType = 'apex';     // 35% Apex
-          else cType = 'legacy';                   // 50% Legacy
-        } else if (isBoss) {
-          if (roll < 0.004) cType = 'anomaly';
-          else if (roll < 0.044) cType = 'apex';
-          else if (roll < 0.144) cType = 'legacy';
-          else if (roll < 0.394) cType = 'effect';
-          else cType = 'std';
-        } else {
-          if (roll < 0.001) cType = 'anomaly';
-          else if (roll < 0.006) cType = 'apex';
-          else if (roll < 0.046) cType = 'legacy';
-          else if (roll < 0.296) cType = 'effect';
-          else cType = 'std';
-        }
+        const cType = rollPackType(runPackRates(isBoss, isSector5Boss), lootRandom());
 
         let pool = allPool.filter(c => cType === 'effect' ? (c.type === 'effect' || c.buff !== undefined) : c.type === cType);
         if (pool.length === 0) pool = allPool.filter(c => c.type === 'std');
@@ -2767,34 +2717,6 @@ export default function App() {
       }
     });
   }
-
-  // =================================================================
-  // PERFORMANCE BOOST: Bilder im Hintergrund vorladen (Pre-Caching)
-  // =================================================================
-  useEffect(() => {
-    if (!session || !inventory || inventory.length === 0) return;
-    
-    // Warte 3 Sekunden, damit das UI erst flüssig laden kann
-    const timer = setTimeout(() => {
-      // Filtere doppelte Karten heraus
-      const uniqueCards = [...new Map(inventory.map(c => [c.name, c])).values()];
-      
-      uniqueCards.forEach(card => {
-        if (!card.name) return;
-        const isEffect = card.type === 'effect' || card.buff !== undefined;
-        const fileName = getCardImageName(card);
-        const dir = `./photos/${isEffect ? 'effects/' : ''}`; // relativ, sonst bricht es unter leoncordts.de/aoc und in Electron
-
-        // Wir feuern alle 3 möglichen Endungen ab, der Browser cacht den Treffer und verwirft den Rest
-        for (const ext of ['.png', '.jpg', '.jpeg']) {
-          const img = new Image(); img.src = `${dir}${fileName}${ext}`;
-        }
-      });
-      console.log("🔥 Asset Preloading abgeschlossen: Karten sind im Cache!");
-    }, 3000);
-
-    return () => clearTimeout(timer);
-  }, [session, inventory]);
 
   // ── Auth Guard ────────────────────────────────────────────────────────────
   // Nach einem Reload fehlen flüchtige Bildschirmdaten. Der gespeicherte
@@ -3918,14 +3840,11 @@ export default function App() {
       {currentView === 'market' && ( 
         <Market 
           credits={credits} 
-          username={session?.user?.user_metadata?.username}
           setCredits={setCredits} 
           inventory={inventory} 
           setInventory={setInventory} 
-          onBack={() => navigation.back()}
-          onShowRules={() => { playSound('click'); openGameHelp({ section: 'Kampf' }); }} 
+          restoreCard={rehydrateCard}
           onPackBought={() => { handleMissionProgress('buy_pack', 1); handleStatUpdate('packsOpened', 1); }} 
-          onCreditGain={handleCreditGain} 
           rewardPacks={rewardPacks}
           setRewardPacks={setRewardPacks}
         /> 
