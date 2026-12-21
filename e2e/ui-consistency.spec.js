@@ -216,7 +216,7 @@ for (const viewport of viewports) {
         await page.screenshot({ path: testInfo.outputPath('16-pack-opening.png') });
       }
       if (viewport.width === 1280) {
-        await expect(pack.getByRole('button', { name: 'Nächste Karte' })).toBeEnabled();
+        await expect(pack.getByRole('button', { name: 'Nächste Karte', exact: true })).toBeEnabled();
         await expect(pack.locator('.bm-front .card-art-only')).toHaveCount(1);
       }
       await pack.getByRole('button', { name: 'Alle zeigen' }).click();

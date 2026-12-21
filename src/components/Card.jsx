@@ -109,6 +109,7 @@ function fitCardCanvas(canvas) {
 const Card = memo(function Card({
   card,
   context             = 'deck',
+  revealAction        = null,
   activeEffect        = null,
   apexBuffs           = {},
   activeCrisis        = null,
@@ -179,6 +180,10 @@ const Card = memo(function Card({
   const handleCardClick = (e) => {
     if (e) e.stopPropagation();
     if (!isFlipContext || isFlipping || !wrapperRef.current) return;
+    if (context === 'reveal' && revealAction) {
+      revealAction.onActivate();
+      return;
+    }
     const el = wrapperRef.current;
 
     if (flipState === 0) {
@@ -449,7 +454,7 @@ const Card = memo(function Card({
             onClick={isFlipContext ? handleCardClick : undefined}
             role={context === 'reveal' ? 'button' : undefined}
             tabIndex={context === 'reveal' ? 0 : undefined}
-            aria-label={context === 'reveal' ? card.name + ' · ' + ['Werte anzeigen', 'Rückseite zeigen', 'Artwork zeigen'][flipState] : undefined}
+            aria-label={context === 'reveal' ? card.name + ' · ' + (revealAction?.label ?? ['Werte anzeigen', 'Rückseite zeigen', 'Artwork zeigen'][flipState]) : undefined}
             onKeyDown={context === 'reveal' ? event => {
               if (event.target === event.currentTarget && (event.key === 'Enter' || event.code === 'Space')) {
                 event.preventDefault();

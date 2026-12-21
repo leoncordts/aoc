@@ -29,7 +29,7 @@ function Seal({ card }) {
   );
 }
 
-function PulledCard({ entry }) {
+function PulledCard({ entry, revealAction }) {
   const [seen, setSeen] = useState(false);
   const dismiss = entry.card.isNew && !seen ? () => setSeen(true) : undefined;
   return (
@@ -38,7 +38,7 @@ function PulledCard({ entry }) {
       onPointerMove={dismiss && (event => { if (event.pointerType !== 'touch') dismiss(); })}
       onClickCapture={dismiss}
       onFocus={dismiss}>
-      <Card card={entry.card} context="reveal" disableLongPress />
+      <Card card={entry.card} context="reveal" revealAction={revealAction} disableLongPress />
       {entry.planned && <TeamPlanMark />}
     </div>
   );
@@ -55,7 +55,7 @@ function Ownership({ entry }) {
   );
 }
 
-function Reveal({ opening, index, ready }) {
+function Reveal({ opening, index, ready, revealAction }) {
   const { entries, artwork } = opening;
   const { card } = entries[index];
   const text = PACK_TYPES[card.type] || '';
@@ -77,12 +77,12 @@ function Reveal({ opening, index, ready }) {
         {left > 0 && <div className="bm-plate" style={{ '--offset': '-6deg' }} />}
         <Seal card={card} />
         {entries.map((entry, i) => {
-          // Keep the actual outgoing face (art, stats or dossier) for the slide out.
+          // Keep the previous artwork mounted until its slide out finishes.
           const leaving = !ready && i === index - 1;
           if (i !== index && !leaving) return null;
           return (
             <div key={i} className={leaving ? 'bm-leaving' : 'bm-front'} inert={leaving}>
-              <PulledCard entry={entry} />
+              <PulledCard entry={entry} revealAction={revealAction} />
               {!leaving && <div className="bm-polish" aria-hidden="true"><div className="bm-sheen" /></div>}
             </div>
           );
@@ -104,7 +104,7 @@ export default function PackOpening({ opening, muted, onMute, onClose }) {
   const summary = index === null;
   const ready = summary || readyIndex === index;
   const last = index === entries.length - 1;
-  const action = summary || (entries.length === 1 && ready) ? 'Fertig' : last ? 'Alle Karten' : 'Nächste Karte';
+  const action = summary ? 'Fertig' : last ? 'Zur Übersicht' : 'Nächste Karte';
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -140,7 +140,7 @@ export default function PackOpening({ opening, muted, onMute, onClose }) {
 
   function next() {
     if (!ready) return;
-    if (summary || entries.length === 1) onClose();
+    if (summary) onClose();
     else setIndex(last ? null : index + 1);
   }
 
@@ -183,7 +183,10 @@ export default function PackOpening({ opening, muted, onMute, onClose }) {
                 </div>
               ))}
             </div>
-          ) : <Reveal opening={opening} index={index} ready={ready} />}
+          ) : (
+            <Reveal opening={opening} index={index} ready={ready}
+              revealAction={{ label: action, onActivate: next }} />
+          )}
         </div>
         <div className="bm-controls">
           <div className="bm-index" aria-live="polite">

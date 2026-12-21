@@ -32,7 +32,7 @@ async function capture(page, testInfo, name) {
   if (process.env.UI_CAPTURE === '1') await page.screenshot({ path: testInfo.outputPath(name + '.png') });
 }
 
-test('rewards stay stacked and individual reveals use the real three card faces', async ({ page }, testInfo) => {
+test('full-art clicks advance through stacked rewards and only the summary lets cards flip', async ({ page }, testInfo) => {
   const failures = [];
   page.on('pageerror', error => failures.push(error.message));
   await visitMarket(page, [ghost, sector, ghost, sector, ghost, ghost, ghost, sector, ghost]);
@@ -51,33 +51,38 @@ test('rewards stay stacked and individual reveals use the real three card faces'
   await expect(next).toBeEnabled();
   await expect(card).toHaveClass(/flip-art-only/);
   await expect(card.locator('img')).toHaveAttribute('alt', pick(10010).name);
+  await expect(card).toHaveAccessibleName(pick(10010).name + ' · Nächste Karte');
   await card.click();
-  await expect(card).not.toHaveClass(/flip-art-only/);
-  await expect(card.locator('.apex-passive-info')).toBeVisible();
-  await card.click();
-  await expect(card.locator('.card-back')).toBeVisible();
-  await next.click();
+  await expect(stage.locator('.bm-deck')).toHaveAttribute('inert', '');
+  await expect(stage.locator('.bm-leaving .card-art-only')).toHaveCount(1);
   await expect(next).toBeEnabled();
   await expect(card.locator('img')).toHaveAttribute('alt', pick(120).name);
   await expect(card.locator('.card-stats')).toHaveCSS('opacity', '0');
-  await next.click();
+  await card.click();
   await expect(next).toBeEnabled();
   await expect(card.locator('.card-art-only.type-apex')).toBeVisible();
   await expect(card.locator('.card-photo-frame img')).toHaveJSProperty('complete', true);
   await expect(card.locator('.card-stats')).toHaveCSS('opacity', '0');
+  await expect(card).toHaveAccessibleName(pick(303).name + ' · Zur Übersicht');
   await capture(page, testInfo, 'fullart');
   await card.click();
-  await expect(card.locator('.card-stats')).toHaveCSS('opacity', '1');
-  await capture(page, testInfo, 'stats');
-  await card.click();
-  await expect(card.locator('.card-back')).toBeVisible();
-  await expect(card).toHaveCSS('transition-duration', '0.1s');
-  await capture(page, testInfo, 'back');
-  await card.click();
-  await expect(card.locator('.card-art-only')).toBeVisible();
-  await next.click();
   await expect(stage.locator('.bm-result .card-art-only')).toHaveCount(3);
-  await stage.locator('.bm-result').first().click();
+  await expect(stage.locator('.bm-front')).toHaveCount(0);
+  const results = stage.locator('.bm-result .card-3d-wrapper');
+  const apex = results.last();
+  await apex.click();
+  await expect(apex.locator('.card-stats')).toHaveCSS('opacity', '1');
+  await capture(page, testInfo, 'stats');
+  await apex.click();
+  await expect(apex.locator('.card-back')).toBeVisible();
+  await expect(apex).toHaveCSS('transition-duration', '0.1s');
+  await capture(page, testInfo, 'back');
+  await apex.click();
+  await expect(stage.locator('.bm-result .card-art-only')).toHaveCount(3);
+  await results.first().click();
+  await expect(results.first().locator('.apex-passive-info')).toBeVisible();
+  await results.first().click();
+  await expect(results.first().locator('.card-back')).toBeVisible();
   await expect(stage.locator('.bm-result .card-art-only')).toHaveCount(2);
   await next.click();
   await expect(stage).toHaveCount(0);
@@ -90,6 +95,25 @@ test('rewards stay stacked and individual reveals use the real three card faces'
   expect(after.credits).toBe(before.credits);
   expect(after.purchases).toBe(before.purchases);
   expect(failures).toEqual([]);
+});
+
+test('a single card also advances to an inspectable summary before closing', async ({ page }) => {
+  await visitMarket(page, [{ ...ghost, cards: [pick(120)] }]);
+  await page.locator('.bm-stack').click();
+  const stage = page.locator('.bm-stage');
+  const card = stage.locator('.bm-front .card-3d-wrapper');
+  await expect(stage.locator('.bm-advance')).toBeEnabled();
+  await expect(card).toHaveAccessibleName(pick(120).name + ' · Zur Übersicht');
+  await card.press('Enter');
+  const result = stage.locator('.bm-result .card-3d-wrapper');
+  await expect(result.locator('.card-art-only')).toBeVisible();
+  await result.press('Space');
+  await expect(result.locator('.card-stats')).toHaveCSS('opacity', '1');
+  await result.click();
+  await expect(result.locator('.card-back')).toBeVisible();
+  await stage.getByRole('button', { name: 'Fertig' }).click();
+  await expect(stage).toHaveCount(0);
+  expect((await readSave(page)).rewards).toHaveLength(0);
 });
 
 test('one purchase per click, skip, Escape, reduced motion and reload keep the booked cards', async ({ page }) => {
