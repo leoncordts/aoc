@@ -664,13 +664,12 @@
   pointer-events: none;
 }
 
-/* APEX wordmark belongs to the collectible full-art face used in archive and reveal. */
+/* Keep the full-art signature above the archive's ownership label. */
 .card-art-only.type-apex .apex-fullart-wordmark {
   position: absolute;
-  top: 12.5%;
-  left: 14%;
-  z-index: 28;
-  width: 82%;
+  bottom: 10%;
+  inset-inline: 16%;
+  z-index: 4;
   overflow: visible;
   transform: rotate(-7deg);
   pointer-events: none;
@@ -705,17 +704,6 @@
   transform: skewX(-24deg);
   background: linear-gradient(90deg, transparent, #ff279c 14%, #4af6ff 49%, #ff279c 82%, transparent);
   box-shadow: 0 0 10px rgb(255 39 156 / 75%);
-}
-
-.card-art-only.type-apex .apex-fullart-wordmark::after {
-  position: absolute;
-  z-index: 0;
-  inset: -15% -3%;
-  content: '';
-  transform: skewX(-17deg);
-  border-top: 1px solid rgb(255 51 171 / 85%);
-  border-bottom: 1px solid rgb(73 245 255 / 70%);
-  opacity: .8;
 }
 
 @keyframes apex-wordmark-enter {

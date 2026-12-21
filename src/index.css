@@ -2166,7 +2166,7 @@ body, html {
 /* ============================================================ */
 /* --- 7. ART-ONLY MODUS ---                                   */
 /* ============================================================ */
-.card-art-only .type-badge, .card-art-only .c-center-visual, .card-art-only .card-stats, .card-art-only .card-micro-data, .card-art-only .card-tags-container, .card-art-only .level-badge, .card-art-only .card-foil, .card-art-only .card-glare, .card-art-only .card-scanlines { opacity: 0; pointer-events: none; }
+.card-art-only .type-badge, .card-art-only .c-center-visual, .card-art-only .card-stats, .card-art-only .card-micro-data, .card-art-only .card-tags-container, .card-art-only .card-foil, .card-art-only .card-glare, .card-art-only .card-scanlines { opacity: 0; pointer-events: none; }
 .card-art-only .gti-core { opacity: 1 !important; pointer-events: none; }
 .card-art-no-photo .c-center-visual { opacity: 1 !important; }
 .card-art-no-photo .type-badge      { opacity: 0.7 !important; }

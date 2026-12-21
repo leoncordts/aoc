@@ -114,6 +114,7 @@ const Card = memo(function Card({
   isEffectSynergyHint = false,
   isSynergyHint       = false,
   forceArtOnly        = false,  
+  showLevel           = !forceArtOnly && context !== 'lexicon' && context !== 'reveal',
   customColor         = null,   
   customArt           = null,
   levelPreviewFrom    = null,
@@ -317,7 +318,7 @@ const Card = memo(function Card({
                  : currentLevel === 2 ? 'var(--win)' 
                  : themeColor;
 
-  const levelBadge = <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>;
+  const levelBadge = showLevel && <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
   const fileName  = isEffect ? getSafeImageName(card.name) : getPortraitName(card);
@@ -859,7 +860,7 @@ const Card = memo(function Card({
 
             {/* context="inventory" sorgt dafür, dass die komplette Karte inkl. Stats gezeigt wird */}
             <div style={{ width: 'clamp(260px, 85vw, 420px)', aspectRatio: '5/7', pointerEvents: 'none', filter: `drop-shadow(0 0 40px ${themeColor}66)`, transformStyle: 'preserve-3d' }}>
-               <Card card={card} context="inventory" isInspecting={true} disableLongPress={true} customColor={customColor} customArt={customArt} />
+               <Card card={card} context="inventory" showLevel={showLevel} isInspecting={true} disableLongPress={true} customColor={customColor} customArt={customArt} />
             </div>
           </div>,
           document.getElementById('root') || document.body
