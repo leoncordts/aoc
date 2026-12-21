@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Card, { getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
 import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
 import { findPendingEncounterNodeId } from '../logic/roguelikeMapNavigation';
+import { getRoguelikeCardSlotType, moveRoguelikeCard } from '../logic/roguelikeDeckMovement';
 import './RoguelikeMapEditorial.css';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
@@ -631,8 +633,21 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const partnerFunding = Object.values(partnerFundingData).reduce((sum, val) => sum + val, 0);
   
   const [swapSource, setSwapSource] = useState(null); 
+  const [inspectDockCard, setInspectDockCard] = useState(null);
+  const [dragSource, setDragSource] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
+  const suppressDockClickRef = useRef(false);
   const [hoveredChipCard, setHoveredChipCard] = useState(null);
   const [glitchingSlots, setGlitchingSlots] = useState(new Set());
+
+  useEffect(() => {
+    if (!inspectDockCard) return undefined;
+    const handleInspectKeyDown = event => {
+      if (event.key === 'Escape') setInspectDockCard(null);
+    };
+    window.addEventListener('keydown', handleInspectKeyDown);
+    return () => window.removeEventListener('keydown', handleInspectKeyDown);
+  }, [inspectDockCard]);
 
   const { currentHP, maxHP, sector, node, runDeck, bank = [] } = roguelikeRun;
   const hpPct   = Math.max(0, Math.min(100, (currentHP / maxHP) * 100));
@@ -696,6 +711,33 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       setTimeout(() => setGlitchingSlots(new Set()), 600);
       if (onUpdateRun) onUpdateRun({ ...roguelikeRun, runDeck: newDeck, bank: cleanBank });
   }, [swapSource, chars, effs, bank, roguelikeRun, onUpdateRun]);
+
+  const handleDockDrop = React.useCallback((source, target) => {
+    setDragSource(null);
+    setDropTarget(null);
+    setSwapSource(null);
+
+    const result = moveRoguelikeCard({
+      runDeck,
+      bank,
+      source,
+      target,
+      vaultSize,
+    });
+    if (!result.ok) {
+      if (!['same-slot', 'empty-source', 'locked'].includes(result.reason)) playSound('crisis');
+      return;
+    }
+
+    playSound('click');
+    const glitchKeys = new Set([
+      `${source.loc}-${source.type}-${source.idx}`,
+      `${target.loc}-${target.type}-${target.idx}`,
+    ]);
+    setGlitchingSlots(glitchKeys);
+    setTimeout(() => setGlitchingSlots(new Set()), 600);
+    onUpdateRun?.({ ...roguelikeRun, runDeck: result.runDeck, bank: result.bank });
+  }, [runDeck, bank, vaultSize, roguelikeRun, onUpdateRun]);
 
   const renderMiniChip = React.useCallback((card, loc, type, idx, locked = false) => {
       const slotType = type || (card?.type === 'effect' || card?.buff !== undefined ? 'effs' : 'chars');
@@ -784,41 +826,104 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   }, [swapSource, handleSwapClick, glitchingSlots]);
 
   const renderDockCard = React.useCallback((card, loc, type, idx, locked = false) => {
-    const slotType = type || (card?.type === 'effect' || card?.buff !== undefined ? 'effs' : 'chars');
-    const isSelected = swapSource?.loc === loc && swapSource?.idx === idx && swapSource?.type === slotType;
+    const slotType = type || getRoguelikeCardSlotType(card);
+    const tileKey = `${loc}-${slotType}-${idx}`;
+    const isDragging = dragSource?.loc === loc && dragSource?.idx === idx && dragSource?.type === slotType;
+    const isDropTarget = dropTarget === tileKey;
     const isGlitching = glitchingSlots.has(`${loc}-${slotType}-${idx}`);
     const label = card?.name
       ? `${card.name} · ${loc === 'bank' ? 'Vault-Karte' : slotType === 'effs' ? 'Taktik' : 'Run-Karte'}`
       : `Leerer ${loc === 'bank' ? 'Vault-' : 'Run-'}Slot`;
 
-    const activate = () => {
-      if (!locked) handleSwapClick(loc, slotType, idx, card);
+    const openCard = () => {
+      if (!card) return;
+      setSwapSource(null);
+      setInspectDockCard({ card, label, loc, type: slotType });
+      playSound('click');
     };
 
     return (
       <div
         key={`${loc}-${slotType}-${idx}`}
-        className={`rl-map-card-tile${locked ? ' is-locked' : ''}${isSelected ? ' is-selected' : ''}${isGlitching ? ' is-glitching' : ''}${!card ? ' is-empty' : ''}`}
-        role={locked ? 'img' : 'button'}
+        className={`rl-map-card-tile${locked ? ' is-locked' : ''}${isDragging ? ' is-dragging' : ''}${isDropTarget ? ' is-drop-target' : ''}${isGlitching ? ' is-glitching' : ''}${!card ? ' is-empty' : ''}`}
+        role="button"
         tabIndex={0}
-        aria-label={locked ? `${label}, geschützt` : `${label}, zum Tauschen auswählen`}
-        aria-pressed={locked ? undefined : isSelected}
-        title={locked ? `${card?.name || 'Run-Karte'} · geschützt` : `${label} · zum Tauschen auswählen`}
-        onClick={(e) => { e.stopPropagation(); activate(); }}
+        aria-label={card ? `${label}, zum Anzeigen anklicken${locked ? ', geschützt' : ', zum Verschieben ziehen'}` : label}
+        aria-grabbed={isDragging || undefined}
+        title={card ? `${label} · anklicken für Vollansicht${locked ? ' · geschützt' : ' · ziehen zum Verschieben'}` : label}
+        draggable={Boolean(card) && !locked}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (suppressDockClickRef.current) return;
+          openCard();
+        }}
         onKeyDown={(e) => {
-          if (!locked && (e.key === 'Enter' || e.key === ' ')) {
+          if (card && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
-            activate();
+            openCard();
           }
+        }}
+        onDragStart={(e) => {
+          if (!card || locked) {
+            e.preventDefault();
+            return;
+          }
+          const source = { loc, type: slotType, idx, card, locked };
+          suppressDockClickRef.current = true;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', JSON.stringify({ loc, type: slotType, idx }));
+          setSwapSource(null);
+          setInspectDockCard(null);
+          setDragSource(source);
+          setDropTarget(null);
+        }}
+        onDragOver={(e) => {
+          if (!dragSource || locked) return;
+          const compatible = loc === 'deck'
+            ? dragSource.type === slotType
+            : card
+              ? getRoguelikeCardSlotType(card) === dragSource.type
+              : idx <= bank.filter(Boolean).length;
+          if (!compatible) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (dropTarget !== tileKey) setDropTarget(tileKey);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget) && dropTarget === tileKey) setDropTarget(null);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          let source = dragSource;
+          if (!source) {
+            try {
+              const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
+              const sourceCard = payload.loc === 'bank'
+                ? bank[payload.idx]
+                : runDeck?.[payload.type]?.[payload.idx];
+              if (sourceCard) source = { ...payload, card: sourceCard };
+            } catch {
+              source = null;
+            }
+          }
+          if (source) handleDockDrop(source, { loc, type: slotType, idx, card, locked });
+          else {
+            setDragSource(null);
+            setDropTarget(null);
+          }
+        }}
+        onDragEnd={() => {
+          setDragSource(null);
+          setDropTarget(null);
+          window.setTimeout(() => { suppressDockClickRef.current = false; }, 250);
         }}
       >
         {card ? <Card card={card} context="deck" disableLongPress /> : (
           <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
         )}
-        {isSelected && <span className="rl-map-card-selection">AUSWAHL</span>}
       </div>
     );
-  }, [swapSource, glitchingSlots, handleSwapClick]);
+  }, [swapSource, dragSource, dropTarget, glitchingSlots, bank, runDeck, handleDockDrop]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];
@@ -1476,7 +1581,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <section className="rl-map-card-group rl-map-run-cards">
                 <header>
                   <span><b>RUN-KARTEN</b><small>{chars.filter(Boolean).length} AGENTEN · {effs.filter(Boolean).length} TAKTIKEN</small></span>
-                  <em>HOVERN FÜR VORSCHAU</em>
+                  <em>ZIEHEN · KLICK ANSEHEN</em>
                 </header>
                 <div className="rl-map-card-row">
                   {renderDockCard(chars[0], 'deck', 'chars', 0, true)}
@@ -1497,7 +1602,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 <div className="rl-map-card-row">
                   {Array.from({ length: vaultSize }).map((_, i) => {
                     const bCard = bank[i];
-                    const bType = bCard ? (bCard.type === 'effect' || bCard.buff !== undefined ? 'effs' : 'chars') : 'chars';
+                    const bType = getRoguelikeCardSlotType(bCard);
                     return renderDockCard(bCard, 'bank', bType, i);
                   })}
                 </div>
@@ -1663,6 +1768,38 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           sectorFaction={sectorFaction}
           username={username}
         />
+      )}
+
+      {inspectDockCard && createPortal(
+        <div
+          className="rl-card-inspect-overlay"
+          role="presentation"
+          onClick={() => setInspectDockCard(null)}
+        >
+          <section
+            className="rl-card-inspect-shell"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${inspectDockCard.card.name} Kartenansicht`}
+            onClick={event => event.stopPropagation()}
+          >
+            <header className="rl-card-inspect-header">
+              <span>{inspectDockCard.label}</span>
+              <button
+                type="button"
+                aria-label="Kartenansicht schließen"
+                onClick={() => setInspectDockCard(null)}
+              >
+                SCHLIESSEN <kbd>ESC</kbd>
+              </button>
+            </header>
+            <div className="rl-card-inspect-art">
+              <Card card={inspectDockCard.card} context="lexicon" disableLongPress />
+            </div>
+            <footer className="rl-card-inspect-footer">KLICK AUF DIE KARTE · FULL ART / KARTENSEITE</footer>
+          </section>
+        </div>,
+        document.body
       )}
     </div>
   );
