@@ -17,6 +17,7 @@ import {
   isStatAvailable,
   resolveClashDamage,
   getClashBaseDamage,
+  getClashDamageBreakdown,
   explainClashDamage,
   getClashDamageSteps,
   getCombatValueBreakdown,
@@ -80,7 +81,7 @@ const damageCases = [
   // name, Angriff, Abwehr, Angriffsaktion, Abwehraktion, Schaden Verteidiger, Schaden Angreifer
   ['standard/block: attacker wins, block catches 10', 88, 84, 'std', 'block', 14, 0],
   ['standard/block: defender wins, nobody is hit', 84, 88, 'std', 'block', 0, 0],
-  ['standard/block: capped at 40, minus 10', 80, 60, 'std', 'block', 30, 0],
+  ['standard/block: 20-point advantage reaches 40 base, then block subtracts 10', 80, 60, 'std', 'block', 30, 0],
   ['all-in/block: doubled, then minus 10', 80, 60, 'allin', 'block', 70, 0],
   ['standard/counter: attacker wins, counter catches 10 like a block', 88, 84, 'std', 'konter', 14, 0],
   ['standard/counter: defender wins, attacker is hit', 84, 88, 'std', 'konter', 0, 24],
@@ -88,7 +89,7 @@ const damageCases = [
   ['all-in/counter: defender wins, attacker takes double', 60, 80, 'allin', 'konter', 0, 80],
   ['standard tie: nothing happens', 70, 70, 'std', 'konter', 0, 0],
   ['all-in tie: nothing happens', 70, 70, 'allin', 'block', 0, 0],
-  ['difference cap: never more than 40 per normal hit', 130, 0, 'std', 'konter', 30, 0],
+  ['base damage continues beyond a 20-point advantage', 130, 0, 'std', 'konter', 57, 0],
   ['counter on a tie: nothing happens', 70, 70, 'std', 'konter', 0, 0],
   ['defender far ahead with block', 0, 130, 'std', 'block', 0, 0],
 ];
@@ -96,41 +97,58 @@ const damageCases = [
 for (const [name, attackerValue, defenderValue, attackerAction, defenderAction, toDef, toAtk] of damageCases) {
   test(name, () => {
     const result = resolveClashDamage({ attackerValue, defenderValue, attackerAction, defenderAction });
+    const breakdown = getClashDamageBreakdown({ attackerValue, defenderValue, attackerAction, defenderAction });
     assert.equal(result.damageToDefender, toDef);
     assert.equal(result.damageToAttacker, toAtk);
+    assert.equal(breakdown.damageToDefender, result.damageToDefender);
+    assert.equal(breakdown.damageToAttacker, result.damageToAttacker);
   });
 }
 
-test('base damage is 20 + difference, capped at 40, zero on a tie', () => {
+test('base damage grows without a cap and slows after a 20-point advantage', () => {
   assert.equal(getClashBaseDamage(88, 84), 24);
   assert.equal(getClashBaseDamage(84, 88), 24);
   assert.equal(getClashBaseDamage(50, 50), 0);
-  assert.equal(getClashBaseDamage(100, 20), 40);
+  assert.equal(getClashBaseDamage(100, 80), 40);
+  assert.equal(getClashBaseDamage(100, 60), 45);
+  assert.equal(getClashBaseDamage(130, 0), 67);
 });
 
-test('crisis multiplier never one-shots 120 HP', () => {
+test('all-in and crisis can exceed the old damage cap', () => {
   const result = resolveClashDamage({ attackerValue: 130, defenderValue: 0, attackerAction: 'allin', defenderAction: 'konter', damageMultiplier: 1.5 });
-  assert.deepEqual(result, { damageToDefender: 70, damageToAttacker: 0, energyRefund: 0 });
-  assert.ok(result.damageToDefender < 120);
+  assert.deepEqual(result, { damageToDefender: 191, damageToAttacker: 0, energyRefund: 0 });
+  assert.ok(result.damageToDefender > 120);
 });
 
 test('the clash explanation shows the arithmetic', () => {
   assert.equal(
     explainClashDamage({ attackerValue: 88, defenderValue: 84, attackerAction: 'std', defenderAction: 'block' }),
-    '88 gegen 84 → 20 + 4 = 24 → Block −10 → 14 Schaden',
+    'STAT-VERGLEICH: ANGR 88 − ABW 84 = +4 · GRUNDSCHADEN: 20 + 4 = 24 · ALL-IN: 24 × 1 = 24 · KRISE: 24 × 1 = 24 · ABWEHR: 24 − 10 = 14 · ERGEBNIS: Verteidiger = 14 HP',
   );
   assert.equal(
     explainClashDamage({ attackerValue: 84, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }),
-    '84 gegen 88 → 20 + 4 = 24 → Block gewonnen, kein Schaden.',
+    'STAT-VERGLEICH: ANGR 84 − ABW 88 = -4 · GRUNDSCHADEN: 20 + 4 = 24 · ALL-IN: 24 × 1 = 24 · KRISE: 24 × 1 = 24 · ABWEHR: Block gewinnt · Treffer verhindert = 0 · ERGEBNIS: Niemand = 0 HP',
   );
   assert.equal(
     explainClashDamage({ attackerValue: 60, defenderValue: 90, attackerAction: 'allin', defenderAction: 'konter' }),
-    '60 gegen 90 → 20 + 30 → max. 40 → All-In ×2 → Konter trifft den Angreifer → 80 Schaden',
+    'STAT-VERGLEICH: ANGR 60 − ABW 90 = -30 · GRUNDSCHADEN: 40 + ⌊(30 − 20) / 4⌋ = 42 · ALL-IN: 42 × 2 = 84 · KRISE: 84 × 1 = 84 · ABWEHR: Konter trifft den Angreifer = 84 · ERGEBNIS: Angreifer = 84 HP',
   );
   assert.equal(
     explainClashDamage({ attackerValue: 88, defenderValue: 84, attackerAction: 'std', defenderAction: 'konter' }),
-    '88 gegen 84 → 20 + 4 = 24 → Konter −10 → 14 Schaden',
+    'STAT-VERGLEICH: ANGR 88 − ABW 84 = +4 · GRUNDSCHADEN: 20 + 4 = 24 · ALL-IN: 24 × 1 = 24 · KRISE: 24 × 1 = 24 · ABWEHR: 24 − 10 = 14 · ERGEBNIS: Verteidiger = 14 HP',
   );
+});
+
+test('clash breakdown exposes each input and intermediate result in fixed rows', () => {
+  const breakdown = getClashDamageBreakdown({ attackerValue: 100, defenderValue: 60, attackerAction: 'allin', defenderAction: 'block', damageMultiplier: 1.5 });
+  assert.equal(breakdown.margin, 40);
+  assert.equal(breakdown.baseDamage, 45);
+  assert.equal(breakdown.afterAllIn, 90);
+  assert.equal(breakdown.afterCrisis, 135);
+  assert.equal(breakdown.damageToDefender, 125);
+  assert.deepEqual(breakdown.rows.map(row => row.key), ['stats', 'base', 'allin', 'crisis', 'defense', 'result']);
+  assert.deepEqual(breakdown.rows[0].parts.map(part => part.value), ['ANGR ', '100', ' − ', 'ABW ', '60']);
+  assert.deepEqual(breakdown.rows.map(row => row.result), ['+40', '45', '90', '135', '125', '125 HP']);
 });
 
 test('recovery deals no damage and needs no defender action', () => {
@@ -206,9 +224,15 @@ test('value breakdown explains every point and matches the combat value', () => 
 });
 
 test('damage steps read cleanly', () => {
-  assert.deepEqual(getClashDamageSteps({ attackerValue: 98, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 10 Differenz = 30', 'Block −10']);
-  assert.deepEqual(getClashDamageSteps({ attackerValue: 84, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), ['20 + 4 Differenz = 24', 'Block hält']);
-  assert.deepEqual(getClashDamageSteps({ attackerValue: 70, defenderValue: 70, attackerAction: 'allin', defenderAction: 'konter' }), ['Gleichstand']);
+  assert.deepEqual(getClashDamageSteps({ attackerValue: 98, defenderValue: 88, attackerAction: 'std', defenderAction: 'block' }), [
+    'STAT-VERGLEICH: ANGR 98 − ABW 88 = +10',
+    'GRUNDSCHADEN: 20 + 10 = 30',
+    'ALL-IN: 30 × 1 = 30',
+    'KRISE: 30 × 1 = 30',
+    'ABWEHR: 30 − 10 = 20',
+    'ERGEBNIS: Verteidiger = 20 HP',
+  ]);
+  assert.equal(getClashDamageSteps({ attackerValue: 70, defenderValue: 70, attackerAction: 'allin', defenderAction: 'konter' }).at(-1), 'ERGEBNIS: Niemand = 0 HP');
 });
 
 test('aura grows by 2 per card level and is capped at 15', () => {

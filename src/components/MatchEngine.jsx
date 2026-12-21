@@ -26,7 +26,7 @@ import {
   resolveClashDamage,
 } from '../logic/gameLogic';
 import { createSeededRandom } from '../logic/random';
-import { explainClashDamage, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
+import { explainClashDamage, getClashDamageBreakdown, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
@@ -1075,6 +1075,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         defenderAction: defAct,
         damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
       });
+      const damageBreakdown = getClashDamageBreakdown({
+        attackerValue: atkVal,
+        defenderValue: defVal,
+        attackerAction: atkAct,
+        defenderAction: defAct,
+        damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
+      });
       const damageSteps = getClashDamageSteps({
         attackerValue: atkVal,
         defenderValue: defVal,
@@ -1220,6 +1227,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               partnerDmgP: totalMateDmgP, partnerDmgA: totalMateDmgA,
+              explain: damageExplain,
+              steps: damageSteps,
+              damageBreakdown,
           };
 
           setClashData(masterSnapshot);
@@ -1251,7 +1261,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               explain: damageExplain,
-              steps: damageSteps
+              steps: damageSteps,
+              damageBreakdown,
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
           return;
@@ -1279,7 +1290,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               explain: damageExplain,
-              steps: damageSteps
+              steps: damageSteps,
+              damageBreakdown,
           });
           return { p: 0, a: 0 };
       });
@@ -2817,7 +2829,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-attack"
-                    note="Verlässlicher Angriff. Wer den Clash verliert, bekommt 20 + Differenz Schaden (max. 40)."
+                    note="Verlässlicher Angriff. Der Grundschaden steigt mit deinem Stat-Vorsprung."
                   />
                 </div>
                 <div className="combat-action-option combat-action-option--allin">
@@ -3410,6 +3422,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   };
                   const pBreak = getCombatValueBreakdown({ card: clashData.pc, category: clashData.categoryKey, effect: clashData.pEffObj, activeFactions: clashData.pActiveFactions || [], passiveBuffs: clashData.pApexBuffs || {} });
                   const aBreak = getCombatValueBreakdown({ card: clashData.ac, category: clashData.categoryKey, effect: clashData.aEffObj, activeFactions: clashData.aActiveFactions || [], passiveBuffs: clashData.aApexBuffs || {} });
+                  const damageBreakdown = clashData.damageBreakdown;
                   const headline = clashData.dmgP > 0 && clashData.dmgA > 0
                     ? `DU −${clashData.dmgP} · GEGNER −${clashData.dmgA}`
                     : clashData.dmgP > 0 ? `DU VERLIERST ${clashData.dmgP} HP`
@@ -3435,8 +3448,33 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                       <div className={`clash-damage ${headlineTone}`}>
                         <div className="clash-damage__headline mono">{headline}</div>
-                        {clashData.steps?.length > 0 && (
-                          <div className="clash-damage__steps mono">{clashData.steps.join(' · ')}</div>
+                        {damageBreakdown?.rows?.length > 0 && (
+                          <div className="clash-equation mono" role="group" aria-label="Schadensrechnung">
+                            <div className="clash-equation__title">
+                              <span>RECHENWEG</span>
+                              <span>{damageBreakdown.margin === 0
+                                ? 'GLEICHSTAND'
+                                : `${damageBreakdown.margin > 0 ? 'ANGRIFF' : 'ABWEHR'} +${damageBreakdown.gap}`}</span>
+                            </div>
+                            {damageBreakdown.rows.map(row => (
+                              <div className={`clash-equation__row clash-equation__row--${row.key}`} key={row.key}>
+                                <span className="clash-equation__label">{row.label}</span>
+                                <span className="clash-equation__formula">
+                                  {row.parts.map((part, index) => (
+                                    <span className={`clash-equation__part clash-equation__part--${part.tone}`} key={`${row.key}-${index}`}>
+                                      {part.value}
+                                    </span>
+                                  ))}
+                                </span>
+                                <strong className={`clash-equation__value clash-equation__value--${row.resultTone}`}>
+                                  {row.result}
+                                </strong>
+                              </div>
+                            ))}
+                            {damageBreakdown.gap > 20 && (
+                              <div className="clash-equation__note">Nach 20 Vorsprung: je 4 weitere Punkte +1 Grundschaden.</div>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>

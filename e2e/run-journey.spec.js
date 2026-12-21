@@ -117,7 +117,12 @@ test('pausing the prologue retains the last completed clash', async ({ page }) =
   await quickStart(page);
   await page.locator('.arena-card-wrapper .card-stat').first().click();
   await page.getByRole('button', { name: /ANGREIFEN/ }).click();
-  await page.getByRole('dialog', { name: 'Clash-Ergebnis' }).getByRole('button', { name: 'WEITER', exact: true }).click();
+  const clashResult = page.getByRole('dialog', { name: 'Clash-Ergebnis' });
+  await expect(clashResult.locator('.clash-equation')).toBeVisible();
+  await expect(clashResult.locator('.clash-equation__row')).toHaveCount(6);
+  await expect(clashResult.locator('.clash-equation__row--stats')).toContainText('ANGR');
+  await expect(clashResult.locator('.clash-equation__row--stats')).toContainText('ABW');
+  await clashResult.getByRole('button', { name: 'WEITER', exact: true }).click();
   await expect(page.locator('.match-coach')).toContainText('Clash 2 von 3');
   await page.getByRole('button', { name: 'PAUSIEREN' }).click();
   await page.getByRole('button', { name: 'Bestätigen' }).click();
