@@ -354,9 +354,19 @@
 
 .roguelike-map-editorial .rl-map-card-tile:hover,
 .roguelike-map-editorial .rl-map-card-tile:focus-visible {
-  z-index: 80;
-  transform: translateY(-30px) scale(1.48);
-  filter: drop-shadow(0 13px 18px rgba(0, 0, 0, 0.75));
+  z-index: 200;
+  transform: translateY(-36px) scale(1.85);
+  filter: drop-shadow(0 20px 34px rgba(0, 0, 0, 0.82));
+}
+
+.roguelike-map-editorial .rl-map-card-row > .rl-map-card-tile:first-child:hover,
+.roguelike-map-editorial .rl-map-card-row > .rl-map-card-tile:first-child:focus-visible {
+  transform-origin: left bottom;
+}
+
+.roguelike-map-editorial .rl-map-card-row > .rl-map-card-tile:last-child:hover,
+.roguelike-map-editorial .rl-map-card-row > .rl-map-card-tile:last-child:focus-visible {
+  transform-origin: right bottom;
 }
 
 .roguelike-map-editorial .rl-map-card-tile:focus-visible {
