@@ -27,7 +27,8 @@
     "electron:build": "npm run build && electron-builder",
     "release": "npm version patch && npm run build && electron-builder build --win --publish always",
     "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist"
+    "deploy": "gh-pages -d dist",
+    "simulate:crises": "node scripts/simulate-crises.mjs 25000"
   },
   "dependencies": {
     "@capacitor/android": "^8.3.4",

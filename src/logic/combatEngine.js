@@ -262,6 +262,7 @@ export function getEnergyAfterPhase({ energy, spent = 0, recovered = false, maxE
 
 export function isCrisisVolatile(activeCrisis, category) {
   if (!activeCrisis) return false;
+  if (activeCrisis.kind) return false;
   return normalizeStat(activeCrisis.stat ?? activeCrisis.category) === normalizeStat(category);
 }
 
@@ -281,8 +282,12 @@ export function advanceCrisisState({
   triggered = false,
   completedClashes = 0,
   phaseWasRecovery = false,
+  tacticUsed = false,
 }) {
   if (activeCrisis && !phaseWasRecovery) {
+    if (activeCrisis.kind === 'one-time-tactic-surcharge' && tacticUsed) {
+      return { activeCrisis: null, triggered: true, started: false, progress: 100 };
+    }
     const turnsLeft = Math.max(0, (Number(activeCrisis.turnsLeft) || 0) - 1);
     return {
       activeCrisis: turnsLeft > 0 ? { ...activeCrisis, turnsLeft } : null,

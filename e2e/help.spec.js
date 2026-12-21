@@ -154,6 +154,7 @@ test('new guest reaches the first run through the three-clash prologue', async (
 
   // Der Prolog ist der echte Kampfbildschirm mit Hinweiszeile.
   await expect(page.locator('.match-coach')).toContainText(/clash 1 von 3/i);
+  await expect(page.locator('.arena-card-wrapper .level-badge')).toHaveText('LVL 1');
   await expect(page.locator('.hand-hub')).toBeVisible();
   for (const viewport of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(viewport);

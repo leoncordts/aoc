@@ -67,6 +67,29 @@
   min-width: 0;
 }
 
+.character-card-overhaul .level-badge {
+  display: inline-flex;
+  min-height: 18px;
+  align-items: center;
+  justify-content: center;
+  top: 14px;
+  left: 52px;
+  padding: 3px 7px;
+  border: 1px solid rgb(238 233 223 / 70%);
+  background: #e9e5df !important;
+  color: #070706 !important;
+  font: 700 10px/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+  clip-path: none;
+  opacity: 1;
+  z-index: 26;
+}
+
+.aoc-editorial .card-ui .level-badge:is(.lvl-1, .lvl-2, .lvl-3) {
+  background: #e9e5df !important;
+  color: #070706 !important;
+}
+
 .character-card-overhaul .card-name {
   overflow: hidden;
   color: #eee9df !important;
@@ -293,6 +316,39 @@
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+.character-card-overhaul .card-stat-upgrade-delta {
+  display: inline-flex;
+  min-width: 2.1em;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 3px;
+  border-left: 1px solid rgb(242 201 76 / 48%);
+  background: rgb(5 6 8 / 72%);
+  color: #f2c94c;
+  font: 700 10px/1 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.character-card-overhaul .card-stat-upgrade-delta.is-max {
+  min-width: auto;
+  border-left-color: rgb(238 233 223 / 20%);
+  color: rgb(238 233 223 / 55%);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+
+.character-card-overhaul .card-tactic-upgrade-delta {
+  display: inline-flex;
+  margin-left: 7px;
+  padding: 2px 4px;
+  border-left: 1px solid rgb(242 201 76 / 48%);
+  background: rgb(5 6 8 / 72%);
+  color: #f2c94c;
+  font: 700 10px/1 'IBM Plex Mono', monospace;
+  vertical-align: middle;
 }
 
 .character-card-overhaul .card-stat.selected-player :is(.card-stat-term, .card-stat-category, .card-stat-icon, b),
@@ -525,7 +581,7 @@
 .card-ui.character-card-overhaul.type-apex::after {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: 3;
   content: '';
   pointer-events: none;
   background: linear-gradient(115deg, transparent 35%, rgb(255 190 225 / 9%) 47%, rgb(255 255 255 / 12%) 50%, rgb(255 190 225 / 9%) 53%, transparent 65%);
@@ -582,7 +638,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 51;
+  z-index: 2;
   pointer-events: none;
 }
 
@@ -593,7 +649,8 @@
 
 .character-card-overhaul.type-apex .apex-moment-panel {
   position: absolute;
-  top: 41%;
+  top: auto;
+  bottom: 190px;
   left: 44px;
   right: 16px;
   z-index: 32;

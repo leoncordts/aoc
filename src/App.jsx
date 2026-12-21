@@ -1019,6 +1019,7 @@ export default function App() {
   const [roguelikeMatchData, setRoguelikeMatchData] = useState(null);
   const [roguelikeEventData, setRoguelikeEventData] = useState(null);
   const [rewardData, setRewardData] = useState(null);
+  const [rewardMapPreview, setRewardMapPreview] = useState(false);
   const [runFailure, setRunFailure] = useState(null);
   const activeDeck = decks.find(d => d.isActive) || decks[0];
   const rogueProgress = getRogueLevel(metaStats.rogue_xp || 0);
@@ -3046,6 +3047,29 @@ export default function App() {
         roguelikeRun={roguelikeRun} 
         squadSize={squadSize}
         broadcast={broadcast}
+        onViewRunMap={() => {
+          setRewardMapPreview(true);
+        }}
+        onCloseRunMap={() => setRewardMapPreview(false)}
+        runMapPreview={rewardMapPreview ? (
+          <RoguelikeMap
+            roguelikeRun={roguelikeRun}
+            baseHp={baseHp}
+            avatarCard={avatarCard}
+            isCoop={false}
+            isHost={false}
+            credits={credits}
+            squadSize={squadSize}
+            username={session?.user?.user_metadata?.username || 'AGENT'}
+            readOnly
+            onUpdateRun={() => {}}
+            onSpendCredits={() => {}}
+            onInstantHeal={() => {}}
+            onStartBattle={() => {}}
+            onStartEvent={() => {}}
+            onBack={() => setRewardMapPreview(false)}
+          />
+        ) : null}
         onApplyDraft={(card, idx, inList, isUpgrade, sendToBank, chosenAugment) => {
             applyRoguelikeDraft(card, idx, inList, isUpgrade, sendToBank, chosenAugment);
         }}
@@ -3064,11 +3088,13 @@ export default function App() {
               return { ...nextRun, pendingReward: null };
             });
             setRewardData(null); 
+            setRewardMapPreview(false);
             setCurrentView('roguelikemap'); 
         }} 
         onFinishRun={() => { 
             setAllRuns(prev => ({ ...prev, [runContextRef.current]: null }));
             setRoguelikeRun(null); 
+            setRewardMapPreview(false);
             setLobbyClientReady(false); // NEU: Ready-State für die Lobby zurücksetzen
             setCurrentView(conn ? 'multiplayer' : 'playhub');
         }}
@@ -3079,6 +3105,7 @@ export default function App() {
             return { ...run, pendingReward: null };
           });
           setRewardData(null);
+          setRewardMapPreview(false);
           setCurrentView('roguelikemap');
         }}
         isCoop={isCoopMode} 

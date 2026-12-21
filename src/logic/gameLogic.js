@@ -8,6 +8,7 @@ import {
   isCrisisVolatile,
   resolveClashDamage,
 } from './combatEngine.js';
+import { getCrisisActionCost, getCrisisAdjustedValue, isCrisisStatLocked } from './crisisEngine.js';
 
 export {
   ACTION_COSTS,
@@ -151,16 +152,20 @@ export function getAIBestMove(
     if (!card) continue;
     for (const category of STAT_KEYS) {
       if (category === lastAIAttackStat) continue;
+      if (isCrisisStatLocked(activeCrisis, category)) continue;
       const canUseTactic = tactic
         && getTacticStat(tactic) === category
-        && aEP >= ACTION_COSTS.std + getTacticCost(tactic);
-      const value = calculateCombatValue({
+        && aEP >= getCrisisActionCost({ activeCrisis, category, effect: tactic,
+          baseCost: ACTION_COSTS.std + getTacticCost(tactic) });
+      const baseValue = calculateCombatValue({
         card,
         category,
         effect: canUseTactic ? tactic : null,
         activeFactions: aActiveFactions,
         passiveBuffs,
       });
+      const value = getCrisisAdjustedValue({ value: baseValue, category, effect: canUseTactic ? tactic : null,
+        card, isAttacker: true, activeCrisis });
       let score = value;
       // Architect nutzt eine sichtbare Krise aus (Schaden ×1,5 auf diesem Wert).
       if (difficulty >= 4 && isCrisisVolatile(activeCrisis, category)) score += 10;

@@ -131,12 +131,29 @@ test('pausing the prologue retains the last completed clash', async ({ page }) =
   await page.goto('/');
   await quickStart(page);
   await page.locator('.arena-card-wrapper .card-stat').first().click();
+  await page.evaluate(() => {
+    window.__clashObservedPhases = [];
+    let previousPhase = null;
+    const recordPhase = () => {
+      const phase = document.querySelector('[aria-label="Clash-Ergebnis"]')?.getAttribute('data-clash-phase');
+      if (phase && phase !== previousPhase) {
+        window.__clashObservedPhases.push(phase);
+        previousPhase = phase;
+      }
+    };
+    new MutationObserver(recordPhase).observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-clash-phase'],
+    });
+  });
   await page.getByRole('button', { name: /ANGREIFEN/ }).click();
   const clashResult = page.getByRole('dialog', { name: 'Clash-Ergebnis' });
-  await expect(clashResult.locator('.clash-equation')).toBeVisible();
-  await expect(clashResult.locator('.clash-equation__row')).toHaveCount(6);
-  await expect(clashResult.locator('.clash-equation__row--stats')).toContainText('ANGR');
-  await expect(clashResult.locator('.clash-equation__row--stats')).toContainText('ABW');
+  await expect(clashResult).toHaveAttribute('data-clash-phase', 'difference');
+  await expect(clashResult.locator('.clash-step__comparison')).toBeVisible();
+  await expect(clashResult).toHaveAttribute('data-clash-phase', 'resolved', { timeout: 5_000 });
+  const phases = await page.evaluate(() => window.__clashObservedPhases);
+  expect(phases).toEqual(expect.arrayContaining(['launch', 'impact', 'difference', 'base', 'resolved']));
   await clashResult.getByRole('button', { name: 'WEITER', exact: true }).click();
   await expect(page.locator('.match-coach')).toContainText('Clash 2 von 3');
   await page.getByRole('button', { name: 'PAUSIEREN' }).click();
@@ -206,6 +223,14 @@ test('a fresh player clears the first node and chooses a reward', async ({ page 
   expect(await playNodeUntilOutcome(page)).toBe('reward');
 
   await expect(page.getByRole('heading', { name: 'Node geklärt' })).toBeVisible();
+  const runMapButton = page.getByRole('button', { name: 'Run-Map öffnen und aktuelles Team ansehen' });
+  await expect(runMapButton).toBeVisible();
+  await runMapButton.click();
+  const runMapPreview = page.getByRole('dialog', { name: 'Run-Map – aktuelles Team' });
+  await expect(runMapPreview.locator('.rl-map-run-cards')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(runMapPreview).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Node geklärt' })).toBeVisible();
   await page.getByRole('button', { name: 'Weiter zur Kartenwahl' }).click();
   await page.getByRole('button', { name: /übernehmen$/ }).first().click();
   await expect(page.locator('.roguelike-map-screen')).toContainText('NODE 2/7');
@@ -267,7 +292,7 @@ test('an unclaimed reward survives reload and advances only once', async ({ page
 test('a chosen draft resumes at the remaining augmentation', async ({ page }) => {
   await seedRun(page, {
     pendingReward: {
-      draft: cards.characters.slice(20, 23).map(card => ({ ...card, level: 1 })),
+      draft: [chars[0], ...cards.characters.slice(20, 22)].map(card => ({ ...card, level: 1 })),
       hpUpdate: { next: 450, max: 500, winHeal: 50 }, loot: { credits: 86 },
       augments: [{ id: 'test-module', type: 'data_siphon', name: 'DATA SIPHON', desc: 'Mehr Credits' }],
     },
@@ -275,8 +300,31 @@ test('a chosen draft resumes at the remaining augmentation', async ({ page }) =>
   await page.goto('/');
   await quickStart(page);
   await page.getByRole('button', { name: 'Weiter zur Kartenwahl' }).click();
-  await page.getByRole('button', { name: /ABLEHNEN/ }).click();
+  const duplicateCard = page.getByRole('button', { name: `${chars[0].name} verbessern` });
+  await expect(duplicateCard.locator('.draft-level-chip')).toContainText('LVL 1');
+  await expect(duplicateCard.locator('.draft-upgrade-hint')).toContainText('HOVER FÜR UPGRADE-VORSCHAU');
+  await expect(duplicateCard.locator('.level-badge')).toHaveText('LVL 1');
+  await expect(duplicateCard.locator('.card-stat-upgrade-delta')).toHaveCount(0);
+  await duplicateCard.hover();
+  await expect(duplicateCard.locator('.draft-level-chip')).toContainText('LVL 2');
+  await expect(duplicateCard.locator('.draft-upgrade-hint')).toContainText('STATS AKTUALISIERT');
+  await expect(duplicateCard.locator('.level-badge')).toHaveText('LVL 2');
+  await expect(duplicateCard.locator('.card-stat-upgrade-delta').first()).toHaveText('+2');
+  await page.mouse.move(0, 0);
+  await expect(duplicateCard.locator('.level-badge')).toHaveText('LVL 1');
+  await duplicateCard.click();
   await expect(page.getByRole('heading', { name: 'NEURAL AUGMENTATION' })).toBeVisible();
+  await expect.poll(() => page.evaluate(name => {
+    const run = JSON.parse(localStorage.getItem('aoc_all_runs')).solo;
+    return run.runDeck.chars.find(card => card.name === name)?.level || 1;
+  }, chars[0].name)).toBe(2);
+  const runMapButton = page.getByRole('button', { name: 'Run-Map öffnen und aktuelles Team ansehen' });
+  await expect(runMapButton).toBeVisible();
+  await runMapButton.click();
+  const runMapPreview = page.getByRole('dialog', { name: 'Run-Map – aktuelles Team' });
+  await expect(runMapPreview.locator('.rl-map-run-cards')).toBeVisible();
+  await runMapPreview.getByRole('button', { name: /ZURÜCK ZUR AUSWAHL/ }).click();
+  await expect(runMapPreview).toBeHidden();
   await page.reload();
   await quickStart(page);
   await expect(page.getByRole('heading', { name: 'NEURAL AUGMENTATION' })).toBeVisible();

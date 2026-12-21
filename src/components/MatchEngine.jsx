@@ -20,17 +20,17 @@ import {
   getAIAttackAction,
   getEnergyAfterPhase,
   getTacticBonus,
-  getTacticCost,
   getTacticStat,
   isCrisisVolatile,
   resolveClashDamage,
 } from '../logic/gameLogic';
 import { createSeededRandom } from '../logic/random';
-import { explainClashDamage, getClashDamageBreakdown, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
+import { explainClashDamage, getClashDamageBreakdown, getClashDamageSteps } from '../logic/combatEngine';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
-import { Settings } from 'lucide-react';
+import { Settings, Shield, Sword } from 'lucide-react';
 import { getTermDefinition, STAT_META } from '../logic/gameTerms';
+import { getCrisisActionCost, getCrisisAdjustedValue, getCrisisEventForStat, isCrisisStatLocked } from '../logic/crisisEngine.js';
 import RichGameText from '../ui/RichGameText';
 import './MatchEngineEditorial.css';
 
@@ -71,14 +71,18 @@ function getRarityColor(card) {
   return '#2a2a3a';
 }
 
-const CRISIS_EVENTS = [
-  { id: 'TECH_SURGE', name: 'BLACKOUT CASCADE', stat: 'tech', desc: 'TECH ist für 2 Clashes volatil: Schaden ×1,5.' },
-  { id: 'CAPITAL_RUN', name: 'LIQUIDITÄTSSCHOCK', stat: 'capital', desc: 'KAPITAL ist für 2 Clashes volatil: Schaden ×1,5.' },
-  { id: 'INFLUENCE_WAR', name: 'NARRATIVKRIEG', stat: 'influence', desc: 'EINFLUSS ist für 2 Clashes volatil: Schaden ×1,5.' },
-  { id: 'SHADOW_LEAK', name: 'SCHATTENLECK', stat: 'intrigue', desc: 'INTRIGE ist für 2 Clashes volatil: Schaden ×1,5.' },
-  { id: 'SYSTEM_FRACTURE', name: 'SYSTEMBRUCH', stat: 'sabotage', desc: 'SABOTAGE ist für 2 Clashes volatil: Schaden ×1,5.' },
-  { id: 'ESCALATION', name: 'ESKALATION', stat: 'force', desc: 'GEWALT ist für 2 Clashes volatil: Schaden ×1,5.' },
-];
+const getMatchActionCost = (options, crisis) => getCrisisActionCost({
+  activeCrisis: crisis,
+  category: options.category,
+  effect: options.effect,
+  baseCost: getActionCost(options),
+});
+
+const getMatchCombatValue = (options, crisis, isAttacker = false) => {
+  const value = calculateCombatValue(options);
+  return getCrisisAdjustedValue({ value, category: options.category, effect: options.effect,
+    card: options.card, isAttacker, activeCrisis: crisis });
+};
 
 const formatActionName = (act) => {
   if (!act) return '';
@@ -278,7 +282,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const [activeCrisis, setActiveCrisis] = useState(null);
   const crisisPlan = useMemo(() => {
     const plan = createCrisisPlan({ seed: resolvedMatchSeed, chance: crisisChance, enabled: isRoguelike && !fairDuel });
-    return { ...plan, event: CRISIS_EVENTS.find(event => event.stat === plan.stat) };
+  return { ...plan, event: getCrisisEventForStat(plan.stat) };
   }, [resolvedMatchSeed, isRoguelike, fairDuel, crisisChance]);
   
   // FIX: Wenn es Co-Op ist, starten BEIDE Spieler in ihrem eigenen "Turn" gegen die KI!
@@ -332,6 +336,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   useEffect(() => { clashDataOpenRef.current = !!clashData; }, [clashData]);
   // SYS_SCANNER: Die Rundenzahl ist die stabile Quelle für "erster Clash".
   const [clashAnim, setClashAnim] = useState(false);
+  const [clashPhase, setClashPhase] = useState('idle');
+  const [clashFloaters, setClashFloaters] = useState([]);
+  const clashStageRef = React.useRef(null);
   const [showCrisisIntro, setShowCrisisIntro] = useState(null);
   const [justDrawnIdx, setJustDrawnIdx] = useState(null);
   const [showEnemyDeck, setShowEnemyDeck] = useState(false); // NEU: Gegner Deck Modal
@@ -885,28 +892,97 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
   useEffect(() => {
     if (clashData && !showCrisisIntro) {
-      const timer = setTimeout(() => {
-        setClashAnim(true);
-        
-        // NEU: Max Damage berechnen für Sound
-        const maxDmg = Math.max(clashData.dmgP, clashData.dmgA);
-        
+      setClashAnim(false);
+      setClashFloaters([]);
+
+      const maxDmg = Math.max(clashData.dmgP, clashData.dmgA);
+      const playClashImpact = () => {
         if (clashData.dmgP > clashData.dmgA) {
-          playSound(maxDmg > 100 ? 'heavy_impact' : 'roundLose'); 
+          playSound(maxDmg > 100 ? 'heavy_impact' : 'roundLose');
         } else if (clashData.dmgA > clashData.dmgP) {
-          playSound(maxDmg > 100 ? 'heavy_impact' : 'win');       
+          playSound(maxDmg > 100 ? 'heavy_impact' : 'win');
         } else {
-          playSound('patt');      
+          playSound('patt');
         }
-      }, 150);
-      return () => clearTimeout(timer);
+      };
+
+      if (isCoop) {
+        setClashPhase('resolved');
+        const timer = setTimeout(() => {
+          setClashAnim(true);
+          playClashImpact();
+        }, 150);
+        return () => clearTimeout(timer);
+      }
+
+      setClashPhase('launch');
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) {
+        const timer = setTimeout(() => {
+          setClashPhase('resolved');
+          setClashAnim(true);
+          playClashImpact();
+        }, 160);
+        return () => clearTimeout(timer);
+      }
+
+      const breakdown = clashData.damageBreakdown;
+      const modifiers = [];
+      if (breakdown?.afterAllIn > breakdown?.baseDamage) modifiers.push('modifier-allin');
+      if (breakdown?.afterCrisis > breakdown?.afterAllIn) modifiers.push('modifier-crisis');
+      const phases = [
+        ['impact', 400],
+        ['difference', 250],
+        ['base', 560],
+        ...modifiers.map(phase => [phase, 520]),
+        ...(breakdown?.margin > 0 ? [['defense', 560]] : []),
+      ];
+      const timers = [];
+      let delay = 0;
+      phases.forEach(([phase, duration]) => {
+        delay += duration;
+        timers.push(setTimeout(() => {
+          setClashPhase(phase);
+          if (phase === 'impact') playClashImpact();
+        }, delay));
+      });
+      timers.push(setTimeout(() => {
+        setClashPhase('resolved');
+        setClashAnim(true);
+      }, delay + 420));
+
+      return () => timers.forEach(clearTimeout);
     } else {
       setClashAnim(false);
+      setClashPhase('idle');
+      setClashFloaters([]);
     }
-  }, [clashData, showCrisisIntro]);
+  }, [clashData, showCrisisIntro, isCoop]);
+
+  useEffect(() => {
+    if (clashPhase !== 'launch' || isCoop) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const stage = clashStageRef.current;
+      if (!stage) return;
+      const stageRect = stage.getBoundingClientRect();
+      const impactOffset = stageRect.width >= 700 ? 20 : 10;
+      const targetY = stageRect.height / 2;
+      const next = ['player', 'enemy'].flatMap(side => {
+        const value = stage.querySelector(`[data-clash-side="${side}"] [data-clash-value]`);
+        if (!value) return [];
+        const rect = value.getBoundingClientRect();
+        const x = rect.left + rect.width / 2 - stageRect.left;
+        const y = rect.top + rect.height / 2 - stageRect.top;
+        const targetX = (stageRect.width / 2) + (side === 'player' ? -impactOffset : impactOffset);
+        return [{ side, x, y, dx: targetX - x, dy: targetY - y }];
+      });
+      setClashFloaters(next);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [clashPhase, clashData, isCoop]);
   const handleStatClick = (statKey) => {
     if (!pTurn || waiting) return; // SPERRE: Nichts ändern, während man wartet!
-    if (statKey === lastAttackStat) return; 
+    if (statKey === lastAttackStat || isCrisisStatLocked(activeCrisis, statKey)) return;
     
     playSound('click');
     setCurK(statKey);
@@ -916,12 +992,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (!myLockedAction) return;
       playSound('click');
       
-      const totalCost = myLockedAction.energyCost ?? getActionCost({
+      const totalCost = myLockedAction.energyCost ?? getMatchActionCost({
         action: myLockedAction.action,
         category: myLockedAction.category,
         effect: myLockedAction.effObj,
         sectorFaction,
-      });
+      }, activeCrisis);
       
       setPEP(prev => Math.min(MAX_ENERGY, prev + totalCost));
       
@@ -1046,22 +1122,20 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         ? (enemyAction.activeFactions || [])
         : aActiveFactions;
 
-      const pV = calculateCombatValue({
+      const pV = getMatchCombatValue({
         card: pCard,
         category: k,
         effect: myLockedAction.effObj,
         activeFactions: pActiveFactions,
         passiveBuffs: pApexBuffs,
-        activeCrisis,
-      });
-      const aV = calculateCombatValue({
+      }, activeCrisis, isAttacker);
+      const aV = getMatchCombatValue({
         card: aCard,
         category: k,
         effect: enemyAction.effObj,
         activeFactions: remoteActiveFactions,
         passiveBuffs: remotePassiveBuffs,
-        activeCrisis,
-      });
+      }, activeCrisis, !isAttacker);
 
       const atkVal = isAttacker ? pV : aV;
       const defVal = isAttacker ? aV : pV;
@@ -1102,18 +1176,18 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       const dmgA = isAttacker ? damage.damageToDefender : damage.damageToAttacker;
       const totalMyDmg = dmgP;
       const totalAiDmg = dmgA;
-      const pSpent = myLockedAction.energyCost ?? getActionCost({
+      const pSpent = myLockedAction.energyCost ?? getMatchActionCost({
         action: myLockedAction.action,
         category: k,
         effect: myLockedAction.effObj,
         sectorFaction,
-      });
-      const aSpent = enemyAction.energyCost ?? getActionCost({
+      }, activeCrisis);
+      const aSpent = enemyAction.energyCost ?? getMatchActionCost({
         action: enemyAction.action,
         category: k,
         effect: enemyAction.effObj,
         sectorFaction,
-      });
+      }, activeCrisis);
       const newPlayerEnergy = getEnergyAfterPhase({
         energy: myLockedAction.energyBefore ?? pEP,
         spent: pSpent,
@@ -1166,22 +1240,20 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               const mCard = mateAction.card;
               const mAICard = mateAction.localAI?.card;
 
-              const mV = calculateCombatValue({
+              const mV = getMatchCombatValue({
                 card: mCard,
                 category: mk,
                 effect: mateAction.effObj,
                 activeFactions: mateAction.activeFactions || [],
                 passiveBuffs: mateAction.apexBuffs || {},
-                activeCrisis,
-              });
-              const mAIV = calculateCombatValue({
+              }, activeCrisis, pTurn);
+              const mAIV = getMatchCombatValue({
                 card: mAICard,
                 category: mk,
                 effect: mateAction.localAI?.effObj,
                 activeFactions: mateAction.localAI?.activeFactions || [],
                 passiveBuffs: mateAction.localAI?.apexBuffs || {},
-                activeCrisis,
-              });
+              }, activeCrisis, !pTurn);
 
               const atkVal = pTurn ? mV : mAIV;
               const defVal = pTurn ? mAIV : mV;
@@ -1310,12 +1382,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
     setHoveredEl(null);
 
     const selectedEffect = actionType !== 'erholen' && getTacticStat(activeEffObj) === k ? activeEffObj : null;
-    const totalCost = getActionCost({
+      const totalCost = getMatchActionCost({
       action: actionType,
       category: k,
       effect: selectedEffect,
       sectorFaction,
-    });
+    }, activeCrisis);
 
     // Erholen ist eine reine Rotationsphase: kein Verteidiger-Input, keine
     // Taktik und kein Clash-Overlay. Der letzte Angriffs-Stat bleibt gesperrt.
@@ -1366,7 +1438,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
         if (isCoop) {
           let aiActiveEffObj = null;
-          if (actionType !== 'erholen' && aEffHand[0] && getTacticStat(aEffHand[0]) === k && aEP >= getActionCost({ action: pTurn ? 'block' : 'std', category: k, effect: aEffHand[0], sectorFaction })) {
+          if (actionType !== 'erholen' && aEffHand[0] && getTacticStat(aEffHand[0]) === k && aEP >= getMatchActionCost({ action: pTurn ? 'block' : 'std', category: k, effect: aEffHand[0], sectorFaction }, activeCrisis)) {
               const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
               if (createSeededRandom(resolvedMatchSeed, 'coop-ai-tactic', matchStatsRef.current.turns)() <= chance) aiActiveEffObj = aEffHand[0];
           }
@@ -1375,14 +1447,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           const coopAiCard = pTurn
             ? (aHand[getAIDefenseCardIndex(aHand, k, difficulty, { activeFactions: aActiveFactions, passiveBuffs: aApexBuffs, random: aiRandom })] || aiCard)
             : aiCard;
-          const aiValue = calculateCombatValue({ card: coopAiCard, category: k, effect: aiActiveEffObj, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+          const aiValue = getMatchCombatValue({ card: coopAiCard, category: k, effect: aiActiveEffObj, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }, activeCrisis, !pTurn);
           // Blind: Die KI kennt deinen Angriffswert nicht.
           let aiAction = actionType === 'erholen' ? 'block' : (pTurn
               ? getAIDefenseAction({ aVal: aiValue, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom })
-              : getAIAttackAction({ aEP, difficulty, pHP, value: calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }), random: aiRandom }));
-          if (aEP < ACTION_COSTS[aiAction]) aiAction = pTurn ? 'block' : (aEP >= ACTION_COSTS.std ? 'std' : 'erholen');
+              : getAIAttackAction({ aEP, difficulty, pHP, value: getMatchCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }, activeCrisis, true), random: aiRandom }));
+          if (aEP < getMatchActionCost({ action: aiAction, category: k, sectorFaction }, activeCrisis)) aiAction = pTurn ? 'block' : (aEP >= ACTION_COSTS.std ? 'std' : 'erholen');
           if (aiAction === 'erholen') aiActiveEffObj = null;
-          const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
+          const aiEnergyCost = getMatchActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction }, activeCrisis);
           
           const aiDataToSync = { 
               action: aiAction, category: k, effObj: aiActiveEffObj, card: coopAiCard,
@@ -1412,10 +1484,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             aiActorCard = aHand[defenseIdx];
             setAActiveIdx(defenseIdx);
         }
-        const aiDefenseVal = calculateCombatValue({ card: aiActorCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs });
+        const aiDefenseVal = getMatchCombatValue({ card: aiActorCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }, activeCrisis, false);
         aiAction = actionType === 'erholen' ? 'block' : getAIDefenseAction({ aVal: aiDefenseVal, aEP, difficulty, attackerAction: actionType, pHP, random: aiRandom });
     } else {
-        aiAction = getAIAttackAction({ aEP, difficulty, pHP, value: calculateCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }), random: aiRandom });
+        aiAction = getAIAttackAction({ aEP, difficulty, pHP, value: getMatchCombatValue({ card: aiCard, category: k, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }, activeCrisis, true), random: aiRandom });
     }
 
     // ── KI ANTI-CHEAT SYSTEM (SOLO) ──
@@ -1428,10 +1500,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
     // FIX: Taktik-Karten Nutzung dynamisch an die Kosten der gewählten Aktion binden!
     let aiActiveEffObj = null;
-    const aiBaseCost = ACTION_COSTS[aiAction] || 0;
-    
     if (aEffHand[0] && getTacticStat(aEffHand[0]) === k && aiAction !== 'erholen') {
-        if (aEP >= (getTacticCost(aEffHand[0]) + aiBaseCost)) {
+        if (aEP >= getMatchActionCost({ action: aiAction, category: k, effect: aEffHand[0], sectorFaction }, activeCrisis)) {
             // Level-basierte Taktik-Chance
             const chance = difficulty === 1 ? 0.2 : (difficulty === 2 ? 0.4 : (difficulty === 3 ? 0.7 : 0.9));
             if (createSeededRandom(resolvedMatchSeed, 'ai-tactic', matchStatsRef.current.turns)() <= chance) {
@@ -1440,7 +1510,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         }
     }
     
-    const aiEnergyCost = getActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction });
+    const aiEnergyCost = getMatchActionCost({ action: aiAction, category: k, effect: aiActiveEffObj, sectorFaction }, activeCrisis);
     setMyLockedAction({ action: actionType, category: k, effObj: selectedEffect, card: activeCard, energyBefore: pEP, energyCost: totalCost });
     setRemoteActionData({ 
         action: aiAction, 
@@ -1575,9 +1645,14 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         triggered: crisisTriggered,
         completedClashes: matchStatsRef.current.turns,
         phaseWasRecovery,
+        tacticUsed: crisisPlan.event?.kind === 'one-time-tactic-surcharge' && Boolean(
+          (clashData?.pEffObj && getTacticStat(clashData.pEffObj) === crisisPlan.event.stat)
+          || (clashData?.aEffObj && getTacticStat(clashData.aEffObj) === crisisPlan.event.stat)
+        ),
       });
       const nextActiveCrisis = nextCrisisState.activeCrisis
-        ? { ...crisisPlan.event, ...nextCrisisState.activeCrisis }
+        ? { ...crisisPlan.event, ...nextCrisisState.activeCrisis,
+          ...(crisisPlan.event?.kind === 'axis-lock' ? { forbiddenStat: clashData?.categoryKey || crisisPlan.stat } : {}) }
         : null;
       setActiveCrisis(nextActiveCrisis);
       setCrisisTriggered(nextCrisisState.triggered);
@@ -1586,9 +1661,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       if (nextCrisisState.started) {
           setShowCrisisIntro(nextActiveCrisis);
           playSound('crisis');
-          setTimeout(() => setShowCrisisIntro(null), 1800);
       }
   };
+  useEffect(() => {
+    if (!showCrisisIntro) return undefined;
+    const timer = setTimeout(() => setShowCrisisIntro(null), 4200);
+    return () => clearTimeout(timer);
+  }, [showCrisisIntro]);
   useEffect(() => {
     applyClashAckRef.current = applyClashAck;
   });
@@ -1703,10 +1782,10 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   };
 
   const actionCosts = {
-    std: getActionCost({ action: 'std', category: curK, effect: activeEffObj, sectorFaction }),
-    allin: getActionCost({ action: 'allin', category: curK, effect: activeEffObj, sectorFaction }),
-    block: getActionCost({ action: 'block', category: curK, effect: activeEffObj, sectorFaction }),
-    konter: getActionCost({ action: 'konter', category: curK, effect: activeEffObj, sectorFaction }),
+    std: getMatchActionCost({ action: 'std', category: curK, effect: activeEffObj, sectorFaction }, activeCrisis),
+    allin: getMatchActionCost({ action: 'allin', category: curK, effect: activeEffObj, sectorFaction }, activeCrisis),
+    block: getMatchActionCost({ action: 'block', category: curK, effect: activeEffObj, sectorFaction }, activeCrisis),
+    konter: getMatchActionCost({ action: 'konter', category: curK, effect: activeEffObj, sectorFaction }, activeCrisis),
   };
 
   const incomingAction = (!pTurn && curK && activeCard && aiCard)
@@ -1714,7 +1793,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       aEP,
       difficulty,
       pHP,
-      value: calculateCombatValue({ card: aiCard, category: curK, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }),
+      value: getMatchCombatValue({ card: aiCard, category: curK, activeFactions: aActiveFactions, passiveBuffs: aApexBuffs }, activeCrisis, !pTurn),
       random: createSeededRandom(resolvedMatchSeed, 'ai-action', matchStats.turns, 'attack'),
     }))
     : null;
@@ -2610,26 +2689,26 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
           {/* ── Aktive Krise Banner (Zentriert & Höher) ───────────────────────────────────── */}
           {activeCrisis && (
-            <div style={{ position: 'absolute', top: '-15px', left: 0, right: 0, display: 'flex', justifyContent: 'center', zIndex: 100 }}>
-              <div 
-                className="active-crisis-banner"
-                style={{ cursor: 'help', whiteSpace: 'nowrap' }}
-                onMouseEnter={() => handleTTEnter('crisis-banner')}
-                onMouseLeave={() => handleTTLeave()}
-                onClick={() => handleTTTap('crisis-banner')}
-              >
-                {hoveredEl === 'crisis-banner' && !isMobile && (
-                  <TT isMobile={false} mousePos={mousePos} lines={[
-                    '⚠️ SYSTEMKRISE AKTIV',
-                    activeCrisis.desc,
-                    `Verbleibend: ${activeCrisis.turnsLeft} Runden`
-                  ]} />
+            <button
+              type="button"
+              className="crisis-signal"
+              aria-label={`Krise ${activeCrisis.name}. ${activeCrisis.desc} Noch ${activeCrisis.turnsLeft} Clashes.`}
+              onMouseEnter={() => handleTTEnter('crisis')}
+              onMouseLeave={handleTTLeave}
+              onClick={() => handleTTTap('crisis')}
+            >
+              <span className="crisis-signal__mark" aria-hidden="true">!</span>
+              <span className="crisis-signal__content">
+                <span className="crisis-signal__eyebrow">SYSTEMSIGNAL · {activeCrisis.turnsLeft} CLASH{activeCrisis.turnsLeft === 1 ? '' : 'ES'}</span>
+                <span className="crisis-signal__name">{activeCrisis.name}</span>
+                {activeCrisis.id === 'SHADOW_LEAK' && (
+                  <span className="crisis-signal__intel">TAKTIK OFFEN · {(pTurn ? aEffHand[0] : pEffHand[0])?.name || 'KEINE Taktik aktiv'}</span>
                 )}
-                <span className="cr-name" style={{ fontSize: '0.75rem', textAlign: 'center' }}>
-                  KRISE · {activeCrisis.name} · {activeCrisis.turnsLeft}
-                </span>
-              </div>
-            </div>
+              </span>
+              <span className="crisis-signal__meter" aria-hidden="true">
+                <span style={{ width: `${(activeCrisis.turnsLeft / activeCrisis.maxTurns) * 100}%` }} />
+              </span>
+            </button>
           )}
           {/* ── Arena: ⚡ links | Karte | KRISE rechts ───────────────── */}
           <div className="arena-row">
@@ -2675,33 +2754,6 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               />
             </div>
 
-            {activeCrisis && <div className="arena-side-bars right-bars">
-              <div className="bar-pod" style={{ '--accent': activeCrisis ? 'var(--lose)' : 'var(--crisis)', position: 'relative', cursor: 'help' }}
-                onMouseEnter={() => handleTTEnter('crisis')}
-                onMouseLeave={() => handleTTLeave()}
-                onClick={() => handleTTTap('crisis')}
-              >
-                <div className="v-bar-label" style={{ color: activeCrisis ? 'var(--lose)' : '', textShadow: activeCrisis ? '0 0 8px var(--lose)' : 'none' }}>KRISE</div>
-                <div className="vertical-bar-container" style={{ borderColor: activeCrisis ? 'var(--lose)' : '', boxShadow: activeCrisis ? '0 0 10px rgba(255,0,50,0.2)' : 'none', overflow: 'hidden' }}>
-                  <div className={`v-bar-fill crisis-bg ${activeCrisis ? 'crisis-glitch-bar' : ''}`} style={{ 
-                    height: activeCrisis ? `${(activeCrisis.turnsLeft / (activeCrisis.maxTurns || 6)) * 100}%` : `${crisisRisk}%`, 
-                    background: activeCrisis ? 'var(--lose)' : '', 
-                    boxShadow: activeCrisis ? '0 0 15px var(--lose)' : '',
-                    transition: 'height 0.4s ease-out'
-                  }}></div>
-                </div>
-                <div className="v-bar-val" style={{ 
-                  color: activeCrisis ? 'var(--lose)' : '', 
-                  background: 'transparent',
-                  fontSize: activeCrisis ? '0.75rem' : '',
-                  fontWeight: activeCrisis ? 'bold' : '',
-                  textShadow: activeCrisis ? '0 0 10px var(--lose)' : 'none',
-                  boxShadow: 'none'
-                }}>
-                  {`${activeCrisis.turnsLeft}`}
-                </div>
-              </div>
-            </div>}
           </div>
 
           {/* HANDKARTEN UNTER DER ARENA */}
@@ -2775,7 +2827,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                 <span className="match-attack-readout__stat">{STAT_META[curK]?.label || curK}</span>
                 <span className="match-attack-readout__value">
                   {pTurn ? 'Dein Wert' : 'Deine Abwehr'}{' '}
-                  <strong>{calculateCombatValue({ card: activeCard, category: curK, effect: activeEffObj, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs, activeCrisis })}</strong>
+                <strong>{getMatchCombatValue({ card: activeCard, category: curK, effect: activeEffObj, activeFactions: pActiveFactions, passiveBuffs: pApexBuffs }, activeCrisis, pTurn)}</strong>
                 </span>
               </div>
             )}
@@ -3028,50 +3080,25 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
       )}
 
       {showCrisisIntro && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 99999,
-          display: 'flex', justifyContent: 'center', alignItems: 'center',
-          background: 'rgba(5, 0, 10, 0.95)', backdropFilter: 'blur(10px)'
-        }}>
-          {/* Glitch lines overlay */}
-          <div style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,0,85,0.05) 2px, rgba(255,0,85,0.05) 4px)', pointerEvents: 'none' }} />
-          
-          <div style={{
-            position: 'relative', width: '90%', maxWidth: '700px',
-            background: 'rgba(15, 0, 5, 0.8)', border: '2px solid var(--lose)',
-            boxShadow: '0 0 50px rgba(255,0,85,0.4), inset 0 0 30px rgba(255,0,85,0.2)',
-            padding: '50px', textAlign: 'center', borderRadius: '4px'
-          }}>
-            {/* Tech-Corners */}
-            <div style={{ position:'absolute', top:-2, left:-2, width:20, height:20, borderTop:'4px solid var(--lose)', borderLeft:'4px solid var(--lose)' }} />
-            <div style={{ position:'absolute', top:-2, right:-2, width:20, height:20, borderTop:'4px solid var(--lose)', borderRight:'4px solid var(--lose)' }} />
-            <div style={{ position:'absolute', bottom:-2, left:-2, width:20, height:20, borderBottom:'4px solid var(--lose)', borderLeft:'4px solid var(--lose)' }} />
-            <div style={{ position:'absolute', bottom:-2, right:-2, width:20, height:20, borderBottom:'4px solid var(--lose)', borderRight:'4px solid var(--lose)' }} />
-
-            <div className="display" style={{ fontSize: '3.5rem', fontWeight: 900, color: '#fff', letterSpacing: '8px', textShadow: '0 0 20px var(--lose), 0 0 40px var(--lose)', margin: '0 0 10px 0', lineHeight: 1.1 }}>
-              SYSTEM COLLAPSE
+        <div className="crisis-alert-backdrop">
+          <section className="crisis-alert" role="alertdialog" aria-modal="true" aria-labelledby="crisis-alert-title" aria-describedby="crisis-alert-copy">
+            <div className="crisis-alert__index"><span>AO / KRISENMELDUNG</span><span>LIVE</span></div>
+            <div className="crisis-alert__rule" aria-hidden="true"><span /></div>
+            <p className="crisis-alert__eyebrow">UNVORHERGESEHENE STÖRUNG</p>
+            <h2 id="crisis-alert-title" className="crisis-alert__title">{showCrisisIntro.name}</h2>
+            <p id="crisis-alert-copy" className="crisis-alert__copy">{showCrisisIntro.desc}</p>
+            <div className="crisis-alert__footer">
+              <span>{showCrisisIntro.turnsLeft} CLASHES · EFFEKT AKTIV</span>
+              <button type="button" className="crisis-alert__dismiss" onClick={() => setShowCrisisIntro(null)}>VERSTANDEN <span aria-hidden="true">↗</span></button>
             </div>
-            <div className="mono" style={{ fontSize: '1.5rem', color: 'var(--lose)', letterSpacing: '4px', marginBottom: '40px', fontWeight: 'bold' }}>
-              {showCrisisIntro.name}
-            </div>
-            
-            <div style={{ background: 'rgba(255,0,85,0.1)', borderLeft: '4px solid var(--lose)', padding: '25px', marginBottom: '40px', textAlign: 'left' }}>
-              <div className="mono" style={{ color: 'var(--lose)', fontSize: '0.8rem', letterSpacing: '2px', marginBottom: '10px' }}>— AKTIVER EFFEKT —</div>
-              <div className="mono" style={{ color: '#fff', fontSize: '1.2rem', lineHeight: 1.6 }}>
-                {showCrisisIntro.desc}
-              </div>
-            </div>
-            
-            <div className="mono" style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.5)', letterSpacing: '3px', animation: 'pulse 2s infinite' }}>
-              ▸ GLOBALE PARAMETER ÜBERSCHRIEBEN FÜR 3 RUNDEN
-            </div>
-          </div>
+          </section>
         </div>
       )}
 
       {clashData && !showCrisisIntro && (
         <div
           className={`clash-resolution-screen ${clashAnim ? 'is-resolving' : ''}`}
+          data-clash-phase={clashPhase}
           role="dialog"
           aria-modal="true"
           aria-label="Clash-Ergebnis"
@@ -3138,7 +3165,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                     {clashAnim && (clashData.dmgP + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgP || 0), 0) || 0) : 0)) > 0 && (
-                      <span className="mono" style={{ fontSize: '1.4rem', color: 'var(--lose)', background: 'rgba(255,0,50,0.15)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--lose)', fontWeight: 900, animation: 'pulse 0.5s infinite', textShadow: '0 0 15px rgba(255,0,50,0.8)' }}>
+                      <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
                         -{clashData.dmgP + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgP || 0), 0) || 0) : 0)}
                       </span>
                     )}
@@ -3208,7 +3235,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                     {clashAnim && (clashData.dmgA + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgA || 0), 0) || 0) : 0)) > 0 && (
-                      <span className="mono" style={{ fontSize: '1.4rem', color: 'var(--win)', background: 'rgba(0,229,255,0.15)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--win)', fontWeight: 900, animation: 'pulse 0.5s infinite', textShadow: '0 0 15px rgba(0,229,255,0.8)' }}>
+                      <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
                         -{clashData.dmgA + (isCoop ? (clashData.partners?.reduce((sum, p) => sum + (p.dmgA || 0), 0) || 0) : 0)}
                       </span>
                     )}
@@ -3277,12 +3304,36 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           </div>
 
           {/* ── KARTEN — DUAL CLASH ODER SINGLE CLASH ── */}
-          <div className="clash-stage" style={{
+          <div ref={clashStageRef} className="clash-stage" style={{
             flex: 1, display: 'flex', alignItems: 'center',
             maxHeight: '75vh',
             justifyContent: 'center', gap: isMobile ? '10px' : (isCoop ? '0vw' : '8vw'),
             padding: isMobile ? '10px 0' : '40px 0', position: 'relative', minHeight: 0, width: '100%'
           }}>
+            {!isCoop && ['launch', 'impact'].includes(clashPhase) && clashFloaters.length === 2 && (
+              <div className={`clash-flight-layer clash-flight-layer--${clashPhase}`} aria-hidden="true">
+                {clashFloaters.map(floater => {
+                  const playerValue = floater.side === 'player';
+                  const isAttacker = (playerValue ? clashData.pV : clashData.aV) === clashData.damageBreakdown?.attacker;
+                  const value = playerValue ? clashData.pV : clashData.aV;
+                  const Icon = isAttacker ? Sword : Shield;
+                  return (
+                    <span
+                      key={floater.side}
+                      className={`clash-flight-value ${isAttacker ? 'is-attack' : 'is-block'}`}
+                      style={{
+                        left: floater.x,
+                        top: floater.y,
+                        '--clash-dx': `${floater.dx}px`,
+                        '--clash-dy': `${floater.dy}px`,
+                      }}
+                    >
+                      <Icon aria-hidden="true" />{value}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             {isCoop && clashData.partners ? (
               // 3-PLAYER UNIFIED SPLIT SCREEN (CO-OP)
               <div style={{ display: 'flex', width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', gap: '2vw', overflowX: 'auto', padding: '0 2vw' }}>
@@ -3398,11 +3449,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     boxShadow: localWins ? '0 0 14px rgba(0,229,255,0.4)' : 'none',
                     whiteSpace: 'nowrap', pointerEvents: 'none',
                   }}>
-                    {clashData.pAct}
+                    <span className={`clash-action-label ${['BLOCK', 'KONTER'].includes(clashData.pAct) ? 'is-defense' : 'is-attack'}`}>
+                      {['BLOCK', 'KONTER'].includes(clashData.pAct) ? <Shield aria-hidden="true" /> : <Sword aria-hidden="true" />}
+                      {clashData.pAct}
+                    </span>
                   </div>
                   <Card
                     card={clashData.pc}
                     context="game"
+                    clashSide="player"
                     activeEffect={clashData.pEffObj}
                     apexBuffs={clashData.pApexBuffs || pApexBuffs}
                     activeCrisis={activeCrisis}
@@ -3411,72 +3466,91 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     lockedStat={null}
                     activeFactions={clashData.pActiveFactions || pActiveFactions}
                   />
-                  {clashAnim && clashData.dmgP > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: isMobile ? '3rem' : '6rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgP}</div>}
                 </div>
 
                 {(() => {
-                  const diff = Math.abs(clashData.pV - clashData.aV);
-                  const describe = (breakdown, value) => {
-                    if (!breakdown?.parts?.length) return `Basis ${value}`;
-                    return [`${breakdown.base} Basis`, ...breakdown.parts.map(part => `${part.value > 0 ? '+' : ''}${part.value} ${part.label}`)].join(' · ');
-                  };
-                  const pBreak = getCombatValueBreakdown({ card: clashData.pc, category: clashData.categoryKey, effect: clashData.pEffObj, activeFactions: clashData.pActiveFactions || [], passiveBuffs: clashData.pApexBuffs || {} });
-                  const aBreak = getCombatValueBreakdown({ card: clashData.ac, category: clashData.categoryKey, effect: clashData.aEffObj, activeFactions: clashData.aActiveFactions || [], passiveBuffs: clashData.aApexBuffs || {} });
                   const damageBreakdown = clashData.damageBreakdown;
-                  const headline = clashData.dmgP > 0 && clashData.dmgA > 0
-                    ? `DU −${clashData.dmgP} · GEGNER −${clashData.dmgA}`
-                    : clashData.dmgP > 0 ? `DU VERLIERST ${clashData.dmgP} HP`
-                    : clashData.dmgA > 0 ? `GEGNER VERLIERT ${clashData.dmgA} HP`
-                    : 'KEIN SCHADEN';
-                  const headlineTone = clashData.dmgP > 0 ? 'is-loss' : clashData.dmgA > 0 ? 'is-hit' : 'is-even';
+                  const attackerIsPlayer = damageBreakdown?.attacker === clashData.pV;
+                  const attacker = attackerIsPlayer ? clashData.pV : clashData.aV;
+                  const defender = attackerIsPlayer ? clashData.aV : clashData.pV;
+                  const baseRow = damageBreakdown?.rows?.find(row => row.key === 'base');
+                  const modifierRow = clashPhase === 'modifier-allin'
+                    ? damageBreakdown?.rows?.find(row => row.key === 'allin')
+                    : clashPhase === 'modifier-crisis'
+                      ? damageBreakdown?.rows?.find(row => row.key === 'crisis')
+                      : null;
+                  const defenseRow = damageBreakdown?.rows?.find(row => row.key === 'defense');
+                  const currentModifier = modifierRow?.parts?.find(part => part.tone === 'modifier')?.value;
+                  const currentModifierLabel = clashPhase === 'modifier-allin' ? 'ALL-IN' : 'KRISE';
+                  const showDifference = clashPhase === 'difference';
+                  const showBase = clashPhase === 'base';
+                  const showModifier = Boolean(modifierRow);
+                  const showDefense = clashPhase === 'defense' && damageBreakdown?.margin > 0;
+                  const showStep = showDifference || showBase || showModifier || showDefense;
 
                   return (
-                    <div className="clash-versus clash-versus--clean">
-                      <div className={`clash-value clash-value--player ${(localWins || diff === 0) ? 'is-winner' : ''}`}>
-                        <span className="clash-value__label">DU</span>
-                        <span className="clash-value__number mono">{clashData.pV}</span>
-                        <span className="clash-value__source mono">{describe(pBreak, clashData.pV)}</span>
-                      </div>
-
-                      <div className="clash-result-summary clash-value__vs">VS</div>
-
-                      <div className={`clash-value clash-value--enemy ${(remoteWins || diff === 0) ? 'is-winner' : ''}`}>
-                        <span className="clash-value__label">GEGNER</span>
-                        <span className="clash-value__number mono">{clashData.aV}</span>
-                        <span className="clash-value__source mono">{describe(aBreak, clashData.aV)}</span>
-                      </div>
-
-                      <div className={`clash-damage ${headlineTone}`}>
-                        <div className="clash-damage__headline mono">{headline}</div>
-                        {damageBreakdown?.rows?.length > 0 && (
-                          <div className="clash-equation mono" role="group" aria-label="Schadensrechnung">
-                            <div className="clash-equation__title">
-                              <span>RECHENWEG</span>
-                              <span>{damageBreakdown.margin === 0
-                                ? 'GLEICHSTAND'
-                                : `${damageBreakdown.margin > 0 ? 'ANGRIFF' : 'ABWEHR'} +${damageBreakdown.gap}`}</span>
-                            </div>
-                            {damageBreakdown.rows.map(row => (
-                              <div className={`clash-equation__row clash-equation__row--${row.key}`} key={row.key}>
-                                <span className="clash-equation__label">{row.label}</span>
-                                <span className="clash-equation__formula">
-                                  {row.parts.map((part, index) => (
-                                    <span className={`clash-equation__part clash-equation__part--${part.tone}`} key={`${row.key}-${index}`}>
-                                      {part.value}
-                                    </span>
-                                  ))}
-                                </span>
-                                <strong className={`clash-equation__value clash-equation__value--${row.resultTone}`}>
-                                  {row.result}
-                                </strong>
-                              </div>
-                            ))}
-                            {damageBreakdown.gap > 20 && (
-                              <div className="clash-equation__note">Nach 20 Vorsprung: je 4 weitere Punkte +1 Grundschaden.</div>
-                            )}
+                    <div className={`clash-versus clash-versus--animated ${showStep ? 'has-step' : ''}`} aria-live="polite" aria-atomic="true">
+                      {showDifference && (
+                        <div className="clash-step clash-step--difference">
+                          <div className="clash-step__label">WERTUNG</div>
+                          <div className="clash-step__comparison mono">
+                            <span className="clash-step__attack"><Sword aria-hidden="true" />{attacker}</span>
+                            <span className="clash-step__operator">−</span>
+                            <span className="clash-step__block"><Shield aria-hidden="true" />{defender}</span>
                           </div>
-                        )}
-                      </div>
+                          <div className="clash-step__margin mono">
+                            {damageBreakdown.margin > 0 ? '+' : ''}{damageBreakdown.margin}
+                            <span>{damageBreakdown.margin === 0 ? 'GLEICHSTAND' : damageBreakdown.margin > 0 ? 'ANGRIFFSVORTEIL' : 'ABWEHRVORTEIL'}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {showBase && baseRow && (
+                        <div className="clash-step clash-step--base">
+                          <div className="clash-step__label">GRUNDSCHADEN</div>
+                          <div className="clash-step__formula mono">
+                            {damageBreakdown.gap <= 20 ? (
+                              <>
+                                <span>{baseRow.parts[0]?.value}</span>
+                                <small>BASIS</small>
+                                <span className="clash-step__operator">+</span>
+                                <span className="clash-step__attack">{damageBreakdown.gap}</span>
+                                <small>VORTEIL</small>
+                              </>
+                            ) : baseRow.parts.map((part, index) => (
+                              <span className={`clash-step__term clash-step__term--${part.tone}`} key={`${part.value}-${index}`}>{part.value}</span>
+                            ))}
+                            <span className="clash-step__operator">=</span>
+                            <strong>{baseRow.result}</strong>
+                          </div>
+                        </div>
+                      )}
+
+                      {showModifier && modifierRow && (
+                        <div className="clash-step clash-step--modifier">
+                          <div className="clash-step__label">{currentModifierLabel}</div>
+                          <div className="clash-step__formula mono">
+                            <span>{modifierRow.parts[0]?.value}</span>
+                            <span className="clash-step__operator">×</span>
+                            <span>{currentModifier}</span>
+                            <span className="clash-step__operator">=</span>
+                            <strong>{modifierRow.result}</strong>
+                          </div>
+                        </div>
+                      )}
+
+                      {showDefense && (
+                        <div className="clash-step clash-step--defense">
+                          <div className="clash-step__label">BLOCK</div>
+                          <div className="clash-step__formula mono">
+                            <span>{damageBreakdown.afterCrisis}</span>
+                            <span className="clash-step__operator">−</span>
+                            <span className="clash-step__block"><Shield aria-hidden="true" />{defenseRow?.parts?.[2]?.value || '10'}</span>
+                            <span className="clash-step__operator">=</span>
+                            <strong>{defenseRow?.result}</strong>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -3501,11 +3575,15 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     boxShadow: remoteWins ? '0 0 14px rgba(255,0,50,0.4)' : 'none',
                     whiteSpace: 'nowrap', pointerEvents: 'none',
                   }}>
-                    {clashData.aAct}
+                    <span className={`clash-action-label ${['BLOCK', 'KONTER'].includes(clashData.aAct) ? 'is-defense' : 'is-attack'}`}>
+                      {['BLOCK', 'KONTER'].includes(clashData.aAct) ? <Shield aria-hidden="true" /> : <Sword aria-hidden="true" />}
+                      {clashData.aAct}
+                    </span>
                   </div>
                   <Card
                     card={clashData.ac}
                     context="game"
+                    clashSide="enemy"
                     activeEffect={clashData.aEffObj}
                     apexBuffs={clashData.aApexBuffs || aApexBuffs}
                     activeCrisis={activeCrisis}
@@ -3514,7 +3592,6 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     lockedStat={null}
                     activeFactions={clashData.aActiveFactions || aActiveFactions}
                   />
-                  {clashAnim && clashData.dmgA > 0 && <div className="dmg-popup dmg-neg show" style={{ fontSize: isMobile ? '3rem' : '6rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000, 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
                 </div>
               </>
             )}
@@ -3560,6 +3637,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             {!isCoop && (
               <button
                 className="clash-footer-button clash-footer-button--continue"
+                disabled={!clashAnim || myClashConfirmed}
+                aria-busy={!clashAnim}
                 onClick={!myClashConfirmed ? confirmClash : undefined}
                 style={{
                   position: 'relative', overflow: 'hidden',
@@ -3621,15 +3700,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       {/* ── GLOBALE HOVER/TAP TOOLTIPS (Desktop: Hover, Mobile: Bottom Sheet) ── */}
       {/* MOBILE OPTIMIZATION START */}
-      {hoveredEl === 'crisis-banner' && activeCrisis && (
-         <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ '⚠️ SYSTEMKRISE AKTIV', activeCrisis.desc, `Verbleibend: ${activeCrisis.turnsLeft} Runden` ]} />
-      )}
       {hoveredEl === 'ep' && (
          <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[...termLines('resource.energy'), `Aktuell: ${pEP} / ${MAX_ENERGY}`]} />
       )}
       {hoveredEl === 'crisis' && (
          activeCrisis ? (
-           <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `⚠️ ${activeCrisis.name}`, activeCrisis.desc, `Dauer: noch ${activeCrisis.turnsLeft} Runde(n)` ]} />
+           <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ `⚠ ${activeCrisis.name}`, activeCrisis.desc, `Noch ${activeCrisis.turnsLeft} Clashes` ]} />
          ) : (
            <TT isMobile={isMobile} onClose={closeMobileTooltip} mousePos={mousePos} lines={[ (augments || []).some(augment => augment.type === 'crisis_anchor') && crisisPlan.enabled && !crisisTriggered ? 'ANOMALIE-SIGNAL ERKANNT' : 'KEIN AKTIVES SIGNAL', 'Maximal eine Krise pro Match' ]} />
          )

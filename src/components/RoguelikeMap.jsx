@@ -592,7 +592,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 }
 
 // ── Main Component ────────────────────────────────────────────────────────
-export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoToLab, isCoop, isHost, conn, credits, onSpendCredits, onInstantHeal, baseHp = 200, avatarCard, onStartBattle, onStartEvent, squadSize = 2, broadcast, username = 'AGENT', inboxMessage = null }) {
+export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoToLab, isCoop, isHost, conn, credits, onSpendCredits, onInstantHeal, baseHp = 200, avatarCard, onStartBattle, onStartEvent, squadSize = 2, broadcast, username = 'AGENT', inboxMessage = null, readOnly = false }) {
   const [selectedNodeObj, setSelectedNodeObj] = useState(null);
 
   /* MOBILE OPTIMIZATION START */
@@ -1269,7 +1269,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     .map(([usr, nId]) => ({ username: usr, nodeId: nId }));
 
   return (
-    <div className={`roguelike-map-screen roguelike-map-editorial${isMobile ? ' is-mobile' : ''}`} style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
+    <div className={`roguelike-map-screen roguelike-map-editorial${isMobile ? ' is-mobile' : ''}${readOnly ? ' is-preview-only' : ''}`} style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
       <div className="top-bar roguelike-map-header" style={{position:'relative',zIndex:2,padding:'15px 25px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${sectorFaction.color}44`,background:'rgba(5,0,12,0.8)',backdropFilter:'blur(10px)',flexShrink:0,marginBottom:0}}>
         <div>
           <div className="roguelike-map-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:'1.4rem',letterSpacing:'4px',color:sectorFaction.color,textShadow:`0 0 12px ${sectorFaction.color}66`}}>{sectorFaction.name} · SEKTOR {sector}</div>
@@ -1281,15 +1281,15 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           </div>
         </div>
         <div className="hud-status-container" style={{ position: 'relative', top: 0, right: 0, filter: 'none', display: 'flex' }}>
-          {onGoToLab && (
+          {!readOnly && onGoToLab && (
             <div className="hud-status-module funds" onClick={onGoToLab} style={{ borderColor: '#bc13fe', color: '#bc13fe', paddingLeft: '35px', paddingRight: '25px', clipPath: 'polygon(15px 0, 100% 0, 100% 100%, 0 100%)', cursor: 'pointer', borderLeft: '2px solid #bc13fe' }}>
               <span className="hud-label" style={{ color: '#bc13fe' }}>AVATAR</span>
               <span className="hud-value">LABOR</span>
             </div>
           )}
           <button type="button" className="hud-status-module agent" onClick={onBack} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', paddingLeft: '15px', paddingRight: '25px', marginLeft: '-5px', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', cursor: 'pointer', borderRight: '2px solid var(--lose)' }}>
-            <span className="hud-label" style={{ color: 'var(--lose)' }}>STATUS</span>
-            <span className="hud-value">RUN PAUSIEREN</span>
+            <span className="hud-label" style={{ color: 'var(--lose)' }}>{readOnly ? 'AUSWAHL' : 'STATUS'}</span>
+            <span className="hud-value">{readOnly ? 'ZURÜCK ZUR AUSWAHL' : 'RUN PAUSIEREN'}</span>
           </button>
         </div>
       </div>
@@ -1327,7 +1327,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         </div>
       )}
 
-      <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+      <div className="rl-map-layout" inert={readOnly} style={{position:'relative',zIndex:2,flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}}>
         <div style={{ position:'absolute', top:8, left:'50%', transform:'translateX(-50%)', zIndex:600, width:'min(520px,70vw)' }}>
           <FirstHint id="run-map" title="RUN-ZUSTAND BLEIBT BESTEHEN">
             Wähle einen verfügbaren Knoten. Deine verbleibenden HP gelten für den ganzen Run.

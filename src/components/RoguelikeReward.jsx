@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Card from './Card';
+import { Map } from 'lucide-react';
 import { playSound } from '../logic/audio';
 import cardsData from '../data/cards.json'; // NEU: Für Artwork-Lookup
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
@@ -121,6 +122,7 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
 // ── STAGE 2: CARD DRAFT ──────────────────────────
 function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOnSkip, isCoop = false, conn, squadSize = 2, broadcast }) {
   const [step, setStep] = useState(1); 
+  const [hoveredUpgradeKey, setHoveredUpgradeKey] = useState(null);
   
   const [phase1Readies, setPhase1Readies] = useState(0); 
   const [phase2Readies, setPhase2Readies] = useState(0); 
@@ -521,7 +523,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
     const isClimax = levelUpPhase >= 2;
     return (
       <div style={{
-        position: 'fixed', inset: 0, zIndex: 99999,
+        position: 'fixed', inset: 0, zIndex: 10001,
         background: 'rgba(5,0,12,0.97)',
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
         animation: levelUpPhase === 3 ? 'levelUpFadeOut 0.8s ease-out forwards' : 'levelUpFadeIn 0.4s ease-out forwards',
@@ -577,7 +579,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
         }}>
           <div style={{ width: '300px', height: '420px', overflow: 'hidden', borderRadius: '12px' }}>
             <div style={{ transform: 'scale(0.833)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-              <Card card={{ ...card, level: toLevel }} context="hand" />
+              <Card card={{ ...card, level: toLevel }} levelPreviewFrom={fromLevel} context="hand" />
             </div>
           </div>
         </div>
@@ -654,17 +656,47 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
           <div style={{ display: 'flex', justifyContent: 'center', gap: '60px', flexWrap: 'wrap' }}>
             {draftCards.map((c, i) => {
               const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
+              const existingLevel = existing?.level || 1;
+              const upgradeKey = `draft-${i}`;
+              const showUpgradePreview = Boolean(existing) && hoveredUpgradeKey === upgradeKey;
+              const currentCard = existing ? getFullCardData(existing) : c;
+              const displayedCard = showUpgradePreview
+                ? { ...currentCard, level: existingLevel + 1 }
+                : currentCard;
               return (
-              <div key={i} role="button" tabIndex={0} aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleSelectSelfCard(c); } }} onClick={() => handleSelectSelfCard(c)} style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-15px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
+              <div
+                key={i}
+                role="button"
+                tabIndex={0}
+                aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`}
+                onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); handleSelectSelfCard(c); } }}
+                onFocus={() => existing && setHoveredUpgradeKey(upgradeKey)}
+                onBlur={() => setHoveredUpgradeKey(null)}
+                onClick={() => handleSelectSelfCard(c)}
+                style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }}
+                onMouseEnter={event => {
+                  if (existing) setHoveredUpgradeKey(upgradeKey);
+                  event.currentTarget.style.transform = 'translateY(-15px) scale(1.03)';
+                }}
+                onMouseLeave={event => {
+                  if (existing) setHoveredUpgradeKey(null);
+                  event.currentTarget.style.transform = 'none';
+                }}
+              >
                 <div style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={(e)=>e.currentTarget.style.border='3px solid var(--win)'} onMouseLeave={(e)=>e.currentTarget.style.border='3px solid transparent'}>
                   <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                    <Card card={c} context="hand" />
+                    <Card card={displayedCard} levelPreviewFrom={showUpgradePreview ? existingLevel : null} context="hand" />
                   </div>
                 </div>
                 {existing
-                  ? <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: '#bc13fe', color: '#000', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, boxShadow: '0 0 20px #bc13fe', border: '1px solid #fff' }}>⬆ UPGRADE → SQUAD</div>
-                  : <div className="mono" style={{ position: 'absolute', top: -18, right: -18, background: 'rgba(0,0,0,0.85)', color: '#bc13fe', padding: '8px 18px', fontSize: '0.9rem', fontWeight: 900, borderRadius: '6px', zIndex: 10, border: '1px solid #bc13fe' }}>→ VAULT</div>
+                  ? <div className="draft-level-chip" aria-label={`Upgrade von Level ${existingLevel} auf Level ${existingLevel + 1}`}>
+                      <span>LVL {existingLevel}</span><b aria-hidden="true">→</b><strong>{showUpgradePreview ? `LVL ${existingLevel + 1} · VORSCHAU` : `LVL ${existingLevel + 1}`}</strong>
+                    </div>
+                  : <div className="draft-level-chip is-vault">LVL {c.level || 1} · VAULT</div>
                 }
+                <div className={`draft-upgrade-hint${showUpgradePreview ? ' is-previewing' : ''}`} aria-live="polite">
+                  {showUpgradePreview ? `VORSCHAU · LEVEL ${existingLevel + 1} · STATS AKTUALISIERT` : existing ? 'HOVER FÜR UPGRADE-VORSCHAU' : 'KARTE KOMMT IN DEN VAULT'}
+                </div>
               </div>
             )})}
           </div>
@@ -737,15 +769,44 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
                 <div className="mono" style={{ alignSelf: 'center', color: '#444', fontSize: '1.5rem', letterSpacing: '4px' }}>[ POOL IST LEER ]</div>
             ) : (
                 sharedPool.map((c) => {
+                  const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
+                  const existingLevel = existing?.level || 1;
+                  const upgradeKey = `shared-${c.instId}`;
+                  const showUpgradePreview = Boolean(existing) && hoveredUpgradeKey === upgradeKey;
+                  const currentCard = existing ? getFullCardData(existing) : c;
+                  const displayedCard = showUpgradePreview
+                    ? { ...currentCard, level: existingLevel + 1 }
+                    : currentCard;
                   return (
-                    <div key={c.instId} onClick={() => pickResidual(c)} 
-                         style={{ width: '280px', height: '392px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-10px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
+                    <div
+                      key={c.instId}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`}
+                      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); pickResidual(c); } }}
+                      onFocus={() => existing && setHoveredUpgradeKey(upgradeKey)}
+                      onBlur={() => setHoveredUpgradeKey(null)}
+                      onClick={() => pickResidual(c)}
+                      style={{ width: '280px', height: '392px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }}
+                      onMouseEnter={event => {
+                        if (existing) setHoveredUpgradeKey(upgradeKey);
+                        event.currentTarget.style.transform = 'translateY(-10px) scale(1.03)';
+                      }}
+                      onMouseLeave={event => {
+                        if (existing) setHoveredUpgradeKey(null);
+                        event.currentTarget.style.transform = 'none';
+                      }}
+                    >
                       <div style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: '2px solid transparent', transition: 'border 0.2s' }} onMouseEnter={(e)=>e.currentTarget.style.border='2px solid #bc13fe'} onMouseLeave={(e)=>e.currentTarget.style.border='2px solid transparent'}>
                         <div style={{ transform: 'scale(0.77)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                          <Card card={c} context="hand" />
+                          <Card card={displayedCard} levelPreviewFrom={showUpgradePreview ? existingLevel : null} context="hand" />
                         </div>
                       </div>
-                      <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.75rem', letterSpacing: '2px', opacity: 0.8 }}>KLICK ZUM ÜBERNEHMEN</div>
+                      <div className="mono" style={{ position: 'absolute', bottom: -20, left: '50%', transform: 'translateX(-50%)', color: '#bc13fe', fontSize: '0.75rem', letterSpacing: '2px', opacity: 0.8 }}>
+                        {existing
+                          ? showUpgradePreview ? `LVL ${existingLevel} → ${existingLevel + 1} · VORSCHAU` : `LVL ${existingLevel} → ${existingLevel + 1} · HOVER`
+                          : 'KLICK ZUM ÜBERNEHMEN'}
+                      </div>
                     </div>
                   );
                 })
@@ -871,8 +932,36 @@ function TranscendenceStage({ onEndless, onExit }) {
 }
 
 // ── MAIN COMPONENT ──────────────────────────────────────────
-export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft, onSkip, onFinishRun, onContinueEndless, onStageChange, isCoop = false, conn, squadSize = 2, broadcast }) {
+export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft, onSkip, onFinishRun, onContinueEndless, onStageChange, onViewRunMap, onCloseRunMap, runMapPreview = null, isCoop = false, conn, squadSize = 2, broadcast }) {
   const [stage, setStage] = useState(rewardData?.stage || 'summary');
+  const runMapTriggerRef = useRef(null);
+  const wasRunMapOpenRef = useRef(false);
+  const isRunMapOpen = Boolean(runMapPreview);
+
+  useEffect(() => {
+    if (isRunMapOpen) {
+      wasRunMapOpenRef.current = true;
+      window.requestAnimationFrame(() => {
+        document.querySelector('#reward-run-map-preview .roguelike-map-header button')?.focus();
+      });
+      return;
+    }
+    if (wasRunMapOpenRef.current) {
+      wasRunMapOpenRef.current = false;
+      runMapTriggerRef.current?.focus();
+    }
+  }, [isRunMapOpen]);
+
+  useEffect(() => {
+    if (!isRunMapOpen) return undefined;
+    const handleRunMapEscape = event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      onCloseRunMap?.();
+    };
+    window.addEventListener('keydown', handleRunMapEscape);
+    return () => window.removeEventListener('keydown', handleRunMapEscape);
+  }, [isRunMapOpen, onCloseRunMap]);
 
   if (!rewardData || !roguelikeRun) return null;
 
@@ -903,6 +992,22 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
 
   return (
     <div style={{position:'fixed', inset:0, background:'#070706', zIndex:10000, overflowY:'auto'}}>
+      <div inert={isRunMapOpen} aria-hidden={isRunMapOpen || undefined}>
+       {onViewRunMap && (
+         <button
+           type="button"
+           className="reward-run-map-button"
+           aria-label="Run-Map öffnen und aktuelles Team ansehen"
+           aria-expanded={isRunMapOpen}
+           aria-controls="reward-run-map-preview"
+           ref={runMapTriggerRef}
+           onClick={() => { playSound('click'); onViewRunMap(); }}
+         >
+           <Map size={16} aria-hidden="true" />
+           <span>RUN-MAP</span>
+           <strong>TEAM PRÜFEN</strong>
+         </button>
+       )}
        {stage === 'summary' && rewardData.hpUpdate && (
           <LootSummaryStage 
              rewardData={rewardData} 
@@ -936,6 +1041,19 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
              onEndless={() => onContinueEndless ? onContinueEndless() : onSkip()}
              onExit={() => { playSound('click'); onFinishRun(); }} 
           />
+       )}
+      </div>
+
+       {isRunMapOpen && (
+         <div
+           id="reward-run-map-preview"
+           className="reward-map-preview-overlay"
+           role="dialog"
+           aria-modal="true"
+           aria-label="Run-Map – aktuelles Team"
+         >
+           {runMapPreview}
+         </div>
        )}
     </div>
   );

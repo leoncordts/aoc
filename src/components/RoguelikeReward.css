@@ -1,5 +1,104 @@
 /* Belohnung nach einem Roguelike-Sieg – im Stil des Kampfbildschirms. */
 
+.reward-run-map-button {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 10002;
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid rgb(233 229 217 / 28%);
+  background: rgb(7 7 6 / 94%);
+  color: #e9e5d9;
+  font: 600 0.75rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.reward-run-map-button svg {
+  color: #d9493f;
+}
+
+.reward-run-map-button strong {
+  padding-left: 8px;
+  border-left: 1px solid rgb(233 229 217 / 18%);
+  color: rgb(233 229 217 / 62%);
+  font: inherit;
+}
+
+.reward-run-map-button:hover {
+  border-color: #e9e5d9;
+  background: #10100e;
+}
+
+.reward-run-map-button:focus-visible {
+  outline: 2px solid #e9e5d9;
+  outline-offset: 3px;
+}
+
+.reward-map-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10010;
+  background: #05020e;
+}
+
+.draft-level-chip {
+  position: absolute;
+  top: -18px;
+  right: -18px;
+  z-index: 10;
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid #e9e5d9;
+  background: #e9e5d9;
+  color: #080807;
+  font: 700 0.75rem/1 'IBM Plex Mono', monospace;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgb(0 0 0 / 42%);
+}
+
+.draft-level-chip b {
+  color: #d9493f;
+}
+
+.draft-level-chip strong {
+  font: inherit;
+}
+
+.draft-level-chip.is-vault {
+  border-color: rgb(233 229 217 / 28%);
+  background: #11110f;
+  color: #e9e5d9;
+}
+
+.draft-upgrade-hint {
+  position: absolute;
+  bottom: -30px;
+  left: 50%;
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+  color: rgb(233 229 217 / 68%);
+  font: 600 0.7rem/1.2 'IBM Plex Mono', monospace;
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.draft-upgrade-hint.is-previewing {
+  color: #f2c94c;
+}
+
 .reward-summary {
   --rs-paper: #e9e5d9;
   --rs-muted: rgb(233 229 217 / 62%);
@@ -190,6 +289,17 @@
 }
 
 @media (max-width: 600px) {
+  .reward-run-map-button {
+    top: 8px;
+    right: 8px;
+    min-height: 34px;
+    gap: 6px;
+    padding: 0 8px;
+    font-size: 0.75rem;
+  }
+
+  .reward-run-map-button strong { display: none; }
+
   .reward-summary__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 18px;

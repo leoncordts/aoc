@@ -115,6 +115,8 @@ const Card = memo(function Card({
   forceArtOnly        = false,  
   customColor         = null,   
   customArt           = null,
+  levelPreviewFrom    = null,
+  clashSide           = null,
   disableLongPress    = false,  // NEU: Verhindert Endlos-Loops im Modal
 }) {
   const wrapperRef = useRef(null);
@@ -268,6 +270,14 @@ const Card = memo(function Card({
   // Level & Dynamischer GTI
   const currentLevel = card.level || 1;
   const dynamicGti   = (card.gti || 0) + (currentLevel > 1 ? currentLevel - 1 : 0);
+  const previewFromLevel = Number(levelPreviewFrom);
+  const hasLevelPreview = levelPreviewFrom !== null
+    && levelPreviewFrom !== undefined
+    && Number.isFinite(previewFromLevel)
+    && previewFromLevel < currentLevel;
+  const tacticPreviewDelta = hasLevelPreview
+    ? getTacticBonus(card, null) - getTacticBonus({ ...card, level: previewFromLevel }, null)
+    : 0;
 
   // ── Rarity & Farben (Immer auf den reinen Basis-GTI anwenden!) ──
   const baseGti     = card.gti || 0;
@@ -306,9 +316,7 @@ const Card = memo(function Card({
                  : currentLevel === 2 ? 'var(--win)' 
                  : themeColor;
 
-  const levelBadge = currentLevel > 1
-    ? <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>
-    : null;
+  const levelBadge = <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>;
 
   // ── Foto-Quelle ──────────────────────────────────────────────────────────
   const fileName  = isEffect ? getSafeImageName(card.name) : getPortraitName(card);
@@ -450,6 +458,7 @@ const Card = memo(function Card({
           <div
             ref={wrapperRef}
             className={`card-3d-wrapper ${!isEffect ? 'character-card-overhaul-host' : ''} ${isFlipContext ? 'is-flip-context' : ''} ${flipState === 0 ? 'flip-art-only' : ''}`}
+            data-clash-side={clashSide || undefined}
             onClick={isFlipContext ? handleCardClick : undefined}
             onMouseMove={handleMouseMove}
             onMouseLeave={handleMouseLeave}
@@ -627,6 +636,7 @@ const Card = memo(function Card({
                         <div className="apex-passive-info" style={{ gap:'10px' }}>
                           <b style={{ color:'var(--eff-col)', fontSize:'1.3rem' }}>
                              +{getTacticBonus(card, null)} {CAT_CONFIG[getTacticStat(card)]?.name}
+                             {tacticPreviewDelta > 0 && <span className="card-tactic-upgrade-delta">+{tacticPreviewDelta}</span>}
                           </b>
                           {card.syn && (
                             <small style={{ color:'#aaa', borderTop:'1px solid rgba(255,255,255,0.1)', paddingTop:'5px', width:'100%' }}>
@@ -647,6 +657,16 @@ const Card = memo(function Card({
                         // Eine Rechnung für alles: dieselbe wie im Kampf (combatEngine).
                         const breakdown = getCombatValueBreakdown({ card, category: k, effect: activeEffect, activeFactions, passiveBuffs: apexBuffs });
                         const val = breakdown.total;
+                        const previewBaseValue = hasLevelPreview
+                          ? getCombatValueBreakdown({
+                            card: { ...card, level: previewFromLevel },
+                            category: k,
+                            effect: activeEffect,
+                            activeFactions,
+                            passiveBuffs: apexBuffs,
+                          }).total
+                          : null;
+                        const previewDelta = hasLevelPreview ? val - previewBaseValue : null;
                         const isBoosted = breakdown.bonus > 0;
                         const isCrisisAffected = isCrisisVolatile(activeCrisis, k);
 
@@ -680,6 +700,7 @@ const Card = memo(function Card({
                           <div
                             key={k}
                             className={`card-stat ${selectedClass} ${isLocked ? 'is-locked' : ''}`}
+                            data-clash-category={clashSide && isSelected ? k : undefined}
                             aria-pressed={isSelected}
                             role={onStatClick ? 'button' : undefined}
                             tabIndex={onStatClick && !isLocked ? 0 : undefined}
@@ -736,6 +757,7 @@ const Card = memo(function Card({
                               </GameTerm>
                               <div style={{ display:'flex', alignItems:'baseline', justifyContent:'flex-end', gap:'3px', flexShrink:0, minWidth:'44px' }}>
                                 <b className={`mono ${val >= 100 ? 'stat-val-max' : ''} ${isBoosted ? 'is-boosted' : ''}`}
+                                   data-clash-value={clashSide && isSelected ? '' : undefined}
                                    style={{ ...statStyle, minWidth:'1.8ch', textAlign:'right', display:'inline-block', cursor: breakdownTooltip ? 'help' : undefined }}
                                    aria-label={breakdownTooltip ? `${val}: ${['Basis ' + breakdown.base, ...boostSources].join(', ')}` : undefined}
                                    onMouseEnter={breakdownTooltip ? (e) => showTooltip(e, breakdownTooltip) : undefined}
@@ -743,6 +765,14 @@ const Card = memo(function Card({
                                    onMouseLeave={breakdownTooltip ? () => setPortalTooltip(null) : undefined}>
                                   {val}
                                 </b>
+                                {hasLevelPreview && previewDelta > 0 && (
+                                  <span className="card-stat-upgrade-delta" aria-label={`${previewDelta} zusätzlich durch Level ${currentLevel}`}>
+                                    +{previewDelta}
+                                  </span>
+                                )}
+                                {hasLevelPreview && previewDelta === 0 && previewBaseValue >= 130 && (
+                                  <span className="card-stat-upgrade-delta is-max" aria-label="Wert ist bereits am Maximum">MAX</span>
+                                )}
                               </div>
                             </div>
                             <div className="stat-bar-bg" style={{ opacity: isLocked ? 0.3 : 1 }}>

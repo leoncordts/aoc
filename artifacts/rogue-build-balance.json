@@ -1,0 +1,386 @@
+{
+  "samplesPerComparison": 300,
+  "seed": 168566822,
+  "hp": 180,
+  "statBonusOverride": null,
+  "totalDuels": 28800,
+  "unfinishedDuels": 65,
+  "note": "Pro Vergleich zwei gespiegelte Kämpfe je Seed. Prozentwerte, synthetische Decks und identische Auswahlpolitik.",
+  "builds": [
+    {
+      "build": "Technik",
+      "winRateVsSameDeck": {
+        "stat": 79.67,
+        "faction": 86.58,
+        "both": 93.08
+      },
+      "improvedBestAttack": {
+        "stat": 47.38,
+        "faction": 54.33,
+        "both": 66.76
+      },
+      "meanAttackGain": {
+        "stat": 2.06,
+        "faction": 3.73,
+        "both": 6.54
+      }
+    },
+    {
+      "build": "Finanznetz",
+      "winRateVsSameDeck": {
+        "stat": 91.33,
+        "faction": 92,
+        "both": 97.17
+      },
+      "improvedBestAttack": {
+        "stat": 66.1,
+        "faction": 57.86,
+        "both": 74.9
+      },
+      "meanAttackGain": {
+        "stat": 3.09,
+        "faction": 4.1,
+        "both": 7.64
+      }
+    },
+    {
+      "build": "Öffentlichkeit",
+      "winRateVsSameDeck": {
+        "stat": 85.67,
+        "faction": 92.5,
+        "both": 95.83
+      },
+      "improvedBestAttack": {
+        "stat": 46.1,
+        "faction": 53.57,
+        "both": 66.62
+      },
+      "meanAttackGain": {
+        "stat": 1.98,
+        "faction": 3.5,
+        "both": 6.12
+      }
+    },
+    {
+      "build": "Nachrichtendienst",
+      "winRateVsSameDeck": {
+        "stat": 85.67,
+        "faction": 92.83,
+        "both": 96.67
+      },
+      "improvedBestAttack": {
+        "stat": 51,
+        "faction": 57.57,
+        "both": 70.81
+      },
+      "meanAttackGain": {
+        "stat": 2.21,
+        "faction": 3.66,
+        "both": 6.58
+      }
+    },
+    {
+      "build": "Systemdruck",
+      "winRateVsSameDeck": {
+        "stat": 73.33,
+        "faction": 90.33,
+        "both": 94.5
+      },
+      "improvedBestAttack": {
+        "stat": 29.1,
+        "faction": 56.1,
+        "both": 64.14
+      },
+      "meanAttackGain": {
+        "stat": 1.23,
+        "faction": 3.01,
+        "both": 4.59
+      }
+    },
+    {
+      "build": "Hegemonie",
+      "winRateVsSameDeck": {
+        "stat": 76.83,
+        "faction": 84.08,
+        "both": 90.5
+      },
+      "improvedBestAttack": {
+        "stat": 41.24,
+        "faction": 45.14,
+        "both": 58.57
+      },
+      "meanAttackGain": {
+        "stat": 1.81,
+        "faction": 1.89,
+        "both": 3.88
+      }
+    }
+  ],
+  "matchups": [
+    {
+      "left": "Technik",
+      "right": "Finanznetz",
+      "leftWinRate": 50.5,
+      "baselineLeftWinRate": 65.83
+    },
+    {
+      "left": "Technik",
+      "right": "Öffentlichkeit",
+      "leftWinRate": 54.33,
+      "baselineLeftWinRate": 67.17
+    },
+    {
+      "left": "Technik",
+      "right": "Nachrichtendienst",
+      "leftWinRate": 62.67,
+      "baselineLeftWinRate": 65
+    },
+    {
+      "left": "Technik",
+      "right": "Systemdruck",
+      "leftWinRate": 61.5,
+      "baselineLeftWinRate": 66.17
+    },
+    {
+      "left": "Technik",
+      "right": "Hegemonie",
+      "leftWinRate": 65.17,
+      "baselineLeftWinRate": 64.33
+    },
+    {
+      "left": "Finanznetz",
+      "right": "Öffentlichkeit",
+      "leftWinRate": 56.17,
+      "baselineLeftWinRate": 49
+    },
+    {
+      "left": "Finanznetz",
+      "right": "Nachrichtendienst",
+      "leftWinRate": 45,
+      "baselineLeftWinRate": 51.33
+    },
+    {
+      "left": "Finanznetz",
+      "right": "Systemdruck",
+      "leftWinRate": 51,
+      "baselineLeftWinRate": 49.83
+    },
+    {
+      "left": "Finanznetz",
+      "right": "Hegemonie",
+      "leftWinRate": 59.67,
+      "baselineLeftWinRate": 51
+    },
+    {
+      "left": "Öffentlichkeit",
+      "right": "Nachrichtendienst",
+      "leftWinRate": 48.67,
+      "baselineLeftWinRate": 49.33
+    },
+    {
+      "left": "Öffentlichkeit",
+      "right": "Systemdruck",
+      "leftWinRate": 62,
+      "baselineLeftWinRate": 49.17
+    },
+    {
+      "left": "Öffentlichkeit",
+      "right": "Hegemonie",
+      "leftWinRate": 62.17,
+      "baselineLeftWinRate": 47.33
+    },
+    {
+      "left": "Nachrichtendienst",
+      "right": "Systemdruck",
+      "leftWinRate": 53.33,
+      "baselineLeftWinRate": 50.83
+    },
+    {
+      "left": "Nachrichtendienst",
+      "right": "Hegemonie",
+      "leftWinRate": 58.83,
+      "baselineLeftWinRate": 49.33
+    },
+    {
+      "left": "Systemdruck",
+      "right": "Hegemonie",
+      "leftWinRate": 53.83,
+      "baselineLeftWinRate": 50.5
+    }
+  ],
+  "factionCoverage": [
+    {
+      "factionCards": 0,
+      "improvedBestAttack": 0
+    },
+    {
+      "factionCards": 1,
+      "improvedBestAttack": 34.89
+    },
+    {
+      "factionCards": 2,
+      "improvedBestAttack": 59.28
+    },
+    {
+      "factionCards": 3,
+      "improvedBestAttack": 0
+    }
+  ],
+  "sectorCoverage": [
+    {
+      "sector": "TECH",
+      "improvedBestAttack": [
+        {
+          "build": "Technik",
+          "stat": 51,
+          "faction": 56.29
+        },
+        {
+          "build": "Finanznetz",
+          "stat": 66.29,
+          "faction": 60.29
+        },
+        {
+          "build": "Öffentlichkeit",
+          "stat": 50.14,
+          "faction": 55.86
+        },
+        {
+          "build": "Nachrichtendienst",
+          "stat": 55.14,
+          "faction": 62
+        },
+        {
+          "build": "Systemdruck",
+          "stat": 31.71,
+          "faction": 56.71
+        },
+        {
+          "build": "Hegemonie",
+          "stat": 39.71,
+          "faction": 49.29
+        }
+      ]
+    },
+    {
+      "sector": "FINANCE",
+      "improvedBestAttack": [
+        {
+          "build": "Technik",
+          "stat": 48.71,
+          "faction": 56.43
+        },
+        {
+          "build": "Finanznetz",
+          "stat": 65.43,
+          "faction": 59.57
+        },
+        {
+          "build": "Öffentlichkeit",
+          "stat": 49.29,
+          "faction": 55.86
+        },
+        {
+          "build": "Nachrichtendienst",
+          "stat": 55.43,
+          "faction": 62.43
+        },
+        {
+          "build": "Systemdruck",
+          "stat": 30.14,
+          "faction": 56.57
+        },
+        {
+          "build": "Hegemonie",
+          "stat": 38.43,
+          "faction": 49
+        }
+      ]
+    },
+    {
+      "sector": "SHADOW",
+      "improvedBestAttack": [
+        {
+          "build": "Technik",
+          "stat": 48.71,
+          "faction": 56.43
+        },
+        {
+          "build": "Finanznetz",
+          "stat": 65.43,
+          "faction": 59.57
+        },
+        {
+          "build": "Öffentlichkeit",
+          "stat": 49.29,
+          "faction": 55.86
+        },
+        {
+          "build": "Nachrichtendienst",
+          "stat": 55.43,
+          "faction": 62.43
+        },
+        {
+          "build": "Systemdruck",
+          "stat": 30.14,
+          "faction": 56.57
+        },
+        {
+          "build": "Hegemonie",
+          "stat": 38.43,
+          "faction": 49
+        }
+      ]
+    },
+    {
+      "sector": "HEGEMONY",
+      "improvedBestAttack": [
+        {
+          "build": "Technik",
+          "stat": 47.71,
+          "faction": 55.71
+        },
+        {
+          "build": "Finanznetz",
+          "stat": 63.71,
+          "faction": 59
+        },
+        {
+          "build": "Öffentlichkeit",
+          "stat": 0,
+          "faction": 61.43
+        },
+        {
+          "build": "Nachrichtendienst",
+          "stat": 52.43,
+          "faction": 60.43
+        },
+        {
+          "build": "Systemdruck",
+          "stat": 25.71,
+          "faction": 64.29
+        },
+        {
+          "build": "Hegemonie",
+          "stat": 36.29,
+          "faction": 51.14
+        }
+      ]
+    }
+  ],
+  "rewardOffers": [
+    {
+      "ownedPair": false,
+      "draws": 9000,
+      "automaticWithoutValue": 19.2,
+      "choicesWithoutValue": 0.72
+    },
+    {
+      "ownedPair": true,
+      "draws": 9000,
+      "automaticWithoutValue": 31.13,
+      "choicesWithoutValue": 2.61
+    }
+  ],
+  "balanceFlags": []
+}
