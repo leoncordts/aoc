@@ -1444,37 +1444,10 @@ html[data-ui-transition='context']::view-transition-new(root) {
   display: none !important;
 }
 
-.aoc-editorial :is(.faction-icon-badge, .vertical-faction-tab, .type-badge, .level-badge, .new-tag, .levelup-tag, .refund-tag) {
+.aoc-editorial :is(.type-badge, .new-tag, .levelup-tag, .refund-tag) {
   border-radius: 0 !important;
   border-color: var(--ui-line-strong) !important;
   background: var(--ui-canvas-raised) !important;
-}
-
-.aoc-editorial .level-badge {
-  border: 1px solid rgba(233, 229, 217, 0.62) !important;
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.35) !important;
-  font-weight: 900;
-  text-shadow: none !important;
-}
-
-.aoc-editorial .level-badge.lvl-2 {
-  background: var(--semantic-tech) !important;
-  color: var(--ui-canvas) !important;
-}
-
-.aoc-editorial .level-badge.lvl-3 {
-  background: var(--ui-warning) !important;
-  color: var(--ui-canvas) !important;
-}
-
-.aoc-editorial .level-badge.lvl-4 {
-  background: var(--ui-success) !important;
-  color: var(--ui-canvas) !important;
-}
-
-.aoc-editorial .level-badge.lvl-5 {
-  background: var(--ui-danger) !important;
-  color: var(--ui-paper-bright) !important;
 }
 
 .aoc-editorial .card-name {

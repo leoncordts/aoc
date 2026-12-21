@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 504">
+  <defs>
+    <linearGradient id="red" x2=".1" y2="1">
+      <stop stop-color="#490105"/>
+      <stop offset=".14" stop-color="#f14537"/>
+      <stop offset=".29" stop-color="#ff9679"/>
+      <stop offset=".43" stop-color="#94231e"/>
+      <stop offset=".57" stop-color="#3d0507"/>
+      <stop offset=".71" stop-color="#b51f1c"/>
+      <stop offset=".86" stop-color="#ff654d"/>
+      <stop offset="1" stop-color="#71050a"/>
+    </linearGradient>
+    <linearGradient id="steel" x2="1" y2=".15">
+      <stop stop-color="#53525b"/>
+      <stop offset=".17" stop-color="#fff8eb"/>
+      <stop offset=".33" stop-color="#79777b"/>
+      <stop offset=".50" stop-color="#302e2e"/>
+      <stop offset=".67" stop-color="#cac2b5"/>
+      <stop offset=".83" stop-color="#fff8f2"/>
+      <stop offset="1" stop-color="#4e4e53"/>
+    </linearGradient>
+    <path id="rim" fill="none" d="M69 2H291L323 14 358 54V450L337 486 296 502H64L23 486 2 450V54L37 14Z"/>
+    <g id="rail">
+      <path d="M65 1 9 62V419L29 456 43 488 23 484 1 453V51L35 11Z" fill="#120709" stroke="url(#steel)" stroke-width="1.3"/>
+      <path d="M65 2 16 54 8 154V52Z M1 322 13 424 28 482 4 448Z" fill="url(#red)"/>
+      <path d="M37 18 2 61V148L8 52Z M7 427 22 447 52 488 28 482Z" fill="url(#steel)"/>
+      <path d="M4 180H10V350H4Z" fill="url(#red)"/>
+      <path d="M7 130V209L14 227V317L7 350V428" fill="none" stroke="url(#steel)"/>
+      <path d="M4 235 12 247V285L4 300Z" fill="#f14537"/>
+      <path d="M9 363l6 9m-6-5 6 9m-6-5 6 9m-6-5 6 9m-6-5 6 9m-6-5 6 9m-6-5 6 9m-6-5 6 9" stroke="#ff654d" fill="none"/>
+      <path d="M30 22 65 6H139L151 1H65Z M17 464 73 491H136L166 502H61L21 487Z" fill="url(#red)"/>
+      <path d="M25 484 86 502H76L34 496Z" fill="url(#steel)"/>
+      <path d="M18 448 54 483H111L138 497" fill="none" stroke="url(#steel)"/>
+    </g>
+  </defs>
+  <use href="#rim" stroke="#191413" stroke-width="18"/>
+  <use href="#rim" stroke="url(#steel)" stroke-width="5"/>
+  <use href="#rim" stroke="url(#red)" stroke-width="3"/>
+  <use href="#rail"/>
+  <use href="#rail" transform="translate(360) scale(-1 1)"/>
+</svg>

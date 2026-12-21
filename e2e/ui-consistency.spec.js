@@ -105,6 +105,7 @@ for (const viewport of viewports) {
       await expect(page.locator('.roguelike-map-screen .map-network')).toBeVisible();
       const runCard = page.locator('.rl-map-card-tile').first();
       await expect(runCard.locator('.level-badge')).toBeVisible();
+      await expect(runCard.locator('.card-pennant')).toHaveCSS('clip-path', /^polygon/);
       const cardSize = await runCard.boundingBox();
       expect(cardSize).not.toBeNull();
       expect(cardSize.width).toBeGreaterThanOrEqual(64);
@@ -168,6 +169,18 @@ for (const viewport of viewports) {
       await expect(levels).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       await capture(page, testInfo, '18-apex-archive');
+      for (const type of ['apex', 'legacy', 'anomaly']) {
+        const face = page.locator(`.card-grid .card-art-only.type-${type}`).first();
+        await expect(face).toHaveCSS('clip-path', /^polygon/);
+        await expect(face.locator('.edition-frame')).toHaveCSS('background-image', /^url/);
+        await expect(face.locator('.edition-mark')).toHaveText(type.toUpperCase());
+      }
+      const anomaly = page.locator('.card-grid .type-anomaly').first();
+      await expect(anomaly.locator('.eclipse-ring')).toBeVisible();
+      await expect(anomaly.locator('.faction-mark')).toHaveCount(2);
+      const longFaction = page.locator('.card-grid .side-factions').filter({ hasText: /Intelligence Syndicate/i }).first();
+      await expect(longFaction).toHaveCSS('white-space', 'nowrap');
+      expect(await longFaction.evaluate(el => el.getBoundingClientRect().height > el.getBoundingClientRect().width)).toBe(true);
       for (const card of await cards.all()) {
         const face = await card.boundingBox();
         const label = await card.locator('.apex-fullart-wordmark span').boundingBox();

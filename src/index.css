@@ -563,9 +563,6 @@ body, html {
 .card-ui.rarity-epic { border-top: 3px solid var(--r-epi); } .card-ui.rarity-rare { border-top: 3px solid var(--r-rar); }
 .card-ui.rarity-common { border: 1px solid rgba(255,255,255,0.08); border-top: 3px solid #555; }
 .card-ui.rarity-legendary:not(.type-apex):not(.type-legacy) { border-top: 3px solid var(--r-leg); }
-.card-ui.type-apex { box-shadow: inset 0 0 40px rgba(255,0,127,0.2); border-top: 4px solid var(--apex-pink) !important; }
-.card-ui.type-legacy { box-shadow: inset 0 0 40px rgba(210,180,140,0.2); border-top: 4px solid var(--legacy-sepia) !important; }
-.card-ui.type-anomaly { background: #050000 !important; border-top: 1px solid rgba(255,0,0,0.4) !important; box-shadow: inset 0 -60px 80px -20px rgba(200,0,0,0.4), inset 0 0 15px rgba(255,0,0,0.1), 0 0 30px rgba(255,0,0,0.4) !important; animation: anomalyGlitch 4s infinite alternate; }
 .card-ui.type-effect { border: 2px solid var(--eff-col); box-shadow: inset 0 0 30px #000, inset 0 0 10px rgba(0,255,204,0.3); }
 
 .is-avatar-card { border-top: 2px solid #bc13fe !important; animation: avatarCardPulse 3s ease-in-out infinite; }
@@ -588,7 +585,6 @@ body, html {
 }
 
 /* Micro Elements */
-.vertical-faction-tab { position: absolute; left: 0; top: 0; bottom: 0; width: 28px; background: rgba(0,0,0,0.5); border-right: 1px solid rgba(255,255,255,0.05); display: flex; align-items: center; justify-content: center; writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.75rem; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; opacity: 0.7; z-index: 15; }
 .gti-core { position: absolute; top: 15px; right: 15px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,255,255,0.1); padding: 5px 12px; text-align: right; clip-path: polygon(0 0, 100% 0, 100% 70%, 80% 100%, 0 100%); z-index: 20; }
 .gti-label { font-size: 0.75rem; color: #666; letter-spacing: 1px; font-weight: 700; }
 .gti-value { font-size: 1.8rem; font-weight: 900; line-height: 1; text-shadow: 0 0 10px currentColor; }
@@ -596,8 +592,6 @@ body, html {
 .cost-bolt { font-size: 2.8rem; color: var(--ep); text-shadow: 0 0 25px var(--ep); line-height: 1; animation: boltPulse 2s infinite; }
 .cost-value { font-size: 1.5rem; font-weight: 900; color: #fff; margin-top: -10px; text-shadow: 0 0 10px #000; }
 @keyframes boltPulse { 0%, 100% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.1); filter: brightness(1.4); } }
-.level-badge { position: absolute; left: 35px; top: 15px; color: #000; padding: 2px 8px; font-size: 0.75rem; font-weight: 900; clip-path: polygon(0 0, 100% 0, 85% 100%, 0 100%); z-index: 20; }
-.lvl-1 { background: #bbb; } .lvl-2 { background: var(--win); } .lvl-3 { background: var(--ep); }
 .card-tags-container { position: absolute; top: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 5px; z-index: 20; pointer-events: none;}
 .new-tag, .levelup-tag, .refund-tag { color: #000; padding: 2px 10px; font-size: 0.75rem; font-weight: 900; border-radius: 4px; animation: pulse 1s infinite; }
 .new-tag { background: var(--eff-col); } .levelup-tag { background: #00ff44; } .refund-tag { background: var(--ep); }
@@ -2172,8 +2166,9 @@ body, html {
 .card-art-no-photo .card-header     { bottom: 20px; position: absolute; left: 45px; right: 15px; z-index: 20; }
 .card-ui .gti-core, .card-ui .type-badge, .card-ui .c-center-visual, .card-ui .card-stats, .card-ui .card-micro-data, .card-ui .card-foil, .card-ui .card-glare { transition: opacity 0.35s ease; }
 
-.card-art-only > div:first-child { height: 100% !important; mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0.3) 100%) !important; -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 70%, rgba(0,0,0,0.3) 100%) !important; }
-.card-ui > div:first-child { transition: height 0.4s cubic-bezier(0.25, 1, 0.5, 1); }
+.card-art-only > .card-photo-frame { height: 100% !important; mask-image: linear-gradient(black 70%, #0005 100%) !important; }
+.card-ui > .card-photo-frame { transition: height 0.4s cubic-bezier(0.25, 1, 0.5, 1); }
+
 .card-art-only .card-header { position: absolute; bottom: 30px; left: 45px; right: 20px; z-index: 20; }
 .card-art-only .card-name { font-size: 1.3rem !important; text-shadow: 0 2px 12px rgba(0,0,0,1), 0 0 30px rgba(0,0,0,0.9) !important; }
 .flip-art-only::after { content: none; }

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 504">
+  <defs>
+    <linearGradient id="glass" x2=".1" y2="1">
+      <stop stop-color="#30afbf"/>
+      <stop offset=".11" stop-color="#c6fff9"/>
+      <stop offset=".22" stop-color="#78efff"/>
+      <stop offset=".33" stop-color="#908eed"/>
+      <stop offset=".44" stop-color="#faeeff"/>
+      <stop offset=".55" stop-color="#f2a6f9"/>
+      <stop offset=".66" stop-color="#847bd5"/>
+      <stop offset=".77" stop-color="#57f6ff"/>
+      <stop offset=".89" stop-color="#fff"/>
+      <stop offset="1" stop-color="#9a7aff"/>
+    </linearGradient>
+    <linearGradient id="edge" href="#glass" x2="1" y2=".1"/>
+    <linearGradient id="light" x2=".15" y2="1">
+      <stop stop-color="#87f8ff"/>
+      <stop offset=".25" stop-color="#fff"/>
+      <stop offset=".5" stop-color="#b4bcff"/>
+      <stop offset=".75" stop-color="#ffacec"/>
+      <stop offset="1" stop-color="#fafbff"/>
+    </linearGradient>
+    <path id="rim" fill="none" d="M44 1H323L359 37V188L353 211V289L359 298V449L309 503H25L1 479V344L8 313V223L1 207V46Z"/>
+    <g id="facets">
+      <path d="M0 126V43L43 0H142L93 9 23 80Z" fill="#0a0719" stroke="url(#light)"/>
+      <path d="M0 76V38L41 0H84L30 28Z" fill="url(#edge)"/>
+      <path d="M2 57 43 2 76 1 43 12Z" fill="url(#light)"/>
+      <path d="M0 104 70 11 123 0 41 38Z" fill="url(#glass)"/>
+      <path d="M5 88 71 12 41 38Z" fill="white" opacity=".6"/>
+      <path d="M4 123 49 38 79 20 24 78Z" fill="url(#edge)"/>
+      <path d="M0 128 25 72 8 179Z" fill="url(#glass)"/>
+      <path d="M5 177 13 123 11 215Z" fill="url(#light)"/>
+      <path d="M9 200 11 101 33 75M52 50 95 8H161" fill="none" stroke="url(#edge)" stroke-width="1.4"/>
+      <path d="M4 146 6 68 44 31 27 61Z" fill="#02061b" opacity=".6"/>
+      <path d="M91 14l7-7m-4 7 7-7m-4 7 7-7m-4 7 7-7m-4 7 7-7m-4 7 7-7m-4 7 7-7m-4 7 7-7" fill="none" stroke="url(#light)"/>
+      <path d="M53 7 162 0 134 5 113 6Z" fill="url(#light)"/>
+      <path d="M269 0H330L360 30V96L342 36 321 16 293 13Z" fill="url(#edge)"/>
+      <path d="M279 2 329 3 356 36 320 11Z" fill="url(#glass)"/>
+      <path d="M316 0 358 31V56Z" fill="url(#light)"/>
+      <path d="M360 77 351 61 355 158Z" fill="url(#glass)"/>
+      <path d="M253 8H311L324 21M345 87V133L353 146" fill="none" stroke="url(#light)"/>
+      <path d="M358 150 359 206 351 229 350 280 344 303 348 197Z" fill="url(#glass)"/>
+      <path d="M350 166l5-7m-5 11 5-7m-5 11 5-7m-5 11 5-7m-5 11 5-7m-5 11 5-7m-5 11 5-7" fill="none" stroke="#0a0914" stroke-width="1.8"/>
+      <path d="M39 59 81 20 69 36Z" fill="url(#light)"/>
+      <path d="M58 44 67 42 23 84Z" fill="url(#glass)"/>
+    </g>
+  </defs>
+  <use href="#rim" stroke="#0a0915" stroke-width="15"/>
+  <use href="#rim" stroke="url(#glass)" stroke-width="7"/>
+  <use href="#rim" stroke="url(#edge)" stroke-width="1.8"/>
+  <use href="#facets"/>
+  <use href="#facets" transform="rotate(180 180 252)"/>
+</svg>

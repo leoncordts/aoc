@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 504">
+  <defs>
+    <linearGradient id="gold" x2=".1" y2="1">
+      <stop stop-color="#24190e"/>
+      <stop offset=".125" stop-color="#8b622c"/>
+      <stop offset=".25" stop-color="#fff3c3"/>
+      <stop offset=".375" stop-color="#c9964f"/>
+      <stop offset=".5" stop-color="#71532c"/>
+      <stop offset=".625" stop-color="#e9be76"/>
+      <stop offset=".75" stop-color="#fff6cb"/>
+      <stop offset=".875" stop-color="#95632c"/>
+      <stop offset="1" stop-color="#4d3417"/>
+    </linearGradient>
+    <linearGradient id="inlay" href="#gold" x2="1" y2=".1"/>
+    <linearGradient id="light" x2=".15" y2="1">
+      <stop stop-color="#ffefc2"/>
+      <stop offset=".25" stop-color="#b97c32"/>
+      <stop offset=".5" stop-color="#ffe7a5"/>
+      <stop offset=".75" stop-color="#fff9d9"/>
+      <stop offset="1" stop-color="#c08847"/>
+    </linearGradient>
+    <path id="rim" fill="none" d="M27 1H333L359 27V477L333 503H27L1 477V27Z"/>
+    <g id="wing">
+      <path d="M5 141V32L32 5H132M9 185V45L45 9H112M5 305V472L32 499H139M9 338V459L45 495H100" fill="none" stroke="url(#gold)" stroke-width="1.3"/>
+      <path d="M0 25 25 0H79L65 6H35L6 35V91L0 107ZM0 398 6 418V469L34 498H61L73 504H25L0 479Z" fill="url(#gold)"/>
+      <path d="M2 32 32 2H68L35 4 5 34 3 82Z M2 474 30 502 63 502 34 499 4 469 2 425Z" fill="url(#inlay)"/>
+      <path d="M13 68V36L36 13H68M13 429V468L36 491H67" fill="none" stroke="url(#light)" stroke-width=".7"/>
+      <path d="M0 193 8 211V293L0 311" fill="#151009" stroke="url(#gold)"/>
+      <path d="M0 204 4 218V286L0 300Z" fill="url(#gold)"/>
+      <path d="M6 245 10 252 6 259 2 252Z" fill="url(#light)"/>
+      <path d="M6 28 27 7M11 28 32 7M16 28 37 7M21 28 42 7M26 28 47 7M6 476 27 497M11 476 32 497M16 476 37 497M21 476 42 497" fill="none" stroke="url(#inlay)"/>
+      <path d="M76 1H180V45L160 31H148L139 21H122L112 12H91Z" fill="#0b0a08" stroke="url(#inlay)" stroke-width="1.4"/>
+      <path d="M81 3H158L173 32 137 8H94ZM114 13H140L166 31 139 18H124ZM142 22H152L163 30H150Z" fill="url(#inlay)"/>
+      <path d="M110 3 174 33 115 3M120 3 174 33 125 3M130 3 174 33 135 3M140 3 174 33 145 3" fill="none" stroke="url(#light)" stroke-width=".6"/>
+      <path d="M121 1H180V46L159 29 149 15Z" fill="#100f0b" stroke="url(#gold)"/>
+      <path d="M136 4H173L180 39 166 27 154 12Z" fill="url(#gold)"/>
+      <path d="M144 5H171L177 34 160 11Z" fill="url(#inlay)"/>
+      <path d="M154 1H180V43L165 28Z" fill="#090906" stroke="url(#light)"/>
+      <path d="M5 454 45 494H129L148 503H25L1 478Z" fill="#100e0b" stroke="url(#gold)"/>
+      <path d="M4 462 39 497H125L114 500H33Z" fill="url(#inlay)"/>
+    </g>
+  </defs>
+  <use href="#rim" stroke="#120e08" stroke-width="12"/>
+  <use href="#rim" stroke="url(#gold)" stroke-width="6"/>
+  <use href="#rim" stroke="url(#inlay)" stroke-width="1.35"/>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(360) scale(-1 1)"/>
+  <path d="M163 28 180 2 197 28 180 18Z" fill="url(#light)"/>
+  <path d="M180 2V18L197 28Z" fill="url(#inlay)"/>
+  <path d="M180 20 185 28 180 36 175 28Z" fill="url(#gold)"/>
+</svg>

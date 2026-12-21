@@ -54,11 +54,34 @@ body #root #game-ui[data-phone-run] .hp-val { font-size: 14px !important; }
   position: relative;
   isolation: isolate;
 }
-#game-ui[data-phone-run] .phone-facecard .card-stats {
-  left: 41px;
-  right: 12px;
-  grid-auto-rows: clamp(48px, calc(134px - 10dvh), 70px);
+#game-ui[data-phone-run] .phone-facecard .character-card-overhaul {
+  --stat-row: clamp(48px, calc(134px - 10dvh), 70px);
 }
+#game-ui[data-phone-run] .phone-facecard .card-ui:not(.edition-card) .side-factions {
+  top: 72px;
+  font: 800 14px/1 var(--card-display);
+  letter-spacing: .045em;
+  padding-inline: 8px 10px;
+}
+#game-ui[data-phone-run] .phone-facecard .side-factions .faction-mark { gap: 4px; }
+#game-ui[data-phone-run] .phone-facecard .side-factions svg { width: 16px; }
+#game-ui[data-phone-run] .phone-facecard .card-photo-frame {
+  height: calc(83% - 2.5 * (var(--stat-row) - 46px)) !important;
+}
+#game-ui[data-phone-run] .phone-facecard .has-aura .card-photo-frame {
+  height: calc(73% - 2.5 * (var(--stat-row) - 43px)) !important;
+  mask-image: linear-gradient(black 32%,transparent 78%) !important;
+}
+#game-ui[data-phone-run] .phone-facecard .has-aura .eclipse-ring {
+  width: 195px;
+  height: 195px;
+}
+#game-ui[data-phone-run] .phone-facecard .has-aura .card-header {
+  bottom: calc(var(--stat-area) + 48px);
+}
+#game-ui[data-phone-run] .phone-facecard .has-aura .card-name { font-size: 27px !important; }
+#game-ui[data-phone-run] .phone-facecard .has-aura .edition-aura { height: 34px; }
+
 #game-ui[data-phone-run] .phone-facecard .card-stat { padding-inline: 5px; }
 .phone-facecard .card-stat, .phone-art-inspect, .phone-actions button { touch-action: manipulation; }
 #game-ui[data-phone-run] .phone-facecard .card-stat-term {

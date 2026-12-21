@@ -11,7 +11,7 @@ import {
   getAuraValue,
 } from '../logic/combatEngine';
 import { getCrisisAdjustedValue, isCrisisStatLocked } from '../logic/crisisEngine';
-import { getCardImageName } from '../logic/imageNames';
+import { EditionFrame, FactionMark, StatIcon } from './CardMarks';
 import { cardArtUrl } from '../logic/cardArt';
 import CardArt from './CardArt';
 import { playSound } from '../logic/audio';
@@ -253,7 +253,7 @@ const Card = memo(function Card({
 
   // â”€â”€ Maus-Hover (Desktop 3D-Tilt) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleMouseMove = (e) => {
-    if (flipState === 0 || isFlipping) return;
+    if (isFlipping) return;
     if (window.matchMedia('(hover: none)').matches || isInspecting || !wrapperRef.current || !cardRef.current) return;
 
     const wrapper   = wrapperRef.current;
@@ -266,9 +266,10 @@ const Card = memo(function Card({
     const rotX  = -((y - cy) / cy) * 4;
     const rotY  =  ((x - cx) / cx) * 4;
 
-    wrapper.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg) scale(1.01)`;
     innerCard.style.setProperty('--x',  `${(x / rect.width)  * 100}%`);
     innerCard.style.setProperty('--y',  `${(y / rect.height) * 100}%`);
+    if (flipState === 0) return;
+    wrapper.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg) scale(1.01)`;
     innerCard.style.setProperty('--px', `${-rotY}px`);
     innerCard.style.setProperty('--py', `${rotX}px`);
   };
@@ -336,10 +337,17 @@ const Card = memo(function Card({
                  : currentLevel === 2 ? 'var(--win)' 
                  : themeColor;
 
-  const levelBadge = showLevel && <div className={`level-badge mono lvl-${Math.min(currentLevel, 5)}`}>LVL {currentLevel}</div>;
+  const levelBadge = showLevel && (
+    <div className="level-badge card-pennant" aria-label={`Level ${currentLevel}`}>
+      <small>LVL</small> <strong>{currentLevel}</strong>
+    </div>
+  );
 
-  // ── Foto-Quelle ──────────────────────────────────────────────────────────
-  const fileName = getCardImageName(card);
+  const framed = isApex || isAnomaly || isLegacy;
+  const fullArt = flipState === 0 || forceArtOnly;
+  const displayName = isApex ? formatApexYears(card.name) : card.name;
+  const aura = (isApex || isAnomaly) && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat];
+  const year = isApex && displayName.match(/ (?:19|20)\d{2}$/)?.[0];
   const photoSrc = cardArtUrl(card, 'play', customArt);
   const isFailed = !photoSrc || failedUrl === photoSrc;
 
@@ -416,8 +424,14 @@ const Card = memo(function Card({
   // FIX: fBuffs nur für die Fraktionen berechnen, die auch WIRKLICH >=3x im Deck sind!
   const cardFactions = Array.isArray(card.faction) ? card.faction : (card.faction ? [card.faction] : []);
   const isFactionSynergyActive = cardFactions.some(f => activeFactions.includes(f.trim().toUpperCase()));
-  const isFirstFacActive = cardFactions.length > 0 && activeFactions.includes(cardFactions[0].trim().toUpperCase());
-  const isSecondFacActive = cardFactions.length > 1 && activeFactions.includes(cardFactions[1].trim().toUpperCase());
+  const factionLabel = cardFactions.length > 0 && (
+    <div className={`card-factions ${framed && !forceArtOnly ? 'edition-factions' : 'side-factions'}${cardFactions.length > 1 ? ' dual' : ''}`}>
+      {cardFactions.map(name => (
+        <FactionMark key={name} name={name} color={getFactionColor(name, themeColor)}
+          active={activeFactions.includes(name.trim().toUpperCase())} />
+      ))}
+    </div>
+  );
 
   const fBuffs = {};
   const fBuffSources = {}; // NEU: Merkt sich die exakte Herkunft pro Stat
@@ -484,14 +498,16 @@ const Card = memo(function Card({
                   'card-ui', rarityClass,
                   isAnomaly ? 'type-anomaly' : isApex ? 'type-apex' : isLegacy ? 'type-legacy' : '',
                   newClass,
-                  currentLevel >= 5 ? 'lvl-5-shimmer' : '',
-                  flipState === 0 ? 'card-art-only' : '',
+                  framed ? 'edition-card' : '',
+                  aura ? 'has-aura' : '',
+                  fullArt ? 'card-art-only' : '',
                   flipState === 0 && isFailed ? 'card-art-no-photo' : '',
                   isAvatar ? 'is-avatar-card' : '',
                   !isEffect ? 'character-card-overhaul' : '',
                   isFactionSynergyActive ? 'faction-synergy-active' : '',
                   isSynergyHint ? 'faction-synergy-hint' : ''
                 ].filter(Boolean).join(' ')}
+              data-card-id={card.id}
               style={{ '--faction-color': themeColor }}>
                 {/* Karten-Foto MUSS zwingend das first-child bleiben wg. CSS Rules! */}
                 {!isFailed && (
@@ -508,7 +524,7 @@ const Card = memo(function Card({
                       alt={card.name}
                       loading={['game', 'hand', 'clash', 'reveal'].includes(context) || isInspecting ? 'eager' : 'lazy'}
                       onError={() => setFailedUrl(photoSrc)}
-                      style={{ width:'100%', height:'100%', objectFit:'cover', objectPosition: fileName === 'nakamoto' ? 'center 38%' : 'center 10%', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
+                      style={{ width:'100%', height:'100%', objectFit:'cover', filter:'saturate(0.65) contrast(1.1) brightness(0.95)' }}
                     />
                   </div>
                 )}
@@ -519,62 +535,8 @@ const Card = memo(function Card({
                 <div className="card-foil"/>
                 <div className="card-glare"/>
                 <div className="card-scanlines"/>
-                {isApex && (
-                  <svg className="apex-prism-frame" viewBox="0 0 360 504" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M2 91L75 2H104L2 119M358 24L291 88L358 57" fill="none" stroke="#55f2ed" strokeWidth="2" />
-                    <path d="M3 319L27 292M332 504L358 475M358 82L316 123" fill="none" stroke="#ed6ddc" strokeWidth="3" />
-                    <path d="M8 135V284L17 296M351 131V305L343 315M18 484L35 497H319L344 476" fill="none" stroke="#80eeed" strokeOpacity=".7" />
-                  </svg>
-                )}
-
-                {isApex && flipState === 0 && (
-                  <div className="apex-fullart-wordmark" aria-label="APEX">
-                    <span>APEX</span>
-                  </div>
-                )}
-
-                
-
-                {/* Dunkler Hintergrund-Verlauf für die linke Kante (für perfekte Lesbarkeit) */}
-                {card.faction && !forceArtOnly && (
-                  <div style={{
-                    position: 'absolute', left: 0, top: '20%', bottom: '15%', width: '35px',
-                    background: 'linear-gradient(to right, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0) 100%)',
-                    zIndex: 14, pointerEvents: 'none'
-                  }} />
-                )}
-
-                {/* Wuchtiges, klares Faction-Badge am linken Rand */}
-                {card.faction && (
-                  <div className={`faction-icon-badge ${isFirstFacActive ? 'syn-badge-active' : ''}`}>
-                    {getFactionIcon(card.faction)}
-                  </div>
-                )}
-
-                {/* FIX: Tab nur rendern, wenn faction existiert, um .replace() Crash zu verhindern */}
-                {card.faction && (
-                  <div className={`vertical-faction-tab ${isFactionSynergyActive ? 'is-synergy-active' : ''} ${Array.isArray(card.faction) && card.faction.length > 1 ? 'has-two-factions' : ''}`}>
-                    {isSynergyHint && (
-                      <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#ffd700', boxShadow: '0 0 8px #ffd700', marginBottom: '8px', animation: 'pulse 1s infinite' }} />
-                    )}
-                    {/* Fix: Prüft, ob es wirklich zwei Fraktionen sind, statt nur auf Array zu testen */}
-                    {Array.isArray(card.faction) && card.faction.length > 1 ? (
-                      <>
-                        <span style={{ color: isFirstFacActive ? '#ffd700' : themeColor }}>{(card.faction[0] || "").toString().replace(/\s+/g, ' • ')}</span>
-                        <div className={`faction-icon-inline ${isSecondFacActive ? 'is-active' : ''}`}>
-                          {getFactionIcon(card.faction[1])}
-                        </div>
-                        <span style={{ color: isSecondFacActive ? '#ffd700' : themeColor }}>{(card.faction[1] || "").toString().replace(/\s+/g, ' • ')}</span>
-                      </>
-                    ) : (
-                      /* Single Faction Display: Nimmt entweder den ersten Wert aus dem Array oder den String */
-                      <span style={{ color: isFirstFacActive ? '#ffd700' : themeColor }}>
-                        {(Array.isArray(card.faction) ? card.faction[0] : (card.faction || "")).toString().replace(/\s+/g, ' • ')}
-                      </span>
-                    )}
-                  </div>
-                )}
-
+                {framed && <EditionFrame type={card.type} fullArt={fullArt} />}
+                {(!framed || forceArtOnly) && factionLabel}
                 {levelBadge}
 
                 <div className="card-tags-container parallax-layer">
@@ -607,22 +569,20 @@ const Card = memo(function Card({
 
                   <div className="card-header parallax-layer">
                     {isFailed && <div className="card-avatar frame-break-avatar" />}
-                    <div className="card-info" style={{ textAlign:'left' }}>
-                      <div className="card-name"  style={!isFailed ? { textShadow:'0 2px 10px rgba(0,0,0,1), 0 0 15px rgba(0,0,0,0.8)' } : {}}>{isApex ? formatApexYears(card.name) : card.name}</div>
-                      <div className="card-title" style={!isFailed ? { textShadow:'0 2px 8px rgba(0,0,0,1)' } : {}}>{isApex ? formatApexYears(displayTitle) : displayTitle}</div>
-                      {isAnomaly && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
-                        <div className={`card-aura-chip ${isAnomaly ? 'is-anomaly' : ''}`} title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
-                          <span className="card-aura-chip__kind">{card.moment || (isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura')}</span>
-                          <span className="card-aura-chip__value">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</span>
-                        </div>
-                      )}
+                    <div className="card-info">
+                      {framed && factionLabel}
+                      <div className={`card-name${displayName?.length > 18 ? ' long-name' : ''}`}>
+                        {year ? <>{displayName.slice(0, -year.length)}<em>{year}</em></> : displayName}
+                      </div>
+                      <div className="card-title">{isApex ? formatApexYears(displayTitle) : displayTitle}</div>
                     </div>
                   </div>
 
-                  {isApex && card.passiveBuff && CAT_CONFIG[card.passiveBuff.stat] && (
-                    <div className="apex-moment-panel" title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
-                      <div className="apex-moment-panel__name">{card.moment ? formatApexYears(card.moment) : 'Apex-Aura'}</div>
-                      <div className="apex-moment-panel__bonus">+{getAuraValue(card)} {CAT_CONFIG[card.passiveBuff.stat].name}</div>
+                  {aura && !fullArt && (
+                    <div className="edition-aura" title="Solange diese Karte auf deiner Hand liegt, bekommen alle deine Handkarten diesen Bonus.">
+                      <StatIcon stat={card.passiveBuff.stat} />
+                      <span>{card.moment ? formatApexYears(card.moment) : isAnomaly ? 'Anomaly-Aura' : 'Apex-Aura'}</span>
+                      <strong>+{getAuraValue(card)} {aura.name}</strong>
                     </div>
                   )}
 
@@ -774,7 +734,7 @@ const Card = memo(function Card({
                                 context={{ line: `${val} aktuell${boostSources.length ? ` · ${boostSources.join(' · ')}` : ''}` }}
                               >
                                 <span className="card-stat-category">
-                                  <span className="card-stat-icon" aria-hidden="true">{STAT_ICONS[k]}</span>
+                                  <StatIcon stat={k} />
                                   <span>{CAT_CONFIG[k].name}</span>
                                 </span>
                               </GameTerm>
@@ -880,26 +840,6 @@ const Card = memo(function Card({
 // --- LEVEL UP STYLES & SHIMMER EFFECT ---
 const styleTag = document.createElement('style');
 styleTag.innerHTML = `
-  .level-badge.lvl-4 { background: #00ff44 !important; color: #000 !important; box-shadow: 0 0 15px rgba(0,255,70,0.5); }
-  .level-badge.lvl-5 { background: #ff0055 !important; color: #fff !important; box-shadow: 0 0 20px rgba(255,0,85,0.7); }
-  
-  .lvl-5-shimmer::after {
-    content: "";
-    position: absolute;
-    inset: -50%;
-    /* Weicherer Verlauf durch breitere Abstände und reduzierten Weiß-Wert */
-    background: linear-gradient(100deg, transparent 70%, rgba(143, 76, 76, 0.93) 80%, transparent 80%);
-    filter: blur(60px); /* Nimmt die restliche Härte aus den Kanten */
-    animation: lvl5shimmer 6s infinite; /* Deine angepasste Zeit */
-    z-index: 35;
-    pointer-events: none;
-  }
-
-  @keyframes lvl5shimmer {
-    0% { transform: translateX(-100%) translateY(-100%); }
-    100% { transform: translateX(100%) translateY(100%); }
-  }
-
   /* --- NEUES SYNERGY & HINT SYSTEM --- */
   /* FIX: Dezenterer Glow (weniger flashig) für das gesamte Synergy/Hint System */
   .syn-edge-active {

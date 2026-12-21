@@ -1,107 +1,179 @@
-/* Character-card overhaul: keeps the original silhouette while removing persistent noise. */
-.character-card-overhaul-host {
-  --faction-color: #6f7780;
+/* Card components share a 360 × 504 canvas. Keep the name and the faction
+   clear of the hit targets even when phone controls use taller rows. */
+@font-face {
+  font-family: 'Card Barlow';
+  src: url('/packs/BarlowCondensed-ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+
+.card-3d-wrapper {
+  --card-display: 'Card Barlow', var(--font-display), sans-serif;
+  --card-mono: var(--font-ui), Consolas, monospace;
+  --trim: color-mix(in srgb, var(--faction-color) 76%, #fff2d6);
 }
 
 .character-card-overhaul-host > .card-edge {
   background: var(--faction-color) !important;
-  opacity: 0.9;
+  opacity: .9;
+  clip-path: none;
 }
 
 .card-ui.character-card-overhaul {
+  --stat-row: 46px;
+  --stat-gap: 6px;
+  --stat-bottom: 18px;
+  --stat-area: calc(var(--stat-bottom) + 3 * var(--stat-row) + 2 * var(--stat-gap));
   padding: 0;
-  background: #060708 !important;
-  border: 1px solid color-mix(in srgb, var(--faction-color) 72%, #d8d2c7 28%) !important;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.9) !important;
+  clip-path: none;
+  background: #080909 !important;
+  border: 1px solid var(--trim) !important;
+  box-shadow: inset 0 0 0 1px #000b !important;
   animation: none !important;
 }
 
 .character-card-overhaul .card-photo-frame {
-  top: 0 !important;
-  left: 0 !important;
-  right: 0 !important;
-  height: 78% !important;
-  mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%) !important;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%) !important;
+  height: 83% !important;
+  mask-image: linear-gradient(black 49%, transparent 85%) !important;
 }
 
+.card-photo-frame img { object-position: center 10%; }
 .character-card-overhaul .card-photo-frame img {
-  filter: saturate(0.7) contrast(1.12) brightness(0.9) !important;
+  filter: saturate(.9) contrast(1.05) brightness(.98) !important;
 }
 
-.character-card-overhaul .card-foil,
-.character-card-overhaul .card-scanlines,
-.character-card-overhaul .type-badge,
-.character-card-overhaul .card-title,
-.character-card-overhaul .c-center-visual,
-.character-card-overhaul .card-micro-data,
-.character-card-overhaul .gti-label,
-.character-card-overhaul .gti-bracket {
+.character-card-overhaul .card-photo-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0006, transparent 22%), linear-gradient(90deg, #0003, transparent 60%);
+}
+
+.character-card-overhaul :is(.card-foil, .card-scanlines, .type-badge, .c-center-visual, .card-micro-data, .gti-label, .gti-bracket) {
   display: none !important;
-}
-
-.character-card-overhaul .card-glare {
-  opacity: 0;
-  background: radial-gradient(
-    farthest-corner circle at var(--x, 50%) var(--y, 50%),
-    color-mix(in srgb, var(--faction-color) 14%, transparent) 0%,
-    transparent 42%
-  );
-}
-
-.character-card-overhaul-host:hover .character-card-overhaul .card-glare {
-  opacity: 1;
 }
 
 .character-card-overhaul .card-header {
   position: absolute;
-  top: 54px;
-  left: 57px;
-  right: 72px;
+  bottom: calc(var(--stat-area) + 14px);
+  left: 56px;
+  right: 18px;
   z-index: 24;
   margin: 0;
   pointer-events: none;
+  text-shadow: 0 2px 6px black, 0 0 15px black;
+  transform: none;
+}
+
+.character-card-overhaul.card-art-only .card-header {
+  left: 24px;
+  bottom: 56px;
 }
 
 .character-card-overhaul .card-info {
+  flex: 1;
   min-width: 0;
 }
 
-.character-card-overhaul .level-badge {
-  display: inline-flex;
-  min-height: 18px;
-  align-items: center;
-  justify-content: center;
-  top: 14px;
-  left: 52px;
-  padding: 3px 7px;
-  border: 1px solid rgb(238 233 223 / 70%);
-  background: #e9e5df !important;
-  color: #070706 !important;
-  font: 700 10px/1 'IBM Plex Mono', monospace;
-  letter-spacing: 0.08em;
-  clip-path: none;
-  opacity: 1;
-  z-index: 26;
-}
-
-.aoc-editorial .card-ui .level-badge:is(.lvl-1, .lvl-2, .lvl-3) {
-  background: #e9e5df !important;
-  color: #070706 !important;
-}
-
-.character-card-overhaul .card-name {
+.card-ui.character-card-overhaul .card-name {
   overflow: hidden;
-  color: #eee9df !important;
-  font-family: var(--font-display), sans-serif !important;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.015em;
+  color: #fffaf0 !important;
+  font: 800 35px/1.05 var(--card-display) !important;
+  letter-spacing: -.012em;
   white-space: nowrap;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 12px #000, 0 0 20px #000 !important;
 }
+
+.card-ui.character-card-overhaul .card-name.long-name { font-size: 30px !important; }
+.card-ui.character-card-overhaul :is(.card-name, .card-title, .faction-mark, .gti-value) {
+  text-shadow: 0 1px 4px #000, 0 2px 12px #000 !important;
+}
+.card-ui.character-card-overhaul :is(.card-stat-category, .card-stat-category span) {
+  font: inherit !important;
+  letter-spacing: inherit !important;
+  color: inherit !important;
+}
+.card-name em { font-size: .77em; font-style: normal; color: var(--trim); }
+
+.card-ui.character-card-overhaul .card-title {
+  margin-top: 4px;
+  color: #d4d1cb !important;
+  font: 600 12px/1.2 var(--card-mono) !important;
+  text-transform: uppercase;
+  letter-spacing: .055em;
+}
+.card-title:empty { display: none; }
+
+.card-ui .level-badge.card-pennant {
+  position: absolute;
+  top: -1px;
+  left: 15px;
+  z-index: 26;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 47px;
+  height: 65px;
+  padding: 0 0 7px;
+  border: none !important;
+  clip-path: polygon(0 0,100% 0,100% 79%,50% 100%,0 79%) !important;
+  background: linear-gradient(95deg,var(--trim),#fff2d6 45%,var(--trim)) !important;
+  color: var(--trim);
+  pointer-events: none;
+}
+.card-pennant::before {
+  position: absolute;
+  content: '';
+  inset: 0 1.7px 2px;
+  z-index: -1;
+  clip-path: inherit;
+  background: linear-gradient(110deg,#171715,#060606);
+}
+.card-pennant small { font: bold 12px/1.2 var(--card-mono); letter-spacing: .1em; }
+.card-pennant strong { font: 800 29px/.96 var(--card-display); color: #fff7e6; }
+.card-ui:not(.character-card-overhaul) .card-pennant { left: 9px; height: 50px; width: 38px; }
+.card-ui:not(.character-card-overhaul) .card-pennant strong { font-size: 22px; }
+
+.card-factions, .faction-mark {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--ink, var(--faction-color)) 65%, white);
+  text-shadow: 0 1px 3px #000, 0 0 7px #000;
+  pointer-events: none;
+}
+
+.card-factions {
+  width: max-content;
+  font: 600 14px/1 var(--card-mono);
+  letter-spacing: .06em;
+}
+.card-factions.dual { font-size: 12px; gap: 13px; }
+.faction-mark svg { width: 19px; height: 19px; }
+.faction-mark.is-active { color: #ffd700; }
+.faction-synergy-hint .faction-mark svg { filter: drop-shadow(0 0 4px #ffd700); }
+
+.card-factions.side-factions {
+  position: absolute;
+  top: 82px;
+  left: 9px;
+  height: 33px;
+  z-index: 24;
+  padding: 0 14px 0 8px;
+  font-size: 13px;
+  letter-spacing: .045em;
+  min-width: 136px;
+  background: linear-gradient(90deg,#050508ed,#050508ac);
+  border-top: 1px solid var(--trim);
+  clip-path: polygon(0 0,100% 0,calc(100% - 9px) 100%,0 100%) !important;
+  transform-origin: 16.5px 16.5px;
+  transform: rotate(90deg);
+}
+.side-factions svg { transform: rotate(-90deg); }
+.side-factions:has(.is-active) { border-color: #ffd700; }
+.card-ui:not(:has(.card-pennant)) .side-factions { top: 34px; }
 
 .character-card-overhaul .rating-corner {
   top: 15px;
@@ -130,9 +202,9 @@
 
 .character-card-overhaul .rating-corner .gti-value {
   color: #f2eee5 !important;
-  font-family: var(--font-display), sans-serif !important;
-  font-size: 36px;
-  font-weight: 700;
+  font-family: var(--card-display) !important;
+  font-size: 40px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
   line-height: 1;
@@ -140,71 +212,18 @@
   text-shadow: 0 2px 0 #000, 0 5px 18px rgba(0, 0, 0, 0.95);
 }
 
-.character-card-overhaul .faction-icon-badge {
-  position: absolute;
-  top: 98px;
-  left: 0;
-  z-index: 25;
-  display: grid;
-  width: 39px;
-  height: 43px;
-  place-items: center;
-  border: 1px solid var(--faction-color) !important;
-  border-left: 0 !important;
-  border-radius: 0 !important;
-  background: rgba(4, 5, 6, 0.94) !important;
-  color: var(--faction-color) !important;
-  box-shadow: none !important;
-  font-size: 19px;
-  pointer-events: none;
-}
-
-.character-card-overhaul .vertical-faction-tab {
-  position: absolute;
-  top: 141px;
-  bottom: auto;
-  left: 0;
-  z-index: 24;
-  display: flex;
-  width: 39px;
-  max-height: 202px;
-  padding: 12px 0;
-  align-items: center;
-  border: 0 !important;
-  border-right: 1px solid color-mix(in srgb, var(--faction-color) 65%, transparent) !important;
-  border-radius: 0 !important;
-  background: rgba(4, 5, 6, 0.84) !important;
-  box-shadow: none !important;
-  color: var(--faction-color) !important;
-  font-family: var(--font-ui), monospace !important;
-  font-size: 12px !important;
-  font-weight: 700 !important;
-  line-height: 1 !important;
-  letter-spacing: 0.04em !important;
-  text-shadow: none !important;
-  text-orientation: upright;
-  text-transform: uppercase;
-  writing-mode: vertical-rl;
-  transform: none !important;
-  backdrop-filter: none !important;
-  pointer-events: none;
-}
-
-.character-card-overhaul .vertical-faction-tab > span {
-  color: inherit !important;
-}
-
 .character-card-overhaul .card-stats {
   position: absolute;
-  right: 18px;
-  bottom: 20px;
-  left: 53px;
+  right: 17px;
+  bottom: var(--stat-bottom);
+  left: 17px;
   z-index: 40;
   display: grid;
   width: auto;
+  transform: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 48px;
-  gap: 7px 8px;
+  grid-auto-rows: var(--stat-row);
+  gap: var(--stat-gap) 8px;
 }
 
 .character-card-overhaul .card-stat {
@@ -271,12 +290,12 @@
   margin-bottom: 5px;
 }
 
-.character-card-overhaul .card-stat-term {
+.card-ui.character-card-overhaul .card-stat-term {
   display: block;
   min-width: 0;
   flex: 1;
   cursor: help;
-  color: #aaa7a0 !important;
+  color: #cac8c0 !important;
   font-family: var(--font-ui), monospace !important;
   font-size: 12px !important;
   font-weight: 600 !important;
@@ -311,9 +330,9 @@
 
 .character-card-overhaul .card-stat b {
   color: #f0ece4 !important;
-  font-family: var(--font-display), sans-serif !important;
-  font-size: 19px;
-  font-weight: 700;
+  font-family: var(--card-display) !important;
+  font-size: 21px;
+  font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -479,313 +498,210 @@
   text-shadow: none;
 }
 
-/* ── Zwei Fraktionen: Leiste wächst mit, zweites Symbol als eigenes Schild ── */
-.character-card-overhaul .vertical-faction-tab.has-two-factions {
-  max-height: none;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 10px 0;
-  font-size: 11px !important;
-  letter-spacing: 0 !important;
-}
-
-.character-card-overhaul .faction-icon-inline {
-  display: grid;
-  width: 39px;
-  height: 36px;
-  flex: none;
-  place-items: center;
-  border: 1px solid var(--faction-color);
-  border-left: 0;
-  background: rgba(4, 5, 6, 0.94);
-  color: var(--faction-color);
-  font-size: 17px;
-  writing-mode: horizontal-tb;
-}
-
-.character-card-overhaul .faction-icon-inline.is-active {
-  border-color: #f2c94c;
-  color: #f2c94c;
-}
-
-/* ── Anomaly: dunkelrot, rotes Glühen und kurzes Glitch-Zucken (wie früher) ── */
-.card-ui.character-card-overhaul.type-anomaly {
-  --faction-color: #e0453c;
-  background: #070101 !important;
-  border-color: rgb(255 40 40 / 55%) !important;
-  box-shadow:
-    inset 0 -60px 80px -20px rgb(200 0 0 / 35%),
-    inset 0 0 15px rgb(255 0 0 / 10%),
-    0 0 30px rgb(255 0 0 / 35%) !important;
-  animation: anomaly-card-glitch 4s steps(1) infinite !important;
-}
-
-.card-ui.character-card-overhaul.type-anomaly::after {
-  position: absolute;
-  inset: 0;
-  z-index: 60;
-  content: '';
-  pointer-events: none;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 3px, rgb(255 0 0 / 5%) 3px 4px),
-    repeating-linear-gradient(-45deg, transparent 0 12px, rgb(255 0 0 / 3%) 12px 13px);
-  mix-blend-mode: screen;
-  animation: anomaly-card-scan 1.2s ease-in-out infinite;
-}
-
-@keyframes anomaly-card-glitch {
-  0%, 92% { translate: 0 0; filter: none; }
-  93% { translate: -3px 0; filter: hue-rotate(-12deg) saturate(1.4); }
-  94% { translate: 3px 0; filter: drop-shadow(-3px 0 0 rgb(0 255 255 / 45%)) drop-shadow(3px 0 0 rgb(255 0 0 / 55%)); }
-  95% { translate: -2px 1px; filter: none; }
-  96% { translate: 2px -1px; filter: drop-shadow(2px 0 0 rgb(255 0 0 / 50%)); }
-  97%, 100% { translate: 0 0; filter: none; }
-}
-
-@keyframes anomaly-card-scan {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-ui.character-card-overhaul.type-anomaly,
-  .card-ui.character-card-overhaul.type-anomaly::after {
-    animation: none !important;
-  }
-}
-
-/* ── Aura-Schild unter dem Namen (Apex / Anomaly) ── */
-.character-card-overhaul .card-aura-chip {
-  display: inline-flex;
-  margin-top: 8px;
-  align-items: baseline;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid rgb(232 92 154 / 70%);
-  background: rgb(10 4 8 / 88%);
-  font-family: var(--font-ui), monospace;
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.character-card-overhaul .card-aura-chip__kind {
-  color: rgb(232 92 154);
-  font-weight: 600;
-}
-
-.character-card-overhaul .card-aura-chip__value {
-  color: #f2c94c;
-  font-weight: 700;
-}
-
-.character-card-overhaul .card-aura-chip.is-anomaly {
-  border-color: rgb(255 60 50 / 75%);
-  background: rgb(14 2 2 / 90%);
-}
-
-.character-card-overhaul .card-aura-chip.is-anomaly .card-aura-chip__kind {
-  color: #ff5a4e;
-}
-
-/* ── Apex Unit: pinker Rahmen oben, inneres Glühen, langsamer Lichtschimmer ── */
-.card-ui.character-card-overhaul.type-apex {
-  border-color: rgb(232 92 154 / 60%) !important;
-  border-top: 3px solid rgb(232 92 154) !important;
-  box-shadow:
-    inset 0 0 40px rgb(232 92 154 / 16%),
-    inset 0 0 0 1px rgb(0 0 0 / 90%),
-    0 0 22px rgb(232 92 154 / 22%) !important;
-}
-
-.card-ui.character-card-overhaul.type-apex::after {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  content: '';
-  pointer-events: none;
-  background: linear-gradient(115deg, transparent 35%, rgb(255 190 225 / 9%) 47%, rgb(255 255 255 / 12%) 50%, rgb(255 190 225 / 9%) 53%, transparent 65%);
-  background-size: 250% 100%;
-  animation: apex-card-sheen 6s ease-in-out infinite;
-}
-
-@keyframes apex-card-sheen {
-  0%, 55% { background-position: 120% 0; }
-  85%, 100% { background-position: -20% 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-ui.character-card-overhaul.type-apex::after { animation: none; opacity: 0; }
-}
-
-/* ── Bauchbinde: wer ist diese Person? ── */
-.character-card-overhaul .card-title {
-  display: block !important;
-  max-width: 100%;
-  margin-top: 6px;
-  overflow: hidden;
-  color: rgb(238 233 223 / 72%) !important;
-  font-family: var(--font-ui), monospace !important;
-  font-size: 10px !important;
-  font-weight: 500 !important;
-  line-height: 1.2 !important;
-  letter-spacing: 0.08em !important;
-  text-transform: uppercase;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.character-card-overhaul .card-title:empty {
-  display: none !important;
-}
-
-/* Rückseite: Bio als Zitat über dem Text */
 .card-back .cb-bio {
   color: #f2efe6;
   font-style: italic;
 }
 
-/* Prism Shift */
-.card-ui.character-card-overhaul.type-apex {
-  border: 2px solid #65ddd9 !important;
-  border-top: 3px solid #65ddd9 !important;
-  box-shadow: inset 0 0 25px rgb(52 225 220 / 13%),
-    inset 0 0 0 1px rgb(0 0 0 / 90%), 0 0 18px rgb(87 218 233 / 19%) !important;
+/* The metalwork uses one cached SVG per edition, independent of faction. */
+.card-ui.type-apex {
+  --frame: url('./frames/splitter.svg');
+  --trim: #9ef9ff;
+  --cut: polygon(12% 0,91% 0,100% 7%,100% 38%,98.5% 43%,98.5% 57%,100% 59%,100% 89%,86% 100%,7% 100%,0 95%,0 68%,1.8% 62%,1.8% 44%,0 41%,0 9%);
+}
+.card-ui.type-anomaly {
+  --frame: url('./frames/eclipse.svg');
+  --trim: #ff7462;
+  --cut: polygon(19% 0,81% 0,90% 2.4%,100% 10.5%,100% 89.4%,94% 96.6%,82.5% 100%,17.5% 100%,6% 96.6%,0 89.4%,0 10.5%,10% 2.4%);
+}
+.card-ui.type-legacy {
+  --frame: url('./frames/insignia.svg');
+  --trim: #ecc880;
+  --cut: polygon(7.5% 0,92.5% 0,100% 5.36%,100% 94.64%,92.5% 100%,7.5% 100%,0 94.64%,0 5.36%);
 }
 
-.card-ui.type-apex .apex-prism-frame {
+.card-ui.character-card-overhaul.edition-card {
+  --stat-bottom: 32px;
+  --stat-row: 43px;
+  --stat-gap: 5px;
+  clip-path: var(--cut) !important;
+  border: none !important;
+  background: #070709 !important;
+}
+.card-3d-wrapper:has(> .edition-card) > .card-edge { display: none; }
+.magic-scaler-inner:has(.edition-card) { box-shadow: none; }
+.edition-card .rating-corner::before { display: none; }
+.edition-card .rating-corner { top: 21px; right: 24px; }
+.type-anomaly .rating-corner { top: 35px; right: 30px; }
+.card-ui.edition-card .card-pennant { left: 36px; top: 10px; height: 58px; }
+.card-ui.type-apex .card-pennant { left: 58px; top: 14px; }
+.card-ui.type-anomaly .card-pennant { left: 44px; top: 19px; }
+
+.edition-frame, .edition-frame::after, .eclipse-ring, .edition-mark {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 2;
   pointer-events: none;
+  z-index: 3;
 }
-
-/* Keep the full-art signature above the archive's ownership label. */
-.card-art-only.type-apex .apex-fullart-wordmark {
-  position: absolute;
-  bottom: 10%;
-  inset-inline: 16%;
-  z-index: 4;
-  overflow: visible;
-  transform: rotate(-7deg);
-  pointer-events: none;
-  text-align: center;
-  isolation: isolate;
-  animation: apex-wordmark-enter 560ms cubic-bezier(.16, 1, .3, 1) both;
+.edition-frame { inset: 0; background: var(--frame) center / 100% 100% no-repeat; }
+.eclipse-ring {
+  width: 235px;
+  height: 235px;
+  left: 50%;
+  top: 1px;
+  transform: translateX(-50%);
+  background: url('./frames/eclipse-ring.svg') center / contain no-repeat;
+  mask-image: linear-gradient(black 32%, transparent 90%);
 }
-
-.card-art-only.type-apex .apex-fullart-wordmark span {
-  position: relative;
-  z-index: 1;
-  display: inline-block;
-  color: #ff319d;
-  font-family: var(--font-display), Impact, sans-serif;
-  font-size: clamp(30px, 4vw, 52px);
-  font-style: italic;
-  font-weight: 950;
-  line-height: .9;
-  letter-spacing: -.075em;
-  -webkit-text-stroke: .5px rgb(255 171 223 / 70%);
-  text-shadow: -2px 0 #48f4ff, 2px 3px #8d145e, 0 5px 12px rgb(0 0 0 / 90%), 0 0 20px rgb(255 40 158 / 65%);
-}
-
-.card-art-only.type-apex .apex-fullart-wordmark::before {
-  position: absolute;
-  z-index: 0;
-  top: 46%;
-  left: -8%;
-  width: 116%;
-  height: 2px;
-  content: '';
-  transform: skewX(-24deg);
-  background: linear-gradient(90deg, transparent, #ff279c 14%, #4af6ff 49%, #ff279c 82%, transparent);
-  box-shadow: 0 0 10px rgb(255 39 156 / 75%);
-}
-
-@keyframes apex-wordmark-enter {
-  from { opacity: 0; transform: translateY(8px) rotate(-7deg) scale(.9); }
-  to { opacity: 1; transform: translateY(0) rotate(-7deg) scale(1); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card-art-only.type-apex .apex-fullart-wordmark { animation: none; }
-}
-
-.character-card-overhaul.type-apex .card-name {
-  color: #e5ffff !important;
-  text-shadow: 0 2px 10px #000, 1px 0 9px rgb(81 230 232 / 35%) !important;
-}
-
-.character-card-overhaul.type-apex .apex-moment-panel {
-  position: absolute;
-  top: auto;
-  bottom: 190px;
-  left: 44px;
-  right: 16px;
-  z-index: 32;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  padding: 8px 8px 9px;
-  text-align: center;
-  pointer-events: none;
-  background: linear-gradient(110deg, transparent, rgb(5 12 20 / 83%) 14%, rgb(10 13 27 / 90%) 85%, transparent);
-  border-top: 1px solid rgb(91 236 228 / 65%);
-  border-bottom: 1px solid rgb(231 109 219 / 60%);
-}
-
-.apex-moment-panel__name {
-  color: #d3ffff;
-  font-family: var(--font-display), sans-serif;
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.1;
-  text-shadow: 0 1px 8px #000, 0 0 12px rgb(68 227 226 / 35%);
-}
-
-.apex-moment-panel__bonus {
-  color: #ffe198;
-  font-family: var(--font-display), sans-serif;
-  font-size: 25px;
-  font-weight: 700;
-  line-height: 1.05;
-  text-shadow: 0 1px 8px #000, 0 0 12px rgb(255 202 99 / 35%);
-}
-
-.card-art-only .apex-moment-panel { display: none !important; }
-
-.card-ui.character-card-overhaul.type-apex::after {
-  opacity: 0;
-  animation: none;
-  background: linear-gradient(115deg, transparent 28%, rgb(87 238 237 / 16%) 42%,
-    rgb(255 255 255 / 27%) 49%, rgb(237 102 221 / 19%) 56%, transparent 70%);
-  background-size: 260% 100%;
-  background-position: 100% 0;
-  transition: opacity 180ms ease;
-}
+.card-art-only .eclipse-ring { width: 294px; height: 294px; }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .card-3d-wrapper:hover .card-ui.character-card-overhaul.type-apex::after {
-    opacity: 1;
-    animation: apex-prism-sweep 1.25s ease-in-out infinite;
+  .edition-frame::after {
+    content: '';
+    inset: 0;
+    mask: var(--frame) center / 100% 100% no-repeat;
+    background: linear-gradient(109deg, transparent 40%, #dfffff50 48%, white 50%, #ffe2c642 52%, transparent 60%);
+    background-size: 220% 100%;
+    background-position: calc(100% - var(--x, 50%)) center;
+    opacity: 0;
+    transition: opacity .22s;
   }
-  .character-card-overhaul.type-apex .card-glare {
-    background: radial-gradient(ellipse at var(--x, 50%) var(--y, 50%),
-      rgb(123 255 247 / 24%), rgb(235 109 226 / 10%) 28%, transparent 58%);
-    mix-blend-mode: screen;
-  }
+  .card-3d-wrapper:hover .edition-frame::after { opacity: .8; }
+  .card-unowned .card-3d-wrapper:hover .edition-frame::after { opacity: 0; }
 }
 
-@keyframes apex-prism-sweep {
-  from { background-position: 100% 0; }
-  to { background-position: 0% 0; }
+.edition-card .card-stats { left: 22px; right: 22px; }
+.edition-card .card-header {
+  left: 26px;
+  right: 26px;
+  text-align: center;
 }
+.edition-card.has-aura .card-header { bottom: calc(var(--stat-area) + 56px); }
+.edition-card .edition-factions { margin: 0 auto 5px; }
+.edition-card .card-header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -26px -22px -12px;
+  background: linear-gradient(transparent, #03030692 32%, transparent);
+}
+.edition-factions::before, .edition-factions::after {
+  content: '';
+  width: 23px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--trim));
+}
+.edition-factions::after { transform: rotate(180deg); }
 
-@media (prefers-reduced-motion: reduce) {
-  .card-ui.character-card-overhaul.type-apex::after { animation: none !important; opacity: 0 !important; }
+.edition-card .edition-aura {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: calc(var(--stat-area) + 7px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  z-index: 21;
+  height: 38px;
+  padding: 0 10px;
+  background: linear-gradient(90deg,transparent,color-mix(in srgb,var(--trim) 12%,#050505) 34% 66%,transparent);
+  border-block: 1px solid color-mix(in srgb,var(--trim) 58%,transparent);
+  color: var(--trim);
+  font: 800 18px/1 var(--card-display);
+  white-space: nowrap;
 }
+.edition-aura span { color: #fffaef; }
+.edition-aura strong { margin-left: auto; font-size: 19px; }
+.edition-aura svg { flex: 0 0 18px; height: 18px; }
+
+.edition-card.card-art-only .card-header { bottom: 104px; }
+.edition-card.card-art-only .card-name.long-name { font-size: 34px !important; }
+.type-apex.card-art-only .card-header { left: 33px; bottom: 110px; text-align: left; }
+.type-apex.card-art-only .edition-factions { margin-left: 0; }
+.type-apex.card-art-only .edition-factions::before { display: none; }
+.card-unowned .edition-card.card-art-only .card-header { bottom: 127px; }
+.card-unowned .card-3d-wrapper:has(.edition-card.card-art-only)::after { bottom: 89px; color: white; }
+.card-unowned .card-3d-wrapper:has(.edition-card:not(.card-art-only))::after {
+  bottom: 4px;
+  color: white;
+  font-size: 12px;
+}
+.card-unowned .edition-card:not(.card-art-only) .edition-mark { display: none; }
+
+.edition-mark {
+  bottom: 4px;
+  inset-inline: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--trim);
+  font: 800 15px/1 var(--card-display);
+  letter-spacing: .22em;
+}
+.card-art-only .edition-mark { bottom: 0; height: 80px; padding-bottom: 6px; font-size: 33px; }
+.legacy-fullart-wordmark { background: url('./frames/insignia-base.svg') center / contain no-repeat; }
+.legacy-fullart-wordmark span, .anomaly-fullart-wordmark span {
+  color: transparent;
+  background: linear-gradient(#ffefc2,#b97c32 35%,#fff9d9 55%,#c08847 85%);
+  background-clip: text;
+}
+.anomaly-fullart-wordmark span {
+  background-image: linear-gradient(#ffc8ac,#ff684f 45%,#da3028 60%,#ff9b80);
+  letter-spacing: .14em;
+}
+.anomaly-fullart-wordmark::before, .anomaly-fullart-wordmark::after {
+  content: '';
+  position: absolute;
+  top: 31px;
+  left: 19px;
+  width: 70px;
+  height: 11px;
+  background: linear-gradient(150deg,#ff5636,#761407,#f3d9cd,#a82519);
+  clip-path: polygon(0 0,100% 65%,85% 100%,26% 82%);
+}
+.anomaly-fullart-wordmark::after { left: auto; right: 19px; transform: scaleX(-1); }
+.type-apex .edition-mark span {
+  width: 76px;
+  aspect-ratio: 148/26;
+  background: linear-gradient(170deg,#87f8ff,#fff 38%,#b4bcff 56%,#ffacec 78%,#fafbff);
+  mask: url('./frames/apex-mark.svg') center / contain no-repeat;
+  font-size: 0;
+  transform: skewX(-11deg);
+}
+.type-apex .apex-fullart-wordmark {
+  bottom: 16px;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 3px 1px #191533);
+}
+.type-apex .apex-fullart-wordmark span { width: 178px; }
+.apex-fullart-wordmark::before, .apex-fullart-wordmark::after {
+  position: absolute;
+  left: 18px;
+  top: 19px;
+  content: '';
+  width: 86px;
+  height: 32px;
+  background: linear-gradient(170deg,#b793ef,#fff,#74e2ff,#d594ff);
+  clip-path: polygon(0 80%,95% 0,42% 70%,90% 28%,40% 81%,0 100%,65% 58%);
+}
+.apex-fullart-wordmark::after { left: auto; right: 18px; transform: rotate(180deg); }
+
+/* Framing for artwork with very different portrait aspect ratios. */
+.card-ui.character-card-overhaul.card-art-only .card-photo-frame {
+  height: 100% !important;
+  mask-image: linear-gradient(black 44%,#000a 65%,#0002 87%,transparent) !important;
+}
+.character-card-overhaul.has-aura:not(.card-art-only) .card-photo-frame {
+  height: 73% !important;
+  mask-image: linear-gradient(black 42%,transparent 80%) !important;
+}
+.card-ui[data-card-id="149"] img { object-position: 24% top; }
+.card-ui[data-card-id="156"] img { object-position: center 30%; }
+.card-ui[data-card-id="103"] img { object-position: center 33%; }
+.card-ui.has-aura img { object-position: center top; }
+.card-ui[data-card-id="303"] img { object-position: center 34%; }
+.card-ui:is([data-card-id="302"], [data-card-id="306"]) img { object-position: center 41%; }
+.card-ui[data-card-id="104"] img { object-position: center 14%; }
+.card-ui.card-art-only[data-card-id="303"] img { object-position: center 29%; }
+.card-ui.card-art-only[data-card-id="302"] img { object-position: center 34%; }
+.card-ui.card-art-only[data-card-id="306"] img { object-position: center 78%; }
+.card-ui.card-art-only[data-card-id="97"] img { object-position: 14% top; }

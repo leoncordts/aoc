@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 80">
+  <defs>
+    <linearGradient id="gold" x2=".1" y2="1">
+      <stop stop-color="#613a13"/>
+      <stop offset=".25" stop-color="#fff3c3"/>
+      <stop offset=".5" stop-color="#71532c"/>
+      <stop offset=".75" stop-color="#fff6cb"/>
+      <stop offset="1" stop-color="#95632c"/>
+    </linearGradient>
+    <linearGradient id="inlay" href="#gold" x2="1" y2=".1"/>
+    <g id="wing">
+      <path d="M4 0 52 48 127 62 158 78H25L2 54Z" fill="#0b0a08" stroke="url(#gold)"/>
+      <path d="M6 9 68 72H137M6 14 63 72M6 19 58 72M6 24 53 72M6 29 48 72M6 34 43 72M6 39 38 72M6 44 33 72" fill="none" stroke="url(#inlay)"/>
+      <path d="M10 28 43 61 116 62 141 73 48 69Z" fill="url(#gold)"/>
+      <path d="M11 30 43 61 117 62 82 57 37 48Z" fill="url(#inlay)"/>
+      <path d="M11 8 35 32H89L114 22H180V79H157L131 64H65Z" fill="#090908" stroke="url(#inlay)"/>
+      <path d="M20 15 43 37H86L109 27 90 42H52L68 54 115 60 64 57Z" fill="url(#gold)"/>
+      <path d="M47 46 89 46 97 44 85 51 57 50Z" fill="url(#inlay)"/>
+      <path d="M150 71 132 62H92L72 58M180 74 162 65H146" fill="none" stroke="url(#gold)"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(360) scale(-1 1)"/>
+  <path d="M180 63 184 70 180 77 176 70Z" fill="url(#gold)"/>
+</svg>
