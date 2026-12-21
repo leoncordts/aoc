@@ -132,32 +132,8 @@ test('pausing the prologue retains the last completed clash', async ({ page }) =
   await page.goto('/');
   await quickStart(page);
   await page.locator('.arena-card-wrapper .card-stat').first().click();
-  await page.evaluate(() => {
-    window.__clashObservedPhases = [];
-    let previousPhase = null;
-    const recordPhase = () => {
-      const phase = document.querySelector('[aria-label="Clash-Ergebnis"]')?.getAttribute('data-clash-phase');
-      if (phase && phase !== previousPhase) {
-        window.__clashObservedPhases.push(phase);
-        previousPhase = phase;
-        if (phase === 'difference') {
-          const element = document.querySelector('.clash-step__comparison');
-          window.__clashComparisonVisible = Boolean(element?.getClientRects().length && getComputedStyle(element).visibility === 'visible');
-        }
-      }
-    };
-    new MutationObserver(recordPhase).observe(document.body, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-clash-phase'],
-    });
-  });
   await page.getByRole('button', { name: /ANGREIFEN/ }).click();
   const clashResult = page.getByRole('dialog', { name: 'Clash-Ergebnis' });
-  await expect(clashResult).toHaveAttribute('data-clash-phase', 'resolved', { timeout: 5_000 });
-  expect(await page.evaluate(() => window.__clashComparisonVisible)).toBe(true);
-  const phases = await page.evaluate(() => window.__clashObservedPhases);
-  expect(phases).toEqual(expect.arrayContaining(['launch', 'impact', 'difference', 'base', 'resolved']));
   await clashResult.getByRole('button', { name: 'WEITER', exact: true }).click();
   await expect(page.locator('.match-coach')).toContainText('Clash 2 von 3');
   await page.getByRole('button', { name: 'PAUSIEREN' }).click();

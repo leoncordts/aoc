@@ -326,10 +326,6 @@
   animation: match-clash-right 360ms cubic-bezier(.2,.8,.2,1) both;
 }
 
-.match-center-stage .clash-versus {
-  animation: match-versus-in 280ms 100ms cubic-bezier(.2,.8,.2,1) both;
-}
-
 @media (min-width: 769px) {
   body #root .aoc-editorial.view-match #game-ui.match-center-stage {
     overflow: hidden !important;
@@ -942,11 +938,6 @@
   to { opacity: 1; }
 }
 
-@keyframes match-versus-in {
-  from { opacity: 0; transform: scale(.85); }
-  to { opacity: 1; transform: scale(1); }
-}
-
 @keyframes match-impact-flash {
   0% { opacity: 0; }
   24% { opacity: .08; }
@@ -1166,8 +1157,8 @@
   font: 500 0.8rem/1.4 'IBM Plex Mono', monospace;
 }
 
-/* Minimal animated calculation, kept in the center of the original two-card Clash. */
-.match-center-stage .clash-versus--animated {
+/* Keep the result between the cards, even when the calculation is open. */
+.match-center-stage .clash-versus {
   --clash-advantage: var(--match-red);
   position: relative;
   display: flex;
@@ -1201,41 +1192,6 @@
 .match-center-stage .clash-action-label.is-attack { color: var(--match-red); }
 .match-center-stage .clash-action-label.is-defense { color: #78c4c0; }
 
-.match-center-stage .clash-step {
-  width: 100%;
-  animation: match-clash-step-in 220ms cubic-bezier(.2,.8,.2,1) both;
-}
-
-.match-center-stage .clash-step__label {
-  margin-bottom: 12px;
-  color: var(--match-muted);
-  font: 600 0.68rem/1 'IBM Plex Mono', monospace;
-  letter-spacing: 0.18em;
-}
-
-.match-center-stage .clash-step__comparison,
-.match-center-stage .clash-step__formula {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  white-space: nowrap;
-}
-
-.match-center-stage .clash-step__comparison {
-  font-size: clamp(1.35rem, 2.2vw, 2rem);
-  font-weight: 700;
-  line-height: 1.15;
-}
-
-.match-center-stage .clash-step__comparison svg,
-.match-center-stage .clash-step__formula svg {
-  width: 0.78em;
-  height: 0.78em;
-  flex: 0 0 auto;
-  stroke-width: 2.2;
-}
-
 .match-center-stage .clash-step__attack,
 .match-center-stage .clash-step__term--attacker {
   display: inline-flex;
@@ -1265,122 +1221,6 @@
   color: var(--clash-advantage);
 }
 
-.match-center-stage .clash-step__margin {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 9px;
-  margin-top: 12px;
-  color: var(--clash-advantage);
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.match-center-stage .clash-step__margin span {
-  color: var(--match-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-}
-
-.match-center-stage .clash-step__formula {
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: clamp(1rem, 1.35vw, 1.25rem);
-  line-height: 1.25;
-}
-
-.match-center-stage .clash-step__formula small {
-  align-self: center;
-  margin-left: -5px;
-  color: var(--match-muted);
-  font: 500 0.58rem/1 'IBM Plex Mono', monospace;
-  letter-spacing: 0.05em;
-}
-
-.match-center-stage .clash-step__formula strong {
-  color: var(--match-paper);
-  font-size: 1.35em;
-  font-weight: 800;
-}
-
-.match-center-stage .clash-resolution-screen[data-clash-phase='impact'] .clash-versus--animated::after {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--match-paper);
-  content: '';
-  animation: match-clash-impact 220ms ease-out both;
-}
-
-.match-center-stage .clash-flight-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 25;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.match-center-stage .clash-flight-value {
-  position: absolute;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 3px 4px;
-  background: #070706;
-  font: 800 clamp(1.5rem, 2.5vw, 2.2rem)/1 'IBM Plex Mono', monospace;
-  will-change: transform, opacity;
-}
-
-.match-center-stage .clash-flight-value svg {
-  width: 0.72em;
-  height: 0.72em;
-  stroke-width: 2.2;
-}
-
-.match-center-stage .clash-flight-value.is-attack { color: var(--match-red); }
-.match-center-stage .clash-flight-value.is-block { color: #78c4c0; }
-
-.match-center-stage .clash-flight-layer--launch .clash-flight-value {
-  animation: match-clash-value-fly 400ms cubic-bezier(.2,.8,.2,1) both;
-}
-
-.match-center-stage .clash-flight-layer--impact .clash-flight-value {
-  animation: match-clash-value-impact 220ms ease-out both;
-}
-
-.match-center-stage .clash-resolution-screen[data-clash-phase='launch'] [data-clash-value],
-.match-center-stage .clash-resolution-screen[data-clash-phase='impact'] [data-clash-value] {
-  opacity: 0 !important;
-}
-
-@keyframes match-clash-value-fly {
-  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  to { opacity: 1; transform: translate(calc(-50% + var(--clash-dx)), calc(-50% + var(--clash-dy))) scale(1.18); }
-}
-
-@keyframes match-clash-value-impact {
-  from {
-    opacity: 1;
-    transform: translate(calc(-50% + var(--clash-dx)), calc(-50% + var(--clash-dy))) scale(1.18);
-  }
-  to {
-    opacity: 0;
-    transform: translate(calc(-50% + var(--clash-dx)), calc(-50% + var(--clash-dy))) scale(.68);
-  }
-}
-
-@keyframes match-clash-impact {
-  from { opacity: 0; transform: rotate(45deg) scale(.25); }
-  45% { opacity: 1; }
-  to { opacity: 0; transform: rotate(45deg) scale(1.8); }
-}
-
-@keyframes match-clash-step-in {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 @keyframes match-clash-hp-pop {
   0% { opacity: 0; transform: translateY(5px) scale(.92); }
   22% { opacity: 1; transform: translateY(0) scale(1.06); }
@@ -1399,7 +1239,6 @@
   display: grid;
   justify-items: center;
   width: 100%;
-  animation: match-clash-step-in 220ms ease-out both;
 }
 
 .match-center-stage .clash-recap__vs {
@@ -1539,7 +1378,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .match-center-stage .clash-recap,
   .match-center-stage .clash-recap__vs,
   .match-center-stage .clash-recap__details,
   .match-center-stage .clash-recap__toggle,
@@ -1550,22 +1388,16 @@
 }
 
 @media (max-width: 768px) {
-  .match-center-stage .clash-versus--animated {
+  .match-center-stage .clash-versus {
     width: clamp(124px, 28vw, 180px);
     min-width: 124px;
     flex-basis: clamp(124px, 28vw, 180px);
   }
-  .match-center-stage .clash-step__comparison { gap: 3px; font-size: 1.05rem; }
-  .match-center-stage .clash-step__formula { gap: 3px; font-size: 0.78rem; }
-  .match-center-stage .clash-step__formula small { display: none; }
   .match-center-stage .clash-recap { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .match-center-stage .clash-flight-value,
-  .match-center-stage .clash-step,
-  .match-center-stage .clash-hp-damage-pop,
-  .match-center-stage .clash-versus--animated::after {
+  .match-center-stage .clash-resolution-screen .clash-hp-damage-pop {
     animation-duration: 1ms !important;
   }
 }

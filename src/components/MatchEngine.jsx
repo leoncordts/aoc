@@ -341,10 +341,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   const clashDataOpenRef = React.useRef(false);
   useEffect(() => { clashDataOpenRef.current = !!clashData; }, [clashData]);
   // SYS_SCANNER: Die Rundenzahl ist die stabile Quelle für "erster Clash".
-  const [clashAnim, setClashAnim] = useState(false);
-  const [clashPhase, setClashPhase] = useState('idle');
-  const [clashFloaters, setClashFloaters] = useState([]);
-  const clashStageRef = React.useRef(null);
+  const [coopImpactVisible, setCoopImpactVisible] = useState(false);
+  const showClashResult = !isCoop || coopImpactVisible;
   const [showCrisisIntro, setShowCrisisIntro] = useState(null);
   const [justDrawnIdx, setJustDrawnIdx] = useState(null);
   const [showEnemyDeck, setShowEnemyDeck] = useState(false); // NEU: Gegner Deck Modal
@@ -907,95 +905,31 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
   }, [pTurn, aHand, aEffHand, aEffDeck, aEffDiscard, activeCrisis, difficulty, aiMemory, isOnline, isCoop, aEP, lastAIAttackStat, aActiveFactions, pHP, aHP, initialAHP, resolvedMatchSeed]);
 
   useEffect(() => {
-    if (clashData && !showCrisisIntro) {
-      setClashAnim(false);
-      setClashFloaters([]);
+    if (!clashData || showCrisisIntro) return;
 
-      const maxDmg = Math.max(clashData.dmgP, clashData.dmgA);
-      const playClashImpact = () => {
-        if (clashData.dmgP > clashData.dmgA) {
-          playSound(maxDmg > 100 ? 'heavy_impact' : 'roundLose');
-        } else if (clashData.dmgA > clashData.dmgP) {
-          playSound(maxDmg > 100 ? 'heavy_impact' : 'win');
-        } else {
-          playSound('patt');
-        }
-      };
+    const playImpact = () => {
+      const { dmgP, dmgA } = clashData;
+      if (dmgP === dmgA) playSound('patt');
+      else if (Math.max(dmgP, dmgA) > 100) playSound('heavy_impact');
+      else playSound(dmgP > dmgA ? 'roundLose' : 'win');
+    };
 
-      if (isCoop) {
-        setClashPhase('resolved');
-        const timer = setTimeout(() => {
-          setClashAnim(true);
-          playClashImpact();
-        }, 150);
-        return () => clearTimeout(timer);
-      }
-
-      setClashPhase('launch');
-      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion) {
-        const timer = setTimeout(() => {
-          setClashPhase('resolved');
-          setClashAnim(true);
-          playClashImpact();
-        }, 160);
-        return () => clearTimeout(timer);
-      }
-
-      const breakdown = clashData.damageBreakdown;
-      const modifiers = [];
-      if (breakdown?.damage && breakdown.afterAllIn !== breakdown.baseDamage) modifiers.push('modifier-allin');
-      if (breakdown?.damage && breakdown.afterCrisis !== breakdown.afterAllIn) modifiers.push('modifier-crisis');
-      const phases = [
-        ['impact', 400],
-        ['difference', 250],
-        ['base', 820],
-        ...modifiers.map(phase => [phase, 740]),
-        ...(breakdown?.margin > 0 ? [['defense', 740]] : []),
-      ];
-      const timers = [];
-      let delay = 0;
-      phases.forEach(([phase, duration]) => {
-        delay += duration;
-        timers.push(setTimeout(() => {
-          setClashPhase(phase);
-          if (phase === 'impact') playClashImpact();
-        }, delay));
-      });
-      timers.push(setTimeout(() => {
-        setClashPhase('resolved');
-        setClashAnim(true);
-      }, delay + 780));
-
-      return () => timers.forEach(clearTimeout);
-    } else {
-      setClashAnim(false);
-      setClashPhase('idle');
-      setClashFloaters([]);
+    if (!isCoop) {
+      playImpact();
+      return;
     }
+
+    // Only the separate co-op layout staggers the team's HP feedback.
+    const timer = setTimeout(() => {
+      setCoopImpactVisible(true);
+      playImpact();
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      setCoopImpactVisible(false);
+    };
   }, [clashData, showCrisisIntro, isCoop]);
 
-  useEffect(() => {
-    if (clashPhase !== 'launch' || isCoop) return undefined;
-    const frame = window.requestAnimationFrame(() => {
-      const stage = clashStageRef.current;
-      if (!stage) return;
-      const stageRect = stage.getBoundingClientRect();
-      const impactOffset = stageRect.width >= 700 ? 20 : 10;
-      const targetY = stageRect.height / 2;
-      const next = ['player', 'enemy'].flatMap(side => {
-        const value = stage.querySelector(`[data-clash-side="${side}"] [data-clash-value]`);
-        if (!value) return [];
-        const rect = value.getBoundingClientRect();
-        const x = rect.left + rect.width / 2 - stageRect.left;
-        const y = rect.top + rect.height / 2 - stageRect.top;
-        const targetX = (stageRect.width / 2) + (side === 'player' ? -impactOffset : impactOffset);
-        return [{ side, x, y, dx: targetX - x, dy: targetY - y }];
-      });
-      setClashFloaters(next);
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [clashPhase, clashData, isCoop]);
   const handleStatClick = (statKey) => {
     if (!pTurn || waiting) return; // SPERRE: Nichts ändern, während man wartet!
     if (statKey === lastAttackStat || isCrisisStatLocked(activeCrisis, statKey)) return;
@@ -3157,8 +3091,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
       {clashData && !showCrisisIntro && (
         <div
-          className={`clash-resolution-screen ${clashAnim ? 'is-resolving' : ''}`}
-          data-clash-phase={clashPhase}
+          className={`clash-resolution-screen ${isCoop && coopImpactVisible ? 'is-resolving' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label="Clash-Ergebnis"
@@ -3224,7 +3157,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     {isCoop ? 'TEAM HP' : 'DU'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    {clashAnim && playerHpLost > 0 && (
+                    {showClashResult && playerHpLost > 0 && (
                       <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
                         -{playerHpLost}
                       </span>
@@ -3234,7 +3167,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                       textShadow: `0 0 20px ${isCoop ? 'var(--ep)' : 'var(--win)'}`,
                       letterSpacing: '2px', lineHeight: '1'
                     }}>
-                      {Math.floor(clashAnim ? clashData.newPHP : clashData.oldPHP)}
+                      {Math.floor(showClashResult ? clashData.newPHP : clashData.oldPHP)}
                     </b>
                   </div>
                 </div>
@@ -3242,21 +3175,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   <div style={{ display: 'flex', height: '100%', width: `${(clashData.oldPHP / initialPHP) * 100}%`, transition: 'width 0.25s linear' }}>
                     <div className="clash-hp-fill clash-hp-fill--player" style={{
                       height: '100%',
-                      width: `${(clashAnim ? clashData.newPHP : clashData.oldPHP) / Math.max(1, clashData.oldPHP) * 100}%`,
+                      width: `${(showClashResult ? clashData.newPHP : clashData.oldPHP) / Math.max(1, clashData.oldPHP) * 100}%`,
                       background: isCoop ? 'var(--ep)' : 'var(--win)',
                       boxShadow: `0 0 15px ${isCoop ? 'var(--ep)' : 'var(--win)'}, inset 0 0 10px rgba(255,255,255,0.5)`,
                       transition: 'width 0.25s linear',
                     }}/>
                     <div className="clash-hp-damage" style={{
                       height: '100%',
-                      width: `${(clashAnim ? clashData.dmgP : 0) / Math.max(1, clashData.oldPHP) * 100}%`,
+                      width: `${(showClashResult ? clashData.dmgP : 0) / Math.max(1, clashData.oldPHP) * 100}%`,
                       background: 'var(--lose)',
                       transition: 'width 0.25s linear',
                     }}/>
                     {isCoop && clashData.partners?.map((p, idx) => (
                       <div key={`php-${idx}`} style={{
                         height: '100%',
-                        width: `${(clashAnim ? (p.dmgP || 0) : 0) / Math.max(1, clashData.oldPHP) * 100}%`,
+                        width: `${(showClashResult ? (p.dmgP || 0) : 0) / Math.max(1, clashData.oldPHP) * 100}%`,
                         background: idx === 0 ? '#bc13fe' : '#ffd700',
                         transition: 'width 0.25s linear',
                       }}/>
@@ -3264,7 +3197,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </div>
                 </div>
                 {/* Co-Op Schadensaufschlüsselung (Multiplayer) */}
-                {isCoop && clashAnim && (clashData.dmgP > 0 || clashData.partners?.some(p => p.dmgP > 0)) && (
+                {isCoop && showClashResult && (clashData.dmgP > 0 || clashData.partners?.some(p => p.dmgP > 0)) && (
                   <div style={{ display: 'flex', gap: '15px', marginTop: '10px' }}>
                     {clashData.dmgP > 0 && (
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
@@ -3294,13 +3227,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     {isCoop ? 'BOSS HP' : 'GEGNER'}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                    {clashAnim && enemyHpLost > 0 && (
+                    {showClashResult && enemyHpLost > 0 && (
                       <span className="mono clash-hp-damage-pop" style={{ fontSize: '1.4rem', color: 'var(--match-red)', background: 'rgba(235,75,68,0.12)', padding: '2px 10px', borderRadius: '4px', border: '1px solid var(--match-red)', fontWeight: 900, textShadow: 'none' }}>
                         -{enemyHpLost}
                       </span>
                     )}
                     <b className="mono clash-hp-value clash-hp-value--enemy" style={{ fontSize: '2rem', color: 'var(--lose)', textShadow: '0 0 20px var(--lose)', letterSpacing: '2px', lineHeight: '1' }}>
-                      {Math.floor(clashAnim ? clashData.newAHP : clashData.oldAHP)}
+                      {Math.floor(showClashResult ? clashData.newAHP : clashData.oldAHP)}
                     </b>
                   </div>
                 </div>
@@ -3308,21 +3241,21 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   <div style={{ display: 'flex', height: '100%', width: `${(clashData.oldAHP / initialAHP) * 100}%`, transition: 'width 0.25s linear' }}>
                     <div className="clash-hp-fill clash-hp-fill--enemy" style={{
                       height: '100%',
-                      width: `${(clashAnim ? clashData.newAHP : clashData.oldAHP) / Math.max(1, clashData.oldAHP) * 100}%`,
+                      width: `${(showClashResult ? clashData.newAHP : clashData.oldAHP) / Math.max(1, clashData.oldAHP) * 100}%`,
                       background: 'var(--lose)',
                       boxShadow: '0 0 15px var(--lose), inset 0 0 10px rgba(255,255,255,0.5)',
                       transition: 'width 0.25s linear',
                     }}/>
                     <div className="clash-hp-damage clash-hp-damage--enemy" style={{
                       height: '100%',
-                      width: `${(clashAnim ? clashData.dmgA : 0) / Math.max(1, clashData.oldAHP) * 100}%`,
+                      width: `${(showClashResult ? clashData.dmgA : 0) / Math.max(1, clashData.oldAHP) * 100}%`,
                       background: 'var(--win)',
                       transition: 'width 0.25s linear',
                     }}/>
                     {isCoop && clashData.partners?.map((p, idx) => (
                       <div key={`ahp-${idx}`} style={{
                         height: '100%',
-                        width: `${(clashAnim ? (p.dmgA || 0) : 0) / Math.max(1, clashData.oldAHP) * 100}%`,
+                        width: `${(showClashResult ? (p.dmgA || 0) : 0) / Math.max(1, clashData.oldAHP) * 100}%`,
                         background: idx === 0 ? '#bc13fe' : '#ffd700',
                         transition: 'width 0.25s linear',
                       }}/>
@@ -3330,7 +3263,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </div>
                 </div>
                 {/* Co-Op Boss-Schadensaufschlüsselung (Multiplayer) */}
-                {isCoop && clashAnim && (clashData.dmgA > 0 || clashData.partners?.some(p => p.dmgA > 0)) && (
+                {isCoop && showClashResult && (clashData.dmgA > 0 || clashData.partners?.some(p => p.dmgA > 0)) && (
                   <div style={{ display: 'flex', gap: '15px', marginTop: '10px', justifyContent: 'flex-end' }}>
                     {clashData.dmgA > 0 && (
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
@@ -3364,36 +3297,12 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
           </div>
 
           {/* ── KARTEN — DUAL CLASH ODER SINGLE CLASH ── */}
-          <div ref={clashStageRef} className="clash-stage" style={{
+          <div className="clash-stage" style={{
             flex: 1, display: 'flex', alignItems: 'center',
             maxHeight: '75vh',
             justifyContent: 'center', gap: isMobile ? '10px' : (isCoop ? '0vw' : '8vw'),
             padding: isMobile ? '10px 0' : '40px 0', position: 'relative', minHeight: 0, width: '100%'
           }}>
-            {!isCoop && ['launch', 'impact'].includes(clashPhase) && clashFloaters.length === 2 && (
-              <div className={`clash-flight-layer clash-flight-layer--${clashPhase}`} aria-hidden="true">
-                {clashFloaters.map(floater => {
-                  const playerValue = floater.side === 'player';
-                  const isAttacker = !['BLOCK', 'KONTER'].includes(playerValue ? clashData.pAct : clashData.aAct);
-                  const value = playerValue ? clashData.pV : clashData.aV;
-                  const Icon = isAttacker ? Sword : Shield;
-                  return (
-                    <span
-                      key={floater.side}
-                      className={`clash-flight-value ${isAttacker ? 'is-attack' : 'is-block'}`}
-                      style={{
-                        left: floater.x,
-                        top: floater.y,
-                        '--clash-dx': `${floater.dx}px`,
-                        '--clash-dy': `${floater.dy}px`,
-                      }}
-                    >
-                      <Icon aria-hidden="true" />{value}
-                    </span>
-                  );
-                })}
-              </div>
-            )}
             {isCoop && clashData.partners ? (
               // 3-PLAYER UNIFIED SPLIT SCREEN (CO-OP)
               <div style={{ display: 'flex', width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center', gap: '2vw', overflowX: 'auto', padding: '0 2vw' }}>
@@ -3417,7 +3326,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     <div style={{ position: 'relative', flexShrink: 0, width: '360px', height: '504px', zIndex: localWins ? 10 : 1, transform: localIsLoser ? `scale(${clashData.partners.length > 1 ? 0.38 : 0.48})` : `scale(${clashData.partners.length > 1 ? 0.45 : 0.55})`, transformOrigin: 'center right', filter: localIsLoser ? 'grayscale(75%) opacity(0.5)' : 'none', transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
                       <div style={{ position: 'absolute', top: '-28px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: '#000', color: 'var(--ep)', padding: '5px 20px', border: `2px solid ${localWins ? 'var(--win)' : '#555'}`, fontWeight: 900, fontSize: '1rem', letterSpacing: '2px', boxShadow: localWins ? '0 0 14px rgba(0,229,255,0.4)' : 'none', whiteSpace: 'nowrap' }}>{clashData.pAct}</div>
                       <Card card={clashData.pc} context="game" isPlayerTurn={pTurn} activeFactions={clashData.pActiveFactions || pActiveFactions} apexBuffs={clashData.pApexBuffs || pApexBuffs} activeEffect={clashData.pEffObj} activeCrisis={activeCrisis} curCategory={clashData.categoryKey} />
-                      {clashAnim && clashData.dmgP > 0 && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgP}</div>}
+                      {showClashResult && clashData.dmgP > 0 && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgP}</div>}
                     </div>
 
                     {/* VS Stats (Du) */}
@@ -3431,7 +3340,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                     <div style={{ position: 'relative', flexShrink: 0, width: '360px', height: '504px', zIndex: remoteWins ? 10 : 1, transform: remoteIsLoser ? `scale(${clashData.partners.length > 1 ? 0.38 : 0.48})` : `scale(${clashData.partners.length > 1 ? 0.45 : 0.55})`, transformOrigin: 'center left', filter: remoteIsLoser ? 'grayscale(75%) opacity(0.5)' : 'none', transition: 'all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }}>
                       <div style={{ position: 'absolute', top: '-28px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: '#000', color: 'var(--ep)', padding: '5px 20px', border: `2px solid ${remoteWins ? 'var(--lose)' : '#555'}`, fontWeight: 900, fontSize: '1rem', letterSpacing: '2px', boxShadow: remoteWins ? '0 0 14px rgba(255,0,50,0.4)' : 'none', whiteSpace: 'nowrap' }}>{clashData.aAct}</div>
                       <Card card={clashData.ac} context="game" isPlayerTurn={!pTurn} activeFactions={clashData.aActiveFactions || aActiveFactions} apexBuffs={clashData.aApexBuffs || aApexBuffs} activeEffect={clashData.aEffObj} activeCrisis={activeCrisis} curCategory={clashData.categoryKey} />
-                      {clashAnim && clashData.dmgA > 0 && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
+                      {showClashResult && clashData.dmgA > 0 && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--win)', fontWeight: 900, textShadow: '0 0 40px rgba(0,229,255,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{clashData.dmgA}</div>}
                     </div>
                   </div>
                 </div>
@@ -3465,7 +3374,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                          ) : (
                            <div style={{ width: '100%', height: '100%', background: 'rgba(0,0,0,0.5)', border: '2px dashed #555', borderRadius: '16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}><span style={{ color: '#555', fontSize: '4rem' }}>?</span></div>
                          )}
-                         {clashAnim && (partner.dmgA > 0) && <div className="dmg-popup show" style={{ fontSize: '8rem', color: pColor, fontWeight: 900, textShadow: `0 0 40px ${pColor}, 0 0 10px #000`, position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{partner.dmgA}</div>}
+                         {showClashResult && (partner.dmgA > 0) && <div className="dmg-popup show" style={{ fontSize: '8rem', color: pColor, fontWeight: 900, textShadow: `0 0 40px ${pColor}, 0 0 10px #000`, position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{partner.dmgA}</div>}
                        </div>
                        
                        {/* VS */}
@@ -3480,7 +3389,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                          <div className="mono" style={{ position: 'absolute', top: '-55px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, color: pColor, fontSize: '0.75rem', fontWeight: 'bold', letterSpacing: '3px', background: `${pColor}1A`, padding: '2px 8px', borderRadius: '4px', border: `1px solid ${pColor}`, whiteSpace: 'nowrap', boxShadow: `0 0 10px ${pColor}44` }}>[ MATE ASSET ]</div>
                          <div style={{ position: 'absolute', top: '-28px', left: '50%', transform: 'translateX(-50%)', zIndex: 30, background: '#000', color: 'var(--ep)', padding: '5px 20px', border: `2px solid ${(partner.v >= partner.aiV) ? pColor : '#555'}`, fontWeight: 900, fontSize: '1rem', letterSpacing: '2px', boxShadow: (partner.v >= partner.aiV) ? `0 0 14px ${pColor}88` : 'none', whiteSpace: 'nowrap' }}>{partner.act}</div>
                          <Card card={partner.card} context="game" isPlayerTurn={true} activeFactions={partner.activeFactions || []} apexBuffs={partner.apexBuffs || {}} activeEffect={partner.effObj} activeCrisis={activeCrisis} curCategory={partner.k} />
-                         {clashAnim && (partner.dmgP > 0) && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{partner.dmgP}</div>}
+                         {showClashResult && (partner.dmgP > 0) && <div className="dmg-popup show" style={{ fontSize: '8rem', color: 'var(--lose)', fontWeight: 900, textShadow: '0 0 40px rgba(255,0,50,0.8), 0 0 10px #000', position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 40 }}>-{partner.dmgP}</div>}
                        </div>
                     </div>
                   </div>
@@ -3528,108 +3437,26 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   />
                 </div>
 
-                {(() => {
-                  const damageBreakdown = clashData.damageBreakdown;
-                  const defense = [clashData.pAct, clashData.aAct].includes('KONTER') ? 'Konter' : 'Block';
-                  const baseRow = damageBreakdown?.rows?.find(row => row.key === 'base');
-                  const modifierRow = clashPhase === 'modifier-allin'
-                    ? damageBreakdown?.rows?.find(row => row.key === 'allin')
-                    : clashPhase === 'modifier-crisis'
-                      ? damageBreakdown?.rows?.find(row => row.key === 'crisis')
-                      : null;
-                  const defenseRow = damageBreakdown?.rows?.find(row => row.key === 'defense');
-                  const currentModifier = modifierRow?.parts?.find(part => part.tone === 'modifier')?.value;
-                  const currentModifierLabel = clashPhase === 'modifier-allin' ? 'ALL-IN' : 'KRISE';
-                  const showDifference = clashPhase === 'difference' && damageBreakdown;
-                  const showBase = clashPhase === 'base';
-                  const showModifier = Boolean(modifierRow);
-                  const showDefense = clashPhase === 'defense' && damageBreakdown?.margin > 0;
-                  const showStep = showDifference || showBase || showModifier || showDefense;
-
-                  return (
-                    <div className={`clash-versus clash-versus--animated ${showStep ? 'has-step' : ''}`} data-margin={Math.sign(damageBreakdown?.margin ?? 0)} aria-live="polite" aria-atomic="true">
-                      {clashPhase === 'resolved' && !isCoop && (
-                        <ClashRecap clash={clashData} defense={defense} hpLost={playerHpLost || enemyHpLost} />
-                      )}
-                      {showDifference && (
-                        <div className="clash-step clash-step--difference">
-                          <div className="clash-step__label">WERTUNG</div>
-                          <div className="clash-step__comparison mono">
-                            <span className="clash-step__attack">{damageBreakdown.attacker}<Sword aria-hidden="true" /></span>
-                            <span className="clash-step__operator">−</span>
-                            <span className="clash-step__block">{damageBreakdown.defender}<Shield aria-hidden="true" /></span>
-                          </div>
-                          <div className="clash-step__margin mono">
-                            {damageBreakdown.margin > 0 ? '+' : ''}{damageBreakdown.margin}
-                            <span>{damageBreakdown.margin === 0 ? 'GLEICHSTAND' : damageBreakdown.margin > 0 ? 'ANGRIFFSVORTEIL' : 'ABWEHRVORTEIL'}</span>
-                          </div>
-                        </div>
-                      )}
-
-                      {showBase && baseRow && !damageBreakdown.damage && (
-                        <div className="clash-step">
-                          <div className="clash-step__label">{damageBreakdown.margin === 0 ? 'GLEICHSTAND' : 'BLOCK HÄLT'}</div>
-                          <div className="clash-step__formula mono"><strong>0 HP</strong></div>
-                        </div>
-                      )}
-                      {showBase && baseRow && damageBreakdown.damage > 0 && (
-                        <div className="clash-step clash-step--base">
-                          <div className="clash-step__label">GRUNDSCHADEN</div>
-                          <div className="clash-step__formula mono">
-                            {baseRow.parts.length === 3 ? (
-                              <>
-                                <span>{baseRow.parts[0]?.value}</span>
-                                <small>BASIS</small>
-                                <span className="clash-step__operator">+</span>
-                                <span className="clash-step__term--advantage">{damageBreakdown.gap}</span>
-                                <small>VORTEIL</small>
-                              </>
-                            ) : baseRow.parts.map((part, index) => (
-                              <span className={`clash-step__term clash-step__term--${part.tone}`} key={`${part.value}-${index}`}>{part.value}</span>
-                            ))}
-                            <span className="clash-step__operator">=</span>
-                            <strong>{baseRow.result}</strong>
-                          </div>
-                        </div>
-                      )}
-
-                      {showModifier && modifierRow && (
-                        <div className="clash-step clash-step--modifier">
-                          <div className="clash-step__label">{currentModifierLabel}</div>
-                          <div className="clash-step__formula mono">
-                            <span>{modifierRow.parts[0]?.value}</span>
-                            <span className="clash-step__operator">×</span>
-                            <span>{currentModifier}</span>
-                            <span className="clash-step__operator">=</span>
-                            <strong>{modifierRow.result}</strong>
-                          </div>
-                        </div>
-                      )}
-
-                      {showDefense && (
-                        <div className="clash-step clash-step--defense">
-                          <div className="clash-step__label">{defense.toUpperCase()}</div>
-                          <div className="clash-step__formula mono">
-                            <span>{damageBreakdown.afterCrisis}</span>
-                            <span className="clash-step__operator">−</span>
-                            <span className="clash-step__block"><Shield aria-hidden="true" />{defenseRow?.parts?.[2]?.value || '10'}</span>
-                            <span className="clash-step__operator">=</span>
-                            <strong>{defenseRow?.result}</strong>
-                          </div>
-                        </div>
-                      )}
-                      {phoneRun && clashPhase === 'resolved' && (
-                        <div className="phone-clash-score">
-                          <strong>Du {clashData.pV} · Gegner {clashData.aV}</strong>
-                          <span>{[
-                            clashData.dmgP > 0 && `Du verlierst ${clashData.dmgP} HP`,
-                            clashData.dmgA > 0 && `Gegner verliert ${clashData.dmgA} HP`,
-                          ].filter(Boolean).join(' · ') || 'Kein Schaden'}</span>
-                        </div>
-                      )}
+                <div
+                  className={phoneRun ? 'clash-versus clash-versus--animated' : 'clash-versus'}
+                  data-margin={Math.sign(clashData.damageBreakdown?.margin ?? 0)}
+                >
+                  {phoneRun ? (
+                    <div className="phone-clash-score">
+                      <strong>Du {clashData.pV} · Gegner {clashData.aV}</strong>
+                      <span>{[
+                        clashData.dmgP > 0 && `Du verlierst ${clashData.dmgP} HP`,
+                        clashData.dmgA > 0 && `Gegner verliert ${clashData.dmgA} HP`,
+                      ].filter(Boolean).join(' · ') || 'Kein Schaden'}</span>
                     </div>
-                  );
-                })()}
+                  ) : !isCoop && (
+                    <ClashRecap
+                      clash={clashData}
+                      defense={[clashData.pAct, clashData.aAct].includes('KONTER') ? 'Konter' : 'Block'}
+                      hpLost={playerHpLost || enemyHpLost}
+                    />
+                  )}
+                </div>
 
                 <div className="clash-card clash-card--enemy" style={{
                     position: 'relative', flexShrink: 0,
@@ -3713,8 +3540,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             {!isCoop && (
               <button
                 className="clash-footer-button clash-footer-button--continue"
-                disabled={!clashAnim || myClashConfirmed}
-                aria-busy={!clashAnim}
+                disabled={myClashConfirmed}
                 onClick={!myClashConfirmed ? confirmClash : undefined}
                 style={{
                   position: 'relative', overflow: 'hidden',
