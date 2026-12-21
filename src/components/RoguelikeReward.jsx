@@ -38,7 +38,9 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   const hpPct = Math.max(0, Math.min(100, (hpUpdate.next / Math.max(1, hpUpdate.max)) * 100));
   const healPct = Math.max(0, Math.min(hpPct, ((hpUpdate.winHeal || 0) / Math.max(1, hpUpdate.max)) * 100));
   const eliteCard = loot.eliteUpgrade
-    ? (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
+    ? loot.eliteUpgrade.slot
+      ? roguelikeRun?.runDeck?.[loot.eliteUpgrade.slot]?.[loot.eliteUpgrade.index]
+      : (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
     : null;
 
   useEffect(() => {
@@ -94,7 +96,7 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
             <span className="reward-summary__bonus-kicker">Elite-Bonus</span>
             <strong>{loot.eliteUpgrade.name}</strong>
             <span className="reward-summary__bonus-level">Level {loot.eliteUpgrade.level - 1} → {loot.eliteUpgrade.level}</span>
-            <p>Deine stärkste Karte steigt ein Level: alle Werte +2.</p>
+            <p>Eine zufällige Karte aus deiner Hand steigt ein Level.</p>
           </div>
         </section>
       )}

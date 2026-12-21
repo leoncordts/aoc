@@ -1982,15 +1982,26 @@ export default function App() {
     const winHeal = getRogueWinHeal({ currentHP: safeHP, maxHP: roguelikeRun.maxHP });
     const healedHP = Math.max(0, safeHP) + winHeal;
 
-    // Elite-Bonus: Die stärkste Karte steigt ein Level
+    // Elite-Bonus: Eine zufällige Karte aus der Run-Hand steigt ein Level.
     let eliteUpgrade = null;
-    const runDeckAfter = { ...roguelikeRun.runDeck, chars: [...(roguelikeRun.runDeck?.chars || [])] };
+    const runDeckAfter = {
+      ...roguelikeRun.runDeck,
+      chars: [...(roguelikeRun.runDeck?.chars || [])],
+      effs: [...(roguelikeRun.runDeck?.effs || [])],
+    };
     if (roguelikeMatchData?.node?.type === 'elite') {
-      const upgradeIdx = getEliteUpgradeIndex(runDeckAfter.chars);
+      const eliteUpgradeRandom = createSeededRandom(roguelikeRun.seed, currentSector, node, 'elite-upgrade');
+      const handTargets = [
+        ...runDeckAfter.chars.map((card, index) => ({ slot: 'chars', index, card })),
+        ...runDeckAfter.effs.map((card, index) => ({ slot: 'effs', index, card })),
+      ];
+      const upgradeIdx = getEliteUpgradeIndex(handTargets.map(target => target.card), eliteUpgradeRandom);
       if (upgradeIdx > -1) {
-        const card = runDeckAfter.chars[upgradeIdx];
-        runDeckAfter.chars[upgradeIdx] = { ...card, level: (card.level || 1) + 1 };
-        eliteUpgrade = { name: card.name, level: (card.level || 1) + 1 };
+        const target = handTargets[upgradeIdx];
+        const { card } = target;
+        const level = (card.level || 1) + 1;
+        runDeckAfter[target.slot][target.index] = { ...card, level };
+        eliteUpgrade = { name: card.name, level, slot: target.slot, index: target.index };
       }
     }
 

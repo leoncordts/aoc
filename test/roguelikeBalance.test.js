@@ -33,14 +33,18 @@ test('a win heals 10 % of max HP, never above max and never a dead player', () =
   assert.equal(getRogueWinHeal({ currentHP: 0, maxHP: 500 }), 0);
 });
 
-test('elite bonus upgrades the strongest non-avatar card', () => {
+test('elite bonus randomly upgrades an eligible hand card and excludes the avatar', () => {
   const chars = [
     { id: 'avatar', name: 'ME', stats: { tech: 99, capital: 99, influence: 99, intrigue: 99, sabotage: 99, force: 99 } },
     { name: 'Weak', stats: { tech: 30, capital: 30, influence: 30, intrigue: 30, sabotage: 30, force: 30 } },
+    { type: 'effect', name: 'Tactic', buff: 3 },
     { name: 'Strong', stats: { tech: 90, capital: 80, influence: 70, intrigue: 20, sabotage: 20, force: 20 } },
   ];
-  assert.equal(getEliteUpgradeIndex(chars), 2);
+  assert.equal(getEliteUpgradeIndex(chars, () => 0), 1);
+  assert.equal(getEliteUpgradeIndex(chars, () => 0.5), 2);
+  assert.equal(getEliteUpgradeIndex(chars, () => 0.99), 3);
   assert.equal(getEliteUpgradeIndex([chars[0]]), -1);
+  assert.equal(getEliteUpgradeIndex([]), -1);
 });
 
 test('draft upgrade chance is 30 %', () => {
