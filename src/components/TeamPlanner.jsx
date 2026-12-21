@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, Crosshair, Filter, LockKeyhole, Plus, Search, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CircuitBoard, Crosshair, Filter, LockKeyhole, Pencil, Plus, Search, Users, X } from 'lucide-react';
+import TeamLibraryView from './TeamLibraryView';
 import cardsData from '../data/cards.json';
 import { getFactionBuffs, getTacticStat, hasEffectSynergy } from '../logic/combatEngine.js';
 import { getCardImageName } from '../logic/imageNames.js';
@@ -10,7 +11,7 @@ import { getFactionIcon, getFactionColor } from './Card';
 import { useFocusTrap } from '../hooks/useFocusTrap.js';
 import {
   TEAM_CHARACTER_SLOTS, TEAM_TACTIC_SLOTS, createDefaultTeamPlan, getTeamPlanCardKey,
-  isShadowAgentCard, loadTeamPlan, loadTeamPlanPresets, saveTeamPlan, saveTeamPlanPresets,
+  activeTeamPlan, isShadowAgentCard, loadTeamLibrary, saveTeamLibrary, TEAM_LIBRARY_KEY,
 } from '../logic/teamPlan.js';
 import './TeamPlanner.css';
 
@@ -125,24 +126,38 @@ function factionProgress(cards, augments) {
 
 export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
   const avatar = avatarCard || run?.runDeck?.chars?.find(card => isShadowAgentCard(card));
-  const [plan, setPlan] = useState(() => loadTeamPlan(run, avatar));
-  const [presets, setPresets] = useState(loadTeamPlanPresets);
-  const [presetId, setPresetId] = useState('');
-  const [presetName, setPresetName] = useState('');
+  const [library, setLibrary] = useState(() => loadTeamLibrary(run, avatar));
+  const [editingId, setEditingId] = useState(null);
+  const plan = library.teams.find(item => item.id === editingId);
+  const activeId = library.activeByRun[run.seed];
   const [notice, setNotice] = useState('');
   const [pending, setPending] = useState('');
   const [tab, setTab] = useState('agents');
   const [faction, setFaction] = useState('');
   const [view, setView] = useState('team');
   const dialog = useFocusTrap(true, onClose);
+  const heading = useRef(null);
+  useEffect(() => { heading.current?.focus(); }, [editingId]);
+  useEffect(() => {
+    function sync(event) {
+      if (event.key !== TEAM_LIBRARY_KEY) return;
+      const current = loadTeamLibrary(run, avatar);
+      setLibrary(current);
+      onSaved?.(activeTeamPlan(current, run.seed));
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [run, avatar, onSaved]);
   useEffect(() => {
     const before = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = before; };
   }, []);
 
+  const runCharacters = run.runDeck?.chars;
+  const runTactics = run.runDeck?.effs;
   const catalog = useMemo(() => {
-    const runCards = [...(run?.runDeck?.chars || []), ...(run?.runDeck?.effs || [])].filter(Boolean);
+    const runCards = [...(runCharacters || []), ...(runTactics || [])].filter(Boolean);
     const inRun = new Set(runCards.map(getTeamPlanCardKey));
     const entries = new Map();
     for (const card of [...cardsData.characters, ...cardsData.effects, ...runCards]) {
@@ -153,20 +168,62 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
         search: [cardName(card), card.name, card.title, ...factions].join(' ').toLocaleLowerCase() });
     }
     return [...entries.values()];
-  }, [run?.runDeck, avatar]);
+  }, [runCharacters, runTactics, avatar]);
   const byKey = useMemo(() => new Map(catalog.map(entry => [entry.key, entry])), [catalog]);
-  const characters = plan.characterKeys.map(key => byKey.get(key)?.card).filter(Boolean);
+  const characters = (plan?.characterKeys || []).map(key => byKey.get(key)?.card).filter(Boolean);
   const team = [avatar, ...characters].filter(Boolean);
   const traits = factionProgress(team, run?.augments);
-  const tactics = plan.tacticKeys.map(key => byKey.get(key)?.card).filter(Boolean);
+  const tactics = (plan?.tacticKeys || []).map(key => byKey.get(key)?.card).filter(Boolean);
   const linked = tactics.filter(tactic => team.some(card => hasEffectSynergy(tactic, card))).length;
 
-  function persist(next) {
+  function commit(change) {
+    const current = loadTeamLibrary(run, avatar);
+    const next = change(current);
+    if (!saveTeamLibrary(next)) {
+      setNotice('Der Browser konnte die Änderung nicht speichern.');
+      return false;
+    }
+    setLibrary(next);
+    onSaved?.(activeTeamPlan(next, run.seed));
+    setNotice('');
+    return true;
+  }
+  function updateTeam(id, changes) {
+    return commit(current => ({
+      ...current, teams: current.teams.map(item => item.id === id ? { ...item, ...changes } : item),
+    }));
+  }
+  function openTeam(id) {
+    updateTeam(id, { updatedAt: Date.now() });
+    setEditingId(id);
+    setTab('agents'); setFaction(''); setView('team'); setPending('');
+  }
+  function createTeam(roster = {}, baseName = 'Neues Team') {
+    let name = baseName;
+    for (let suffix = 2; library.teams.some(team => team.name === name); suffix++) {
+      name = baseName.slice(0, 38 - String(suffix).length) + ' ' + suffix;
+    }
+    const id = globalThis.crypto?.randomUUID?.() || 'plan-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
+    const team = { id, name, characterKeys: roster.characterKeys || [],
+      tacticKeys: roster.tacticKeys || [], updatedAt: Date.now() };
+    if (commit(current => ({ ...current, teams: [team, ...current.teams] }))) {
+      setEditingId(team.id);
+      setTab('agents'); setFaction(''); setView('team'); setPending('');
+    }
+  }
+  function toggleTeam(id) {
+    commit(current => ({ ...current, activeByRun: { ...current.activeByRun,
+      [run.seed]: current.activeByRun[run.seed] === id ? null : id } }));
+  }
+  function deleteTeam(id) {
+    return commit(current => ({
+      teams: current.teams.filter(item => item.id !== id),
+      activeByRun: Object.fromEntries(Object.entries(current.activeByRun).map(([seed, selected]) => [seed, selected === id ? null : selected])),
+    }));
+  }
+  function persist(changes) {
     setPending('');
-    setPlan(next);
-    const saved = saveTeamPlan(run?.seed, next);
-    setNotice(saved ? '' : 'Der Browser konnte den Plan nicht speichern.');
-    if (saved) onSaved?.(next);
+    updateTeam(editingId, changes);
   }
   function place(type, key, index) {
     if (byKey.get(key)?.type !== type) return;
@@ -179,19 +236,11 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
       return;
     }
     keys[Math.min(index ?? keys.length, keys.length)] = key;
-    persist({ ...plan, active: true, [field]: keys });
+    persist({ [field]: keys });
   }
   function remove(type, index) {
     const field = planField(type);
-    persist({ ...plan, [field]: plan[field].filter((_, i) => i !== index) });
-  }
-  function savePreset() {
-    const name = presetName.trim();
-    if (!name) return;
-    const id = presetId || 'plan-' + Date.now().toString(36);
-    const next = [{ id, name, characterKeys: plan.characterKeys, tacticKeys: plan.tacticKeys, updatedAt: Date.now() }, ...presets.filter(item => item.id !== id)];
-    if (!saveTeamPlanPresets(next)) { setNotice('Die Vorlage konnte nicht gespeichert werden.'); return; }
-    setPresets(next); setPresetId(id); setNotice('Vorlage gespeichert.');
+    persist({ [field]: plan[field].filter((_, i) => i !== index) });
   }
   function slots(type) {
     const replacing = byKey.get(pending)?.type === type;
@@ -214,38 +263,57 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
   return createPortal(<div className="team-planner-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="team-planner" ref={dialog} role="dialog" aria-modal="true" aria-labelledby="team-planner-title" data-view={view}
       onKeyDown={event => {
-        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
+        if (event.key === 'Escape') {
+          event.preventDefault(); event.stopPropagation();
+          if (plan) {
+            if (event.target instanceof HTMLInputElement) event.target.blur();
+            setEditingId(null);
+          } else onClose();
+        }
         if (event.code === 'Space') event.stopPropagation();
       }}>
-      <header className="tp-header"><div><Crosshair aria-hidden="true"/><h1 id="team-planner-title">Team Planner</h1></div>
-        <div><button className="tp-toggle" aria-pressed={plan.active} onClick={() => persist({ ...plan, active: !plan.active })}><i/>{plan.active ? 'Plan aktiv' : 'Plan pausiert'}</button>
+      <header className="tp-header"><div>
+        {plan ? <button className="tp-close" aria-label="Zurück zu Meine Teams" onClick={() => setEditingId(null)}><ArrowLeft size={20}/></button> : <Crosshair aria-hidden="true"/>}
+        <h1 id="team-planner-title" ref={heading} tabIndex={-1}>{plan ? 'Team Planner' : 'Meine Teams'}</h1></div>
+        <div>{plan && <button className="tp-toggle" aria-pressed={plan.id === activeId} onClick={() => toggleTeam(plan.id)}><i/>{plan.id === activeId ? 'Im Run aktiv' : 'Aktivieren'}</button>}
         <button className="tp-close" aria-label="Team Planner schließen" onClick={onClose}><X size={22}/></button></div>
       </header>
+      {notice && <p className="tp-storage-error" role="alert">{notice}</p>}
+      {!plan ? <TeamLibraryView teams={library.teams} activeId={activeId} avatar={avatar} byKey={byKey} portraitUrl={portraitUrl}
+        onOpen={openTeam} onCreate={createTeam} onToggle={toggleTeam} onDelete={deleteTeam}
+        onSnapshot={() => createTeam(createDefaultTeamPlan(run, avatar), 'Run-Team')} /> : <>
       <div className="tp-mobile-nav">{[['team', 'Mein Team'], ['catalog', 'Katalog']].map(([key, label]) => <button key={key} aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
       <div className="tp-layout">
         <Catalog key={faction + tab} catalog={catalog} plan={plan} tab={tab} onTab={setTab} faction={faction} onFaction={setFaction} pending={pending} onPick={place}/>
         <section className="tp-board" aria-label="Team-Aufstellung">
+          <label className="tp-team-name"><Pencil size={17} aria-hidden="true"/>
+            <input key={plan.id} aria-label="Teamname" defaultValue={plan.name} maxLength={40}
+              onBlur={event => {
+                const name = event.target.value.trim() || plan.name;
+                event.target.value = name;
+                if (name !== plan.name) updateTeam(plan.id, { name });
+              }}
+              onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }}/>
+          </label>
           <div className="tp-heading"><h2>Fraktionen</h2><span>{traits.filter(item => item.active).length} aktiv</span></div>
           <div className="tp-traits">
             {traits.map(({ name, count, boosted, active }) => <button key={name} className="tp-trait" data-active={active || undefined}
-              title={Object.entries(getFactionBuffs(name)).map(([stat, value]) => '+' + value + ' ' + STAT_META[stat].label).join(' · ')}
+              title={(boosted ? 'Durch Run-Modul aktiviert · ' : '') + Object.entries(getFactionBuffs(name)).map(([stat, value]) => '+' + value + ' ' + STAT_META[stat].label).join(' · ')}
               onClick={() => { setTab('agents'); setFaction(faction === name ? '' : name); setView('catalog'); }}>
-              <FactionIcon name={name}/><span><b>{humanName(name)}</b><small>{boosted ? 'Modul aktiv' : active ? 'Aktiv' : 'Im Aufbau'}</small></span><i>{count}/3</i>
+              <FactionIcon name={name}/><b>{humanName(name)}</b><i>{count}/3</i>{boosted && <CircuitBoard size={14} aria-label="Durch Run-Modul aktiviert"/>}
             </button>)}
             {!traits.length && <span>Plane einen Agenten, um Fraktionen aufzubauen.</span>}
           </div>
           <div className="tp-heading"><h2>Agents <small>{characters.length} / 5</small></h2><span>Team-GTI <b>{characters.reduce((sum, card) => sum + (Number(card.gti) || 0), 0)}</b> / 450</span></div>
           {pending && <div className="tp-pending" role="status">Für {cardName(byKey.get(pending)?.card)} einen Slot wählen. <button onClick={() => setPending('')}>Abbrechen</button></div>}
-          <div className="tp-agents">{slots('agents')}</div>
-          <div className="tp-support">
-            <section><div className="tp-heading"><h2>Shadow Agent</h2></div>
-              <div className="tp-tile tp-pilot"><div className="tp-art"><Artwork card={avatar} eager/><span className="tp-lock" title="Immer im Team"><LockKeyhole size={15}/></span></div>
-              <strong>{cardName(avatar)}</strong></div>
-            </section>
-            <section><div className="tp-heading"><h2>Taktiken <small>{tactics.length} / 2</small></h2><span title="Taktiken mit einem passenden Agenten">{linked} verknüpft</span></div>
-              <div className="tp-tactics">{slots('tactics')}</div>
-            </section>
+          <div className="tp-agents">
+            <div className="tp-tile tp-pilot"><div className="tp-art"><Artwork card={avatar} eager/><span className="tp-lock" title="Immer im Team"><LockKeyhole size={15}/></span>
+              <small>Shadow Agent</small></div><strong>{cardName(avatar)}</strong></div>
+            {slots('agents')}
           </div>
+          <section className="tp-support"><div className="tp-heading"><h2>Taktiken <small>{tactics.length} / 2</small></h2><span title="Taktiken mit einem passenden Agenten">{linked} verknüpft</span></div>
+              <div className="tp-tactics">{slots('tactics')}</div>
+          </section>
           <details className="tp-details"><summary>Teamwerte</summary><div className="tp-stats">
             {Object.entries(STAT_META).map(([key, stat]) => {
               const values = team.map(card => Number(card.stats?.[key] ?? card.gameStats?.[key])).filter(Number.isFinite);
@@ -253,17 +321,9 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
               return <div key={key}><span>{stat.label}</span><meter min="0" max="100" value={average}/><b>{average}</b></div>;
             })}
           </div></details>
-          <details className="tp-details"><summary>Vorlagen und Run-Team</summary><div className="tp-presets">
-            <select aria-label="Vorlage wählen" value={presetId} onChange={event => { const id = event.target.value; setPresetId(id); setPresetName(presets.find(item => item.id === id)?.name || ''); }}>
-              <option value="">Neue Vorlage</option>{presets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select><button disabled={!presetId} onClick={() => { const item = presets.find(p => p.id === presetId); if (item) persist({ active: true, characterKeys: item.characterKeys, tacticKeys: item.tacticKeys }); }}>Laden</button>
-            <input aria-label="Name der Vorlage" placeholder="Name der Vorlage" value={presetName} maxLength={40} onChange={event => setPresetName(event.target.value)}/>
-            <button disabled={!presetName.trim()} onClick={savePreset}>Speichern</button>
-            <button className="tp-snapshot" onClick={() => { persist({ ...createDefaultTeamPlan(run, avatar), active: plan.active }); setPresetId(''); setPresetName(''); }}>Aktuelles Run-Team übernehmen</button>
-          </div></details>
-          {notice && <p role="status">{notice}</p>}
         </section>
       </div>
+      </>}
     </section>
   </div>, document.body);
 }
