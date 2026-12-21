@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import Card, { getFactionIcon } from './Card';
+import Card, { getFactionColor, getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
@@ -637,6 +637,8 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const [dragSource, setDragSource] = useState(null);
   const [dropTarget, setDropTarget] = useState(null);
   const suppressDockClickRef = useRef(false);
+  const dragPointerRef = useRef(null);
+  const dragPreviewRef = useRef(null);
   const [hoveredChipCard, setHoveredChipCard] = useState(null);
   const [glitchingSlots, setGlitchingSlots] = useState(new Set());
 
@@ -649,12 +651,41 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     return () => window.removeEventListener('keydown', handleInspectKeyDown);
   }, [inspectDockCard]);
 
+  useEffect(() => () => {
+    const activeDrag = dragPointerRef.current;
+    activeDrag?.cleanup?.();
+    if (activeDrag?.frame) cancelAnimationFrame(activeDrag.frame);
+  }, []);
+
   const { currentHP, maxHP, sector, node, runDeck, bank = [] } = roguelikeRun;
   const hpPct   = Math.max(0, Math.min(100, (currentHP / maxHP) * 100));
   const hpColor = hpPct > 60 ? 'var(--win)' : hpPct > 25 ? 'var(--ep)' : 'var(--lose)';
   const chars   = runDeck.chars || [];
   const effs    = runDeck.effs || [];
   const vaultSize = 2 + (roguelikeRun.augments || []).filter(a => a.type === 'vault_expander').length;
+  const activeFactionIds = React.useMemo(() => {
+    const counts = new Map();
+    chars.forEach(card => {
+      if (!card?.faction || card.type === 'effect') return;
+      const factions = Array.isArray(card.faction)
+        ? card.faction
+        : String(card.faction).split(',');
+      factions.forEach(faction => {
+        const id = String(faction).trim().toUpperCase();
+        if (id) counts.set(id, (counts.get(id) || 0) + 1);
+      });
+    });
+    const active = new Set([...counts].filter(([, count]) => count >= 3).map(([id]) => id));
+    (roguelikeRun.augments || []).forEach(augment => {
+      if (augment?.type === 'synergy' && augment.faction) active.add(String(augment.faction).trim().toUpperCase());
+    });
+    return [...active].sort().map(id => ({
+      id,
+      name: id,
+      icon: getFactionIcon(id),
+      color: getFactionColor(id),
+    }));
+  }, [chars, roguelikeRun.augments]);
 
   const handleSwapClick = React.useCallback((loc, type, idx, cardObj) => {
       if (!swapSource) {
@@ -738,6 +769,121 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     setTimeout(() => setGlitchingSlots(new Set()), 600);
     onUpdateRun?.({ ...roguelikeRun, runDeck: result.runDeck, bank: result.bank });
   }, [runDeck, bank, vaultSize, roguelikeRun, onUpdateRun]);
+
+  const handleDockPointerStart = React.useCallback((event, card, loc, type, idx, locked) => {
+    if (event.button !== 0 || !card || locked) return;
+    const tile = event.currentTarget;
+    const rect = tile.getBoundingClientRect();
+    const gameUi = document.getElementById('game-ui');
+    const zoom = gameUi ? (parseFloat(getComputedStyle(gameUi).zoom) || 1) : 1;
+    const width = tile.offsetWidth * zoom;
+    const height = tile.offsetHeight * zoom;
+    if (!rect.width || !rect.height || !width || !height) return;
+
+    const drag = {
+      source: { loc, type, idx, card, locked },
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      anchorX: ((event.clientX - rect.left) / rect.width) * width,
+      anchorY: ((event.clientY - rect.top) / rect.height) * height,
+      width,
+      height,
+      scale: 1.18,
+      active: false,
+      targetKey: null,
+      frame: 0,
+      cleanup: null,
+    };
+    dragPointerRef.current = drag;
+
+    const resolveTarget = (clientX, clientY) => {
+      const targetTile = document.elementFromPoint(clientX, clientY)?.closest('[data-dock-loc]');
+      if (!targetTile) return null;
+      const targetLoc = targetTile.dataset.dockLoc;
+      const targetType = targetTile.dataset.dockType;
+      const targetIdx = Number(targetTile.dataset.dockIdx);
+      const targetLocked = targetTile.dataset.dockLocked === 'true';
+      if (!['deck', 'bank'].includes(targetLoc) || !Number.isInteger(targetIdx) || targetLocked) return null;
+
+      const targetCard = targetLoc === 'bank'
+        ? bank[targetIdx]
+        : runDeck?.[targetType]?.[targetIdx];
+      const target = { loc: targetLoc, type: targetType, idx: targetIdx, card: targetCard || null, locked: targetLocked };
+      const compatible = targetLoc === 'deck'
+        ? targetType === drag.source.type
+        : targetCard
+          ? getRoguelikeCardSlotType(targetCard) === drag.source.type
+          : targetIdx <= bank.filter(Boolean).length;
+      return compatible ? target : null;
+    };
+
+    const onPointerMove = moveEvent => {
+      if (dragPointerRef.current !== drag || moveEvent.pointerId !== drag.pointerId) return;
+      const distance = Math.hypot(moveEvent.clientX - drag.startX, moveEvent.clientY - drag.startY);
+      if (!drag.active && distance < 7) return;
+      if (!drag.active) {
+        drag.active = true;
+        suppressDockClickRef.current = true;
+        setSwapSource(null);
+        setInspectDockCard(null);
+        setDragSource({ ...drag.source, width: drag.width, height: drag.height });
+      }
+
+      moveEvent.preventDefault();
+      drag.lastX = moveEvent.clientX;
+      drag.lastY = moveEvent.clientY;
+      if (!drag.frame) {
+        drag.frame = requestAnimationFrame(() => {
+          drag.frame = 0;
+          const preview = dragPreviewRef.current;
+          if (!preview || !drag.active) return;
+          const left = drag.lastX - drag.anchorX * drag.scale;
+          const top = drag.lastY - drag.anchorY * drag.scale;
+          preview.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${drag.scale})`;
+        });
+      }
+
+      const target = resolveTarget(moveEvent.clientX, moveEvent.clientY);
+      const nextTargetKey = target ? `${target.loc}-${target.type}-${target.idx}` : null;
+      if (nextTargetKey !== drag.targetKey) {
+        drag.targetKey = nextTargetKey;
+        setDropTarget(nextTargetKey);
+      }
+    };
+
+    const finishDrag = (finishEvent, shouldDrop) => {
+      if (dragPointerRef.current !== drag || finishEvent.pointerId !== drag.pointerId) return;
+      drag.cleanup?.();
+      if (drag.frame) cancelAnimationFrame(drag.frame);
+      drag.frame = 0;
+      dragPointerRef.current = null;
+      if (!drag.active) return;
+
+      finishEvent.preventDefault();
+      setDragSource(null);
+      setDropTarget(null);
+      if (shouldDrop) {
+        const target = resolveTarget(finishEvent.clientX, finishEvent.clientY);
+        if (target) handleDockDrop(drag.source, target);
+      }
+      window.setTimeout(() => { suppressDockClickRef.current = false; }, 250);
+    };
+
+    const onPointerUp = upEvent => finishDrag(upEvent, true);
+    const onPointerCancel = cancelEvent => finishDrag(cancelEvent, false);
+    drag.cleanup = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  }, [bank, runDeck, handleDockDrop]);
 
   const renderMiniChip = React.useCallback((card, loc, type, idx, locked = false) => {
       const slotType = type || (card?.type === 'effect' || card?.buff !== undefined ? 'effs' : 'chars');
@@ -846,12 +992,17 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       <div
         key={`${loc}-${slotType}-${idx}`}
         className={`rl-map-card-tile${locked ? ' is-locked' : ''}${isDragging ? ' is-dragging' : ''}${isDropTarget ? ' is-drop-target' : ''}${isGlitching ? ' is-glitching' : ''}${!card ? ' is-empty' : ''}`}
+        data-dock-loc={loc}
+        data-dock-type={slotType}
+        data-dock-idx={idx}
+        data-dock-locked={locked ? 'true' : 'false'}
         role="button"
         tabIndex={0}
         aria-label={card ? `${label}, zum Anzeigen anklicken${locked ? ', geschützt' : ', zum Verschieben ziehen'}` : label}
         aria-grabbed={isDragging || undefined}
         title={card ? `${label} · anklicken für Vollansicht${locked ? ' · geschützt' : ' · ziehen zum Verschieben'}` : label}
-        draggable={Boolean(card) && !locked}
+        draggable={false}
+        onPointerDown={(event) => handleDockPointerStart(event, card, loc, slotType, idx, locked)}
         onClick={(e) => {
           e.stopPropagation();
           if (suppressDockClickRef.current) return;
@@ -863,67 +1014,13 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             openCard();
           }
         }}
-        onDragStart={(e) => {
-          if (!card || locked) {
-            e.preventDefault();
-            return;
-          }
-          const source = { loc, type: slotType, idx, card, locked };
-          suppressDockClickRef.current = true;
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', JSON.stringify({ loc, type: slotType, idx }));
-          setSwapSource(null);
-          setInspectDockCard(null);
-          setDragSource(source);
-          setDropTarget(null);
-        }}
-        onDragOver={(e) => {
-          if (!dragSource || locked) return;
-          const compatible = loc === 'deck'
-            ? dragSource.type === slotType
-            : card
-              ? getRoguelikeCardSlotType(card) === dragSource.type
-              : idx <= bank.filter(Boolean).length;
-          if (!compatible) return;
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          if (dropTarget !== tileKey) setDropTarget(tileKey);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget) && dropTarget === tileKey) setDropTarget(null);
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          let source = dragSource;
-          if (!source) {
-            try {
-              const payload = JSON.parse(e.dataTransfer.getData('text/plain'));
-              const sourceCard = payload.loc === 'bank'
-                ? bank[payload.idx]
-                : runDeck?.[payload.type]?.[payload.idx];
-              if (sourceCard) source = { ...payload, card: sourceCard };
-            } catch {
-              source = null;
-            }
-          }
-          if (source) handleDockDrop(source, { loc, type: slotType, idx, card, locked });
-          else {
-            setDragSource(null);
-            setDropTarget(null);
-          }
-        }}
-        onDragEnd={() => {
-          setDragSource(null);
-          setDropTarget(null);
-          window.setTimeout(() => { suppressDockClickRef.current = false; }, 250);
-        }}
       >
         {card ? <Card card={card} context="deck" disableLongPress /> : (
           <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
         )}
       </div>
     );
-  }, [swapSource, dragSource, dropTarget, glitchingSlots, bank, runDeck, handleDockDrop]);
+  }, [swapSource, dragSource, dropTarget, glitchingSlots, handleDockPointerStart]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];
@@ -1594,6 +1691,26 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 </div>
               </section>
 
+              <section className="rl-map-faction-rail" aria-label="Aktive Fraktionen" aria-live="polite">
+                <header>
+                  <b>AKTIVE FRAKTIONEN</b>
+                  <small>{activeFactionIds.length}</small>
+                </header>
+                <div className="rl-map-faction-list">
+                  {activeFactionIds.length ? activeFactionIds.map(faction => (
+                    <span
+                      key={faction.id}
+                      className="rl-map-faction-chip"
+                      title={`${faction.name} · aktiv`}
+                      style={{ '--faction-accent': faction.color }}
+                    >
+                      <i aria-hidden="true">{faction.icon}</i>
+                      <b>{faction.name}</b>
+                    </span>
+                  )) : <span className="rl-map-faction-empty">KEINE AKTIV</span>}
+                </div>
+              </section>
+
               <section className="rl-map-card-group rl-map-vault-cards">
                 <header>
                   <span><b>VAULT</b><small>{bank.filter(Boolean).length} VON {vaultSize} GESICHERT</small></span>
@@ -1770,6 +1887,18 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         />
       )}
 
+      {dragSource && createPortal(
+        <div
+          ref={dragPreviewRef}
+          className="rl-card-drag-preview"
+          aria-hidden="true"
+          style={{ width: `${dragSource.width}px`, height: `${dragSource.height}px` }}
+        >
+          <Card card={dragSource.card} context="deck" disableLongPress isInspecting />
+        </div>,
+        document.body
+      )}
+
       {inspectDockCard && createPortal(
         <div
           className="rl-card-inspect-overlay"
@@ -1794,7 +1923,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               </button>
             </header>
             <div className="rl-card-inspect-art">
-              <Card card={inspectDockCard.card} context="lexicon" disableLongPress />
+              <Card card={inspectDockCard.card} context="lexicon" disableLongPress isInspecting />
             </div>
             <footer className="rl-card-inspect-footer">KLICK AUF DIE KARTE · FULL ART / KARTENSEITE</footer>
           </section>
