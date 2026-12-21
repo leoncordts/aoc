@@ -30,13 +30,13 @@ function getFactions(card) {
   return raw.map(name => String(name).trim()).filter(Boolean);
 }
 
-function CardPortrait({ card, className = '' }) {
+function CardPortrait({ card, className = '', loading = 'lazy', fetchPriority = 'low' }) {
   const imageName = card?.customArt || card?.photo;
   const [fallback, setFallback] = useState({ source: '', index: 0 });
   const extensions = ['png', 'jpg', 'jpeg', 'webp'];
 
   if (imageName) {
-    return <img className={className} src={imageName} alt="" />;
+    return <img className={className} src={imageName} alt="" loading={loading} decoding="async" fetchPriority={fetchPriority} />;
   }
 
   const safeName = getCardImageName(card);
@@ -49,6 +49,9 @@ function CardPortrait({ card, className = '' }) {
       className={className}
       src={path}
       alt=""
+      loading={loading}
+      decoding="async"
+      fetchPriority={fetchPriority}
       onError={() => setFallback(previous => ({
         source: safeName,
         index: Math.min(previous.source === safeName ? previous.index + 1 : 1, extensions.length - 1),
@@ -221,7 +224,7 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
         <span className="team-planner__slot-index">{label}</span>
         {card ? (
           <>
-            <CardPortrait card={card} className={`team-planner__slot-art${isTactic(card) ? ' is-tactic' : ' is-agent'}`} />
+            <CardPortrait card={card} className={`team-planner__slot-art${isTactic(card) ? ' is-tactic' : ' is-agent'}`} loading="eager" fetchPriority="high" />
             <span className="team-planner__slot-name" title={card.title || card.name}>{getCardLabel(card)}</span>
             <button type="button" className="team-planner__remove" onClick={() => removeSlot(type, index)} aria-label={`${card.name} aus dem Plan entfernen`}>×</button>
           </>
@@ -258,7 +261,7 @@ export default function TeamPlanner({ run, avatarCard, onClose, onSaved }) {
           <section className="team-planner__board" aria-label="Aktives Team">
             <div className="team-planner__shadow-agent">
               <div className="team-planner__shadow-art-wrap">
-                <CardPortrait card={avatarCard} className="team-planner__shadow-art" />
+                <CardPortrait card={avatarCard} className="team-planner__shadow-art" loading="eager" fetchPriority="high" />
                 <span className="team-planner__lock">FIX</span>
               </div>
               <div className="team-planner__shadow-copy">
