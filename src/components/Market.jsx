@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Card from './Card';
 import cardsData from '../data/cards.json';
 import { playSound } from '../logic/audio';
+import './MarketPacks.css';
 
 export default function Market({ 
   credits, 
@@ -20,6 +21,16 @@ export default function Market({
   const [showFlash, setShowFlash] = useState(false);
   const [showOdds, setShowOdds] = useState(false); // NEU: State für das Modal
   const [openingTier, setOpeningTier] = useState('standard'); // NEU: Animations-Stufe
+  const [pendingCards, setPendingCards] = useState([]);
+  const [pendingRewardId, setPendingRewardId] = useState(null);
+  const [pendingIsHighTier, setPendingIsHighTier] = useState(false);
+  const openingTimer = useRef(null);
+  const flashTimer = useRef(null);
+
+  useEffect(() => () => {
+    window.clearTimeout(openingTimer.current);
+    window.clearTimeout(flashTimer.current);
+  }, []);
 
   const packs = [
     { id: 'basic', name: 'BASIC DATACACHE', cost: 500, icon: '💾', num: 3, desc: 'Enthält 3 Karten. Standard-Dropraten. Gut für den Start.' },
@@ -83,32 +94,43 @@ export default function Market({
     const randomCard = pool[Math.floor(Math.random() * pool.length)];
     return { ...randomCard, id: Date.now() + Math.random(), level: 1 };
   };
+  const revealCards = (newCards, rewardId, isHighTier) => {
+    window.clearTimeout(openingTimer.current);
+    setIsOpening(false);
+    setShowFlash(true);
+    if (isHighTier) playSound('heavy_impact');
+    playSound('reveal');
+    setPulledCards(newCards);
+    setInventory(prev => [...prev, ...newCards]);
+    if (rewardId && setRewardPacks) setRewardPacks(prev => prev.filter(p => p.id !== rewardId));
+    if (onPackBought && !rewardId) onPackBought();
+    setPendingCards([]);
+    setPendingRewardId(null);
+    setPendingIsHighTier(false);
+    flashTimer.current = window.setTimeout(() => setShowFlash(false), 350);
+  };
+
   // ─── ÖFFNUNGS-LOGIK (Mit Tier-Check) ───
   const processOpening = (newCards, rewardId = null) => {
     // Check, ob etwas extrem Seltenes drin ist
     const isHighTier = newCards.some(c => ['apex', 'legacy', 'anomaly'].includes(c.type) || (c.gti && c.gti >= 90));
     setOpeningTier(isHighTier ? 'high' : 'standard');
+    setPendingCards(newCards);
+    setPendingRewardId(rewardId);
+    setPendingIsHighTier(isHighTier);
     setIsOpening(true);
     
     // Bei High Tier direkt Warn-Sound mit reinmischen
     if (isHighTier) { playSound('crisis'); playSound('decrypt'); }
     else { playSound('decrypt'); }
 
-    setTimeout(() => {
-      setShowFlash(true);
-      if (isHighTier) playSound('heavy_impact'); // Extra Wumms
-      playSound('reveal');
-      
-      setPulledCards(newCards);
-      setInventory(prev => [...prev, ...newCards]);
-      
-      if (rewardId && setRewardPacks) {
-        setRewardPacks(prev => prev.filter(p => p.id !== rewardId));
-      }
-      if (onPackBought && !rewardId) onPackBought();
-      
-      setTimeout(() => setShowFlash(false), 800);
-    }, 2600); // 2.6 Sekunden für die fette Animation
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      revealCards(newCards, rewardId, isHighTier);
+      return;
+    }
+
+    window.clearTimeout(openingTimer.current);
+    openingTimer.current = window.setTimeout(() => revealCards(newCards, rewardId, isHighTier), 2600);
   };
 
   const handleBuy = (pack) => {
@@ -139,6 +161,7 @@ export default function Market({
     playSound('click');
     setPulledCards([]);
     setIsOpening(false);
+    setShowFlash(false);
   };
 
   return (
@@ -183,7 +206,7 @@ export default function Market({
           
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
             {rewardPacks.map(rp => (
-              <div key={rp.id} style={{ 
+              <div key={rp.id} className="market-reward-pack" style={{
                 position: 'relative', width: '100%', maxWidth: '320px',
                 background: 'rgba(0, 0, 0, 0.6)', border: `1px solid ${rp.color}44`,
                 borderLeft: `4px solid ${rp.color}`, padding: '20px',
@@ -191,6 +214,9 @@ export default function Market({
                 boxShadow: `inset 0 0 20px ${rp.color}11, 0 5px 15px rgba(0,0,0,0.5)`,
                 clipPath: 'polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px)'
               }}>
+                <div className="pack-art" aria-hidden="true">
+                  <div className="pack-art__case"><i /><b>A</b><span>AOC / SECURED</span></div>
+                </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                   <div>
                     <div className="mono" style={{ color: rp.color, fontSize: '0.75rem', letterSpacing: '2px', textShadow: `0 0 8px ${rp.color}` }}>[ SECURED ASSET ]</div>
@@ -226,7 +252,7 @@ export default function Market({
           const pColor = p.id === 'basic' ? 'var(--win)' : p.id === 'premium' ? 'var(--r-epi)' : '#bc13fe';
           
           return (
-            <div key={p.id} style={{
+            <div key={p.id} className={`market-pack market-pack--${p.id}`} style={{
               position: 'relative',
               background: 'rgba(10, 10, 15, 0.8)',
               border: `1px solid ${pColor}44`,
@@ -240,6 +266,9 @@ export default function Market({
             >
               <div style={{ position: 'absolute', top: 0, left: 0, width: '4px', height: '100%', background: pColor }} />
               
+              <div className="pack-art" aria-hidden="true">
+                <div className="pack-art__case"><i /><b>A</b><span>AOC / {p.id.toUpperCase()}</span></div>
+              </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '15px' }}>
                   <div className="mono" style={{ fontSize: '0.75rem', color: pColor, letterSpacing: '3px', textShadow: `0 0 10px ${pColor}` }}>NODE: {p.id.toUpperCase()}</div>
@@ -283,80 +312,19 @@ export default function Market({
       {isOpening && pulledCards.length === 0 && (
         <div className="pack-opening-center" style={{ zIndex: 1000, background: 'rgba(0,0,0,0.95)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
           
-          <div className={`terminal-window ${openingTier === 'high' ? 'glitch-heavy' : ''}`} style={{
-              width: '90%', maxWidth: '650px', height: '350px',
-              border: `1px solid ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}`,
-              backgroundColor: 'rgba(5, 5, 8, 0.95)',
-              padding: '30px', fontFamily: "'IBM Plex Mono', monospace",
-              display: 'flex', flexDirection: 'column',
-              boxShadow: `inset 0 0 30px ${openingTier === 'high' ? 'rgba(255,0,50,0.1)' : 'rgba(0,255,68,0.05)'}, 0 0 50px ${openingTier === 'high' ? 'rgba(255,0,80,0.3)' : 'rgba(0,229,255,0.1)'}`,
-              position: 'relative', overflow: 'hidden'
-          }}>
-            {/* Scanlines im Terminal */}
-            <div style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.2) 2px, rgba(0,0,0,0.2) 4px)', pointerEvents: 'none' }}></div>
-            
-            <div style={{ color: openingTier === 'high' ? 'var(--lose)' : '#00ff44', borderBottom: `1px dashed ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}`, paddingBottom: '15px', marginBottom: '20px', fontSize: '1.2rem', letterSpacing: '4px', textShadow: `0 0 10px ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}` }}>
-              {openingTier === 'high' ? '⚠ SYSTEM OVERRIDE IN PROGRESS ⚠' : 'SECURE DATA EXTRACTION...'}
-            </div>
-            
-            <div style={{ color: '#00ff44', textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '0.9rem', zIndex: 2 }}>
-               <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 0.1s' }}> Establishing root access to node cluster... [OK]</div>
-               <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 0.6s' }}> Bypassing ICE protocols... [SUCCESS]</div>
-               <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 1.0s' }}> Extracting local datastream...</div>
-
-               {openingTier === 'high' && (
-                  <>
-                    <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 1.4s', color: 'var(--apex-pink)', fontWeight: 'bold', marginTop: '10px' }}>
-                       KERNEL PANIC: UNAUTHORIZED ASSET DETECTED!
-                    </div>
-                    <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 1.9s', color: 'var(--lose)', fontSize: '1.1rem', fontWeight: 900, textShadow: '0 0 10px var(--lose)' }}>
-                       DECRYPTING CLASSIFIED PAYLOAD...
-                    </div>
-                  </>
-               )}
-               
-               {openingTier === 'standard' && (
-                  <div style={{ opacity: 0, animation: 'fadeInLine 0.1s forwards 1.6s', color: 'var(--win)', marginTop: '10px' }}>
-                     Checksums verified. Revealing assets...
-                  </div>
-               )}
-            </div>
-
-            <div style={{ marginTop: 'auto', width: '100%', height: '15px', border: `1px solid ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}`, background: '#000', zIndex: 2 }}>
-               <div style={{ height: '100%', background: openingTier === 'high' ? 'var(--lose)' : '#00ff44', animation: 'loadBar 2.5s cubic-bezier(0.1, 0.7, 1.0, 0.1) forwards', boxShadow: `0 0 15px ${openingTier === 'high' ? 'var(--lose)' : '#00ff44'}` }}></div>
-            </div>
+          <div className={`pack-sequence ${openingTier === 'high' ? 'pack-sequence--high' : ''}`} role="status" aria-live="polite">
+            <div className="pack-sequence__seal" aria-hidden="true"><span>A</span></div>
+            <div className="pack-sequence__label">{openingTier === 'high' ? 'KLASSIFIZIERTER FUND' : 'DATENCACHE'}</div>
+            <h2>Siegel wird geöffnet</h2>
+            <div className="pack-sequence__progress" aria-hidden="true"><i /></div>
+            <button type="button" className="pack-sequence__skip" onClick={() => revealCards(pendingCards, pendingRewardId, pendingIsHighTier)}>
+              SOFORT AUFDECKEN
+            </button>
           </div>
-
-          <style>{`
-             @keyframes fadeInLine {
-               0% { opacity: 0; transform: translateX(-10px); }
-               100% { opacity: 1; transform: translateX(0); }
-             }
-             @keyframes loadBar {
-               0% { width: 0%; }
-               15% { width: 8%; }
-               35% { width: 45%; }
-               50% { width: 55%; }
-               65% { width: 55%; }
-               85% { width: 92%; }
-               100% { width: 100%; }
-             }
-             .glitch-heavy {
-               animation: cyberGlitch 0.4s infinite 1.4s;
-             }
-             @keyframes cyberGlitch {
-               0% { transform: translate(0); }
-               20% { transform: translate(-4px, 2px); }
-               40% { transform: translate(-1px, -3px); }
-               60% { transform: translate(4px, 1px); }
-               80% { transform: translate(2px, -2px); }
-               100% { transform: translate(0); }
-             }
-          `}</style>
         </div>
       )}
 
-      {showFlash && <div className="screen-flash"></div>}
+      {showFlash && <div className="pack-reveal-flash" aria-hidden="true" />}
 
       {pulledCards.length > 0 && (
         <div className="reveal-container" style={{ 

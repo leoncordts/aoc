@@ -59,11 +59,12 @@ export function IconButton({ label, children, className = '', ...props }) {
 export function TextField({ label, hint, error, className = '', ...props }) {
   const generatedId = React.useId();
   const id = props.id || generatedId;
+  const descriptionId = hint || error ? `${id}-description` : undefined;
   return (
     <label className={`ui-field ${className}`.trim()} htmlFor={id}>
       {label && <span className="ui-field__label">{label}</span>}
-      <input id={id} className="ui-field__control" {...props} />
-      {error ? <span className="ui-field__error">{error}</span> : hint && <span className="ui-field__hint">{hint}</span>}
+      <input {...props} id={id} className="ui-field__control" aria-invalid={error ? true : undefined} aria-describedby={props['aria-describedby'] || descriptionId} />
+      {error ? <span id={descriptionId} className="ui-field__error">{error}</span> : hint && <span id={descriptionId} className="ui-field__hint">{hint}</span>}
     </label>
   );
 }
@@ -136,6 +137,11 @@ export function SegmentedControl({ value, onChange, options, label }) {
 
 export function Dialog({ title, children, actions, onClose, ariaLabel = title }) {
   const dialogRef = React.useRef(null);
+  const closeRef = React.useRef(onClose);
+
+  React.useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     const previousFocus = document.activeElement;
@@ -143,9 +149,10 @@ export function Dialog({ title, children, actions, onClose, ariaLabel = title })
     const focusable = () => [...(dialog?.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])') || [])];
     focusable()[0]?.focus();
     const handleKeyDown = event => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && closeRef.current) {
         event.preventDefault();
-        onClose?.();
+        event.stopPropagation();
+        closeRef.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -164,9 +171,9 @@ export function Dialog({ title, children, actions, onClose, ariaLabel = title })
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      previousFocus?.focus?.();
+      if (previousFocus?.isConnected) previousFocus.focus?.({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="ui-dialog-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && onClose?.()}>
@@ -214,12 +221,15 @@ export function Tooltip({ text, children }) {
   const timerRef = React.useRef(null);
   const [open, setOpen] = React.useState(false);
   const id = React.useId();
-  const reveal = () => { timerRef.current = window.setTimeout(() => setOpen(true), 180); };
+  const reveal = () => {
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setOpen(true), 180);
+  };
   const hide = () => { window.clearTimeout(timerRef.current); setOpen(false); };
   React.useEffect(() => () => window.clearTimeout(timerRef.current), []);
   return (
     <>
-      <span ref={anchorRef} className="ui-tooltip-anchor" tabIndex={0} aria-describedby={open ? id : undefined} onMouseEnter={reveal} onMouseLeave={hide} onFocus={reveal} onBlur={hide}>
+      <span ref={anchorRef} className="ui-tooltip-anchor" tabIndex={0} aria-describedby={open ? id : undefined} onMouseEnter={reveal} onMouseLeave={hide} onFocus={reveal} onBlur={hide} onKeyDown={event => event.key === 'Escape' && hide()}>
         {children}
       </span>
       <Popover open={open} anchorRef={anchorRef} id={id}>{typeof text === 'string' ? <RichGameText>{text}</RichGameText> : text}</Popover>

@@ -253,6 +253,7 @@ const Card = memo(function Card({
   };
 
   const handleMouseLeave = () => {
+    if (isInspecting) return;
     if (!wrapperRef.current) return;
     wrapperRef.current.style.transform = `rotateX(0deg) rotateY(0deg) scale(1)`;
   };

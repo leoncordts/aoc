@@ -26,7 +26,7 @@ import {
   resolveClashDamage,
 } from '../logic/gameLogic';
 import { createSeededRandom } from '../logic/random';
-import { explainClashDamage, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
+import { explainClashDamage, getClashDamageBreakdown, getClashDamageSteps, getCombatValueBreakdown } from '../logic/combatEngine';
 import { playSound } from '../logic/audio';
 import { sendNetworkMessage } from '../logic/networkProtocol';
 import { Settings } from 'lucide-react';
@@ -171,7 +171,7 @@ const termLines = id => {
 };
 /* MOBILE OPTIMIZATION END */
 
-export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', tutorialClashes = 0, tutorialOffset = 0, onTutorialProgress, onTutorialComplete }) {
+export default function MatchEngine({ playerChars = [], playerEffs = [], partnerChars = [], partnerEffs = [], aiChars = [], aiEffs = [], difficulty = 1, isOnline = false, isCoop = false, isHost = false, conn = null, onEndGame, onPause, onShowRules, onShowSettings, onConfirmAction, initialPHP = 120, initialAHP = 120, isRoguelike = false, fairDuel = false, crisisChance = 0, matchSeed = null, contextLabel = '', onTrade, augments = [], sectorFaction = null, squadSize = 2, broadcast = null, inboxMessage = null, username = 'AGENT', tutorialClashes = 0, tutorialOffset = 0, onTutorialProgress, onTutorialComplete }) {
   const netSend = (data) => {
       if (typeof broadcast === 'function') broadcast(data);
       else sendNetworkMessage(conn, data, username);
@@ -1075,6 +1075,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         defenderAction: defAct,
         damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
       });
+      const damageBreakdown = getClashDamageBreakdown({
+        attackerValue: atkVal,
+        defenderValue: defVal,
+        attackerAction: atkAct,
+        defenderAction: defAct,
+        damageMultiplier: isCrisisVolatile(activeCrisis, k) ? 1.5 : 1,
+      });
       const damageSteps = getClashDamageSteps({
         attackerValue: atkVal,
         defenderValue: defVal,
@@ -1220,6 +1227,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               partnerDmgP: totalMateDmgP, partnerDmgA: totalMateDmgA,
+              explain: damageExplain,
+              steps: damageSteps,
+              damageBreakdown,
           };
 
           setClashData(masterSnapshot);
@@ -1251,7 +1261,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               explain: damageExplain,
-              steps: damageSteps
+              steps: damageSteps,
+              damageBreakdown,
           });
           setMyLockedAction(null); setRemoteActionData(null); setLocalAIActionData(null); setActiveEffObj(null);
           return;
@@ -1279,7 +1290,8 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
               newAEP: newEnemyEnergy,
               dmgP: totalMyDmg, dmgA: totalAiDmg,
               explain: damageExplain,
-              steps: damageSteps
+              steps: damageSteps,
+              damageBreakdown,
           });
           return { p: 0, a: 0 };
       });
@@ -2076,7 +2088,13 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
             LOG {combatLog.length}
           </button>
           <button className="btn-info" onClick={onShowSettings} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: isMobile ? '8px' : '0 10px' }}><Settings size={14} /></button>
-          <button className="btn-back" onClick={handleAbort}>VERLASSEN</button>
+          {onPause && <button className="btn-back" onClick={() => onConfirmAction({
+            message: isTutorial
+              ? 'Prolog pausieren? Du setzt beim letzten abgeschlossenen Clash fort.'
+              : 'Run pausieren? Beim Fortsetzen startest du diesen Kampf am Knotenanfang erneut.',
+            onConfirm: onPause,
+          })}>PAUSIEREN</button>}
+          <button className="btn-back" onClick={handleAbort}>{isTutorial ? 'PROLOG ÜBERSPRINGEN' : onPause ? 'RUN BEENDEN' : 'VERLASSEN'}</button>
         </div>
       </div>
 
@@ -2491,9 +2509,9 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
         </div>
         <div className="cockpit-arena-column" style={{ gap: '15px' }}>
 
-          {isTutorial && (
+          {(isTutorial || isRoguelike) && (
             <div className="match-coach" role="status">
-              <span className="match-coach__step">Prolog · Clash {Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von {tutorialClashes + tutorialOffset}</span>
+              <span className="match-coach__step">{isTutorial ? `Prolog · Clash ${Math.min(tutorialClashes, tutorialDone + 1) + tutorialOffset} von ${tutorialClashes + tutorialOffset}` : contextLabel || 'Run · Kampf'}</span>
               <span className="match-coach__text">
                 {clashData
                   ? 'Hier siehst du, wie der Clash ausgegangen ist. Weiter mit WEITER.'
@@ -2811,7 +2829,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   </button>
                   <CombatActionHint
                     id="combat-action-hint-attack"
-                    note="Verlässlicher Angriff. Wer den Clash verliert, bekommt 20 + Differenz Schaden (max. 40)."
+                    note="Verlässlicher Angriff. Der Grundschaden steigt mit deinem Stat-Vorsprung."
                   />
                 </div>
                 <div className="combat-action-option combat-action-option--allin">
@@ -3404,6 +3422,7 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
                   };
                   const pBreak = getCombatValueBreakdown({ card: clashData.pc, category: clashData.categoryKey, effect: clashData.pEffObj, activeFactions: clashData.pActiveFactions || [], passiveBuffs: clashData.pApexBuffs || {} });
                   const aBreak = getCombatValueBreakdown({ card: clashData.ac, category: clashData.categoryKey, effect: clashData.aEffObj, activeFactions: clashData.aActiveFactions || [], passiveBuffs: clashData.aApexBuffs || {} });
+                  const damageBreakdown = clashData.damageBreakdown;
                   const headline = clashData.dmgP > 0 && clashData.dmgA > 0
                     ? `DU −${clashData.dmgP} · GEGNER −${clashData.dmgA}`
                     : clashData.dmgP > 0 ? `DU VERLIERST ${clashData.dmgP} HP`
@@ -3429,8 +3448,33 @@ export default function MatchEngine({ playerChars = [], playerEffs = [], partner
 
                       <div className={`clash-damage ${headlineTone}`}>
                         <div className="clash-damage__headline mono">{headline}</div>
-                        {clashData.steps?.length > 0 && (
-                          <div className="clash-damage__steps mono">{clashData.steps.join(' · ')}</div>
+                        {damageBreakdown?.rows?.length > 0 && (
+                          <div className="clash-equation mono" role="group" aria-label="Schadensrechnung">
+                            <div className="clash-equation__title">
+                              <span>RECHENWEG</span>
+                              <span>{damageBreakdown.margin === 0
+                                ? 'GLEICHSTAND'
+                                : `${damageBreakdown.margin > 0 ? 'ANGRIFF' : 'ABWEHR'} +${damageBreakdown.gap}`}</span>
+                            </div>
+                            {damageBreakdown.rows.map(row => (
+                              <div className={`clash-equation__row clash-equation__row--${row.key}`} key={row.key}>
+                                <span className="clash-equation__label">{row.label}</span>
+                                <span className="clash-equation__formula">
+                                  {row.parts.map((part, index) => (
+                                    <span className={`clash-equation__part clash-equation__part--${part.tone}`} key={`${row.key}-${index}`}>
+                                      {part.value}
+                                    </span>
+                                  ))}
+                                </span>
+                                <strong className={`clash-equation__value clash-equation__value--${row.resultTone}`}>
+                                  {row.result}
+                                </strong>
+                              </div>
+                            ))}
+                            {damageBreakdown.gap > 20 && (
+                              <div className="clash-equation__note">Nach 20 Vorsprung: je 4 weitere Punkte +1 Grundschaden.</div>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>

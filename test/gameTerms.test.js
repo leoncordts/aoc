@@ -35,11 +35,11 @@ test('action help reads canonical costs and recovery values', () => {
   assert.match(GAME_TERMS['combat.recover'].mechanic, new RegExp(`${RECOVER_TOTAL_ENERGY} EP`));
 });
 
-test('combat reference exposes the live V3 matrix', () => {
+test('combat reference exposes the live V4 damage rules', () => {
   const reference = getCombatReference();
-  assert.equal(reference.version, 3);
+  assert.equal(reference.version, 4);
   assert.deepEqual(reference.actionCosts, ACTION_COSTS);
-  assert.deepEqual(reference.damage, { base: 20, cap: 40, allinFactor: 2, blockReduction: 10, maxHit: 80 });
+  assert.deepEqual(reference.damage, { base: 20, fullRateAdvantage: 20, overflowStep: 4, allinFactor: 2, blockReduction: 10 });
 });
 
 test('all planned help categories have content', () => {

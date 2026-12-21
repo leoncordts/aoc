@@ -40,15 +40,14 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
   const hpPct = Math.max(0, Math.min(100, (hpUpdate.next / Math.max(1, hpUpdate.max)) * 100));
   const healPct = Math.max(0, Math.min(hpPct, ((hpUpdate.winHeal || 0) / Math.max(1, hpUpdate.max)) * 100));
   const eliteCard = loot.eliteUpgrade
-    ? (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
+    ? loot.eliteUpgrade.slot
+      ? roguelikeRun?.runDeck?.[loot.eliteUpgrade.slot]?.[loot.eliteUpgrade.index]
+      : (roguelikeRun?.runDeck?.chars || []).find(card => card.name === loot.eliteUpgrade.name)
     : null;
 
   useEffect(() => {
-    setTimeout(() => playSound('win'), 200);
-    // Mit Elite-Bonus bleibt die Übersicht stehen, damit der Level-Aufstieg nicht untergeht.
-    if (rewardData?.loot?.eliteUpgrade) return undefined;
-    const t = setTimeout(onNext, 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => playSound('win'), 200);
+    return () => clearTimeout(timer);
   }, []);
 
   const stats = [
@@ -99,7 +98,7 @@ function LootSummaryStage({ rewardData, roguelikeRun, onNext }) {
             <span className="reward-summary__bonus-kicker">Elite-Bonus</span>
             <strong>{loot.eliteUpgrade.name}</strong>
             <span className="reward-summary__bonus-level">Level {loot.eliteUpgrade.level - 1} → {loot.eliteUpgrade.level}</span>
-            <p>Deine stärkste Karte steigt ein Level: alle Werte +2.</p>
+            <p>Eine zufällige Karte aus deiner Hand steigt ein Level.</p>
           </div>
         </section>
       )}
@@ -244,7 +243,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
 
   // FIX: Host Proceed to Phase 2 mit 45s Auto-Proceed Timeout
   useEffect(() => {
-      if (!broadcast) return;
+      if (!isCoop || !broadcast) return;
 
       const allReady = phase1Readies >= squadSize;
       const delay = allReady ? 100 : 45000; // 45 Sekunden Timeout für AFK-Spieler
@@ -266,11 +265,11 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
       }, delay);
 
       return () => clearTimeout(timer);
-  }, [phase1Readies, broadcast, squadSize, collectedLeftovers, roguelikeRun?.seed, roguelikeRun?.sector, roguelikeRun?.node]);
+  }, [isCoop, phase1Readies, broadcast, squadSize, collectedLeftovers, roguelikeRun?.seed, roguelikeRun?.sector, roguelikeRun?.node]);
 
   // FIX: Host Finish Reward Phase mit 30s Auto-Proceed Timeout
   useEffect(() => {
-      if (!broadcast) return;
+      if (!isCoop || !broadcast) return;
 
       const allReady = phase2Readies >= squadSize;
       const delay = allReady ? 100 : 30000; // 30 Sekunden Timeout für Trödler
@@ -281,7 +280,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
       }, delay);
 
       return () => clearTimeout(timer);
-  }, [phase2Readies, broadcast, squadSize, realOnSkip]);
+  }, [isCoop, phase2Readies, broadcast, squadSize, realOnSkip]);
 
   // Vault-Kapazität: 2 Plätze, +1 je Vault-Expander-Modul
   const vaultSize = 2 + (roguelikeRun?.augments?.filter(a => a.type === 'vault_expander').length || 0);
@@ -651,7 +650,7 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
           )}
           {!isCoop && (
             <div className="mono" style={{ fontSize: '0.85rem', color: 'rgba(0,229,255,0.4)', letterSpacing: '2px', marginBottom: '20px' }}>
-              UPGRADE → SQUAD | NEUE KARTE → VAULT
+              Wähle eine Karte. Vorhandene Karten steigen ein Level, neue kommen in den Vault.
             </div>
           )}
           
@@ -660,8 +659,25 @@ function CardDraftStage({ rewardData, roguelikeRun, onApplyDraft, onSkip: realOn
               const existing = [...deck.chars, ...deck.effs].find(dk => dk.name === c.name);
               const planned = isCardInTeamPlan(teamPlan, c);
               return (
-              <div key={i} className={`team-plan-offer${planned ? ' is-planned' : ''}`} onClick={() => handleSelectSelfCard(c)} style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }} onMouseEnter={(e)=>e.currentTarget.style.transform='translateY(-15px) scale(1.03)'} onMouseLeave={(e)=>e.currentTarget.style.transform='none'}>
-                <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '3px solid #62efff' : '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={e=>{ if (!planned) e.currentTarget.style.border='3px solid var(--win)'; }} onMouseLeave={e=>{ if (!planned) e.currentTarget.style.border='3px solid transparent'; }}>
+              <div
+                key={i}
+                role="button"
+                tabIndex={0}
+                aria-pressed={planned}
+                aria-label={`${c.name} ${existing ? 'verbessern' : 'übernehmen'}`}
+                className={`team-plan-offer${planned ? ' is-planned' : ''}`}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    handleSelectSelfCard(c);
+                  }
+                }}
+                onClick={() => handleSelectSelfCard(c)}
+                style={{ width: '342px', height: '478px', cursor: 'pointer', position: 'relative', transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)', borderRadius: '12px', boxShadow: '0 0 30px rgba(0,0,0,0.6)' }}
+                onMouseEnter={event => { event.currentTarget.style.transform = 'translateY(-15px) scale(1.03)'; }}
+                onMouseLeave={event => { event.currentTarget.style.transform = 'none'; }}
+              >
+                <div className="team-plan-offer__frame" style={{ width: '100%', height: '100%', overflow: 'hidden', borderRadius: '12px', border: planned ? '3px solid #62efff' : '3px solid transparent', transition: 'border 0.2s' }} onMouseEnter={event => { if (!planned) event.currentTarget.style.border = '3px solid var(--win)'; }} onMouseLeave={event => { if (!planned) event.currentTarget.style.border = '3px solid transparent'; }}>
                   <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
                     <Card card={c} context="hand" />
                   </div>
@@ -836,15 +852,15 @@ function AugmentStage({ augments, onSelect }) {
           NEURAL AUGMENTATION
         </h1>
         <p className="mono" style={{ color: '#ccc', fontSize: '0.9rem', lineHeight: '1.6', marginBottom: '40px' }}>
-          Wähle ein permanentes System-Upgrade für deinen Ghost Agent.
+          Wähle ein System-Upgrade für den Rest dieses Runs.
         </p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px' }}>
           {augments.map(aug => (
-            <div key={aug.id} onClick={() => { playSound('upgrade'); onSelect(aug); }} style={{ padding: '25px 20px', background: 'rgba(188,19,254,0.08)', border: '1px solid rgba(188,19,254,0.3)', borderRadius: '8px', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }} onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-5px)'} onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
+            <button type="button" key={aug.id} onClick={() => { playSound('upgrade'); onSelect(aug); }} style={{ padding: '25px 20px', background: 'rgba(188,19,254,0.08)', border: '1px solid rgba(188,19,254,0.3)', borderRadius: '8px', cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }} onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-5px)'} onMouseLeave={e => e.currentTarget.style.transform = 'none'}>
               <div style={{ fontSize: '2rem' }}>{aug.type === 'ep_start' ? '⚡' : '🧠'}</div>
               <div className="mono" style={{ fontSize: '1rem', color: '#bc13fe', fontWeight: 'bold' }}>{aug.name}</div>
               <div style={{ fontSize: '0.8rem', color: '#aaa' }}>{aug.desc}</div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
@@ -860,7 +876,7 @@ function TranscendenceStage({ onEndless, onExit }) {
         <Corners color="var(--ep)" size={12}/>
         <div className="mono" style={{ fontSize: '0.8rem', color: 'var(--ep)', letterSpacing: '6px', marginBottom: '15px' }}>▸ SYSTEM LIMIT REACHED</div>
         <h1 style={{ fontFamily: "'Barlow Condensed',sans-serif", fontSize: '3rem', fontWeight: 900, color: '#fff', letterSpacing: '4px', margin: '0 0 20px 0', textShadow: '0 0 30px rgba(255,215,0,0.3)' }}>
-          TRANSCENDENCE
+          RUN ABGESCHLOSSEN
         </h1>
         <p className="mono" style={{ color: '#ccc', fontSize: '0.9rem', lineHeight: '1.6', marginBottom: '40px' }}>
           Du hast den Kern des Systems erreicht. Die Simulation wurde erfolgreich validiert.<br/><br/>
@@ -868,10 +884,10 @@ function TranscendenceStage({ onEndless, onExit }) {
         </p>
         <div style={{ display: 'flex', gap: '20px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <button className="menu-btn" style={{ borderColor: 'var(--lose)', color: 'var(--lose)', padding: '15px 30px', flex: 1, minWidth: '240px' }} onClick={onExit}>
-            SYSTEM SHUTDOWN (ENDE)
+            RUN ABSCHLIESSEN
           </button>
           <button className="menu-btn btn-primary" style={{ padding: '15px 30px', flex: 1, minWidth: '240px' }} onClick={onEndless}>
-            OVERCLOCK NODE (ENDLESS)
+            ENDLOS-MODUS STARTEN
           </button>
         </div>
       </div>
@@ -880,16 +896,21 @@ function TranscendenceStage({ onEndless, onExit }) {
 }
 
 // ── MAIN COMPONENT ──────────────────────────────────────────
-export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft, onSkip, onFinishRun, isCoop = false, conn, squadSize = 2, broadcast }) {
-  const [stage, setStage] = useState('summary'); 
+export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft, onSkip, onFinishRun, onContinueEndless, onStageChange, isCoop = false, conn, squadSize = 2, broadcast }) {
+  const [stage, setStage] = useState(rewardData?.stage || 'summary');
 
   if (!rewardData || !roguelikeRun) return null;
 
+  const moveTo = next => {
+    onStageChange?.(next);
+    setStage(next);
+  };
+
   const handleDraftComplete = () => {
     if (rewardData.augments && rewardData.augments.length > 0) {
-      setStage('augment');
+      moveTo('augment');
     } else if (rewardData.isTranscendenceTrigger) {
-      setStage('transcendence');
+      moveTo('transcendence');
     } else {
       onSkip(); // Zurück zur Map
     }
@@ -899,7 +920,7 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
     // FIX: chosenAugment ist jetzt das 6. Argument (isUpgrade=false, sendToBank=false)
     onApplyDraft(null, null, null, false, false, chosenAugment);
     if (rewardData.isTranscendenceTrigger) {
-      setStage('transcendence');
+      moveTo('transcendence');
     } else {
       onSkip();
     }
@@ -911,7 +932,7 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
           <LootSummaryStage 
              rewardData={rewardData} 
              roguelikeRun={roguelikeRun} 
-             onNext={() => setStage('draft')} 
+             onNext={() => moveTo('draft')}
           />
        )}
        
@@ -937,7 +958,7 @@ export default function RoguelikeReward({ rewardData, roguelikeRun, onApplyDraft
 
        {stage === 'transcendence' && (
           <TranscendenceStage 
-             onEndless={() => onSkip()} 
+             onEndless={() => onContinueEndless ? onContinueEndless() : onSkip()}
              onExit={() => { playSound('click'); onFinishRun(); }} 
           />
        )}

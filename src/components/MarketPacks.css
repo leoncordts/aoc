@@ -1,0 +1,125 @@
+.market-pack {
+  --pack-ink: var(--ui-paper-soft);
+  --pack-face: var(--ui-charcoal);
+  clip-path: none !important;
+  transform: none !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-surface) !important;
+  box-shadow: none !important;
+  padding: var(--space-5) !important;
+  transition: border-color var(--motion-base), background-color var(--motion-base) !important;
+}
+
+.market-pack--premium { --pack-ink: var(--ui-warning); }
+.market-pack--apex { --pack-ink: var(--ui-accent); }
+.market-reward-pack {
+  clip-path: none !important;
+  padding: var(--space-4) !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-left: 2px solid var(--ui-accent) !important;
+  background: var(--ui-surface) !important;
+  box-shadow: none !important;
+}
+.market-reward-pack .pack-art { height: 6.5rem; margin-bottom: var(--space-3); }
+.market-reward-pack .pack-art__case { width: 7rem; height: 4.5rem; }
+.market-reward-pack h3 { font: 700 var(--type-action)/1.15 var(--font-display) !important; color: var(--ui-paper) !important; }
+.market-reward-pack .btn-act {
+  min-height: var(--control-sm);
+  justify-content: space-between;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-left: 2px solid var(--ui-accent) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper) !important;
+}
+.market-reward-pack .btn-act:hover { background: var(--ui-control-hover) !important; }
+.market-pack:hover, .market-pack:focus-within { border-color: var(--pack-ink) !important; }
+.market-pack > div:first-child:not(.pack-art) { background: var(--pack-ink) !important; }
+.market-pack h3 { font-family: var(--font-display) !important; color: var(--ui-paper) !important; }
+.market-pack p, .market-pack .mono { color: var(--ui-text-secondary) !important; text-shadow: none !important; }
+.market-pack .btn-act {
+  width: 100%;
+  border: 1px solid var(--ui-paper) !important;
+  background: var(--ui-paper) !important;
+  color: var(--ui-canvas) !important;
+}
+.market-pack .btn-act .act-title { color: inherit !important; }
+.market-pack .btn-act:hover:not(:disabled) { background: var(--ui-paper-bright) !important; }
+.market-pack .btn-act:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 3px; }
+
+.pack-art {
+  height: 9rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: var(--space-4);
+  overflow: hidden;
+  background: repeating-linear-gradient(135deg, transparent 0 9px, var(--ui-line) 10px 11px);
+  border: 1px solid var(--ui-line);
+  perspective: 700px;
+}
+.pack-art__case, .pack-sequence__seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--pack-ink, var(--ui-paper));
+  background: linear-gradient(145deg, var(--ui-charcoal-hover), var(--ui-canvas));
+  border: 1px solid currentColor;
+  box-shadow: 5px 6px 0 var(--ui-canvas), 6px 7px 0 var(--ui-line-strong);
+}
+.pack-art__case {
+  width: 8.5rem;
+  height: 6rem;
+  transform: rotate(-8deg) rotateY(-12deg);
+  transition: transform var(--motion-slow) var(--ease-ui);
+}
+.market-pack:hover .pack-art__case { transform: rotate(-3deg) rotateY(0); }
+.pack-art__case i { position: absolute; inset: 5px; border: 1px solid var(--ui-line-strong); }
+.pack-art__case b, .pack-sequence__seal span { font: 800 2.5rem/1 var(--font-display); }
+.pack-art__case span { position: absolute; bottom: 8px; font: 600 0.75rem/1 var(--font-ui); }
+.pack-opening-center { position: fixed !important; inset: 0; background: var(--ui-canvas) !important; }
+.pack-sequence { display: grid; justify-items: center; gap: var(--space-4); color: var(--ui-paper); }
+.pack-sequence__seal {
+  width: 9rem;
+  height: 11rem;
+  color: var(--ui-paper);
+  animation: pack-seal 2.6s var(--ease-ui) both;
+}
+.pack-sequence--high .pack-sequence__seal { color: var(--ui-accent); }
+.pack-sequence__label { color: var(--ui-text-secondary); font: 600 var(--type-meta)/1 var(--font-ui); letter-spacing: .12em; }
+.pack-sequence h2 { margin: 0; font: 800 var(--type-section)/1 var(--font-display); text-transform: uppercase; }
+.pack-sequence__progress { width: 12rem; height: 2px; background: var(--ui-line); overflow: hidden; }
+.pack-sequence__progress i { display: block; height: 100%; background: var(--ui-accent); animation: pack-progress 2.6s ease-in-out both; }
+.pack-sequence__skip {
+  min-height: var(--control-sm);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--ui-line-strong);
+  background: var(--ui-control-surface);
+  color: var(--ui-text-secondary);
+  font: 600 var(--type-meta)/1 var(--font-ui);
+  letter-spacing: .06em;
+  cursor: pointer;
+}
+.pack-sequence__skip:hover, .pack-sequence__skip:focus-visible {
+  border-color: var(--ui-focus);
+  color: var(--ui-paper);
+}
+.pack-reveal-flash { position: fixed; inset: 0; z-index: 2001; pointer-events: none; background: var(--ui-paper); animation: pack-flash 350ms ease-out both; }
+.aoc-editorial .pack-sequence__seal { animation: pack-seal 2.6s var(--ease-ui) both !important; }
+.aoc-editorial .pack-sequence__progress i { animation: pack-progress 2.6s ease-in-out both !important; }
+.aoc-editorial .pack-reveal-flash { animation: pack-flash 350ms ease-out both !important; }
+.aoc-editorial .reveal-container .pulled-card-wrapper { animation: pack-card-enter 450ms var(--ease-ui) both !important; }
+@keyframes pack-seal {
+  0% { opacity: 0; transform: translateY(16px) rotate(-8deg); }
+  25%, 65% { opacity: 1; transform: translateY(0) rotate(0); }
+  90% { transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(1.15); }
+}
+@keyframes pack-progress { from { width: 0; } to { width: 100%; } }
+@keyframes pack-flash { from { opacity: .25; } to { opacity: 0; } }
+@keyframes pack-card-enter { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .aoc-editorial .pack-sequence__seal, .aoc-editorial .pack-sequence__progress i,
+  .aoc-editorial .reveal-container .pulled-card-wrapper, .aoc-editorial .pack-reveal-flash { animation: none !important; }
+  .pack-reveal-flash { display: none; }
+  .pack-art__case { transition: none; }
+}

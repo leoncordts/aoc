@@ -1,10 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import Card, { getFactionIcon } from './Card';
+import { createPortal } from 'react-dom';
+import Card, { getFactionColor, getFactionIcon } from './Card';
 import { playSound } from '../logic/audio'; 
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
 import TeamPlanner from './TeamPlanner';
 import { loadTeamPlan } from '../logic/teamPlan.js';
+import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
+import { findPendingEncounterNodeId } from '../logic/roguelikeMapNavigation';
+import { getRoguelikeCardSlotType, moveRoguelikeCard } from '../logic/roguelikeDeckMovement';
+import './RoguelikeMapEditorial.css';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
 
@@ -139,10 +144,13 @@ function Corners({ color='var(--win)', size=8 }) {
 }
 
 // ── Node Preview Modal ────────────────────────────────────────────────────
-function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, baseHp = 200, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction, username = 'AGENT' }) {
+function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onStartEvent, isCoop, myNodeReady, partnerNodeReady, onReadyClick, runDeck, onInstantHeal, credits, onSpendCredits, partnerFunding, conn, sectorFaction, username = 'AGENT', squadSize = 1, ascension = 0 }) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [doneHeal, setDoneHeal] = useState(false);
   const actionLockedRef = React.useRef(false);
+  const closeTimerRef = React.useRef(null);
+
+  useEffect(() => () => clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -178,35 +186,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   const totalFunding = myFunding + (partnerFunding || 0);
   const isFullyFunded = !isPaidSafehouse || totalFunding >= 100;
 
-  let actualDiff = 1;
-  if (sector === 1)      actualDiff = isBoss ? 3 : (isElite ? 2 : 1);
-  else if (sector === 2) actualDiff = isBoss ? 3 : (isElite ? 3 : 2);
-  else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
-  else actualDiff = 4;
+  const enemyType = isBoss ? 'boss' : isElite ? 'elite' : 'standard';
+  const actualDiff = getRogueEnemyProfile({ sector, nodeType: enemyType, ascension }).difficulty;
+  const displayHp = getRogueEnemyHP({ sector, nodeType: enemyType, players: isCoop ? squadSize : 1, ascension });
 
   const diffNames = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'];
   const diffColors = ['','var(--win)','var(--ep)','var(--r-epi)','var(--lose)'];
   
-  const sIdx = Math.min(sector, 5) - 1; 
-  let displayHp = 0;
-
-  if (isCoop) {
-      if (isBoss) displayHp = [850, 1050, 1350, 1700, 2200][sIdx];
-      else if (isElite) displayHp = [750, 750, 1000, 750, 1000][sIdx];
-      else displayHp = [500, 500, 700, 500, 700][sIdx];
-
-      if (sector > 5) displayHp += (isBoss ? 250 : 125) * (sector - 5);
-  } else {
-      if (isBoss) displayHp = [500, 600, 780, 960, 1200][sIdx];
-      else if (isElite) displayHp = [400, 450, 600, 450, 600][sIdx];
-      else displayHp = [300, 300, 420, 300, 420][sIdx];
-
-      if (sector > 5) displayHp += (isBoss ? 150 : 75) * (sector - 5);
-  }
-
-  const spGain = isBoss ? (3 + Math.floor(sector/3)) : (isElite ? (sector > 3 ? 2 : 1) : 1);
-  const creditGain = Math.floor((isBoss ? 500 : (isElite ? 200 : 75)) * (1 + sector * 0.15));
-  const packReward = isBoss ? '1x SEKTOR-KERN CACHE' : (isElite ? '1x GHOST DATA PACK' : null);
+  const isEncrypted = nodeObj.type === 'encrypted';
+  const eliteReward = isElite || n === 3;
+  const spGain = isBoss ? 2 : eliteReward || isEncrypted ? 1 : '0–1';
+  const creditGain = Math.floor((isBoss ? 500 : eliteReward || isEncrypted ? 200 : 75) * (1 + sector * 0.15));
+  const packReward = isBoss ? (sector === 5 ? '1x OMNIVERSE CACHE' : '1x SEKTOR-KERN CACHE') : (eliteReward ? '1x GHOST DATA' : null);
 
   const handleAction = () => {
     if (actionLockedRef.current || isProcessing) return;
@@ -221,11 +212,12 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
       setIsProcessing(true);
       if (nodeObj.type === 'safehouse') {
         if (isPaidSafehouse) onSpendCredits(isCoop ? myFunding : 100); 
-        setTimeout(() => {
-          if (onInstantHeal) onInstantHeal(20); 
-          setDoneHeal(true);
-          setTimeout(() => onClose(), 1200); 
-        }, 800);
+        // Die Reparatur wird vor der Animation gespeichert und übersteht einen Reload.
+        if (onInstantHeal) onInstantHeal(20);
+        setDoneHeal(true);
+        closeTimerRef.current = setTimeout(() => {
+          onClose();
+        }, 1200);
       } else {
         onClose();
         if (isEvent) {
@@ -240,23 +232,25 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
   };
 
   return (
-    <div style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
-      <div style={{ position: 'absolute', inset: 0, background: `radial-gradient(circle at 50% 50%, ${info.color}15 0%, transparent 60%)`, pointerEvents: 'none' }} />
-      <div style={{position:'relative',width:'min(1120px,96vw)',maxHeight:'94vh',background:'rgba(6,4,12,0.96)',backdropFilter:'blur(25px)',border:`1px solid ${info.color}44`,borderTop:`4px solid ${info.color}`,padding:'40px',display:'flex',flexDirection:'column',boxShadow:`0 30px 90px rgba(0,0,0,1), 0 0 60px ${info.glow}`,animation:'modalScaleIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',overflow:'hidden'}} onClick={e=>e.stopPropagation()}>
-        <Corners color={info.color} size={12}/>
+    <div className="rl-node-dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="rl-node-dialog-title" style={{position:'fixed',inset:0,zIndex:30000,background:'#05020e',display:'flex',alignItems:'center',justifyContent:'center',animation:'backdropFade 0.25s ease-out forwards'}} onClick={onClose}>
+      <div className="rl-node-dialog" style={{'--node-accent': info.color}} onClick={e=>e.stopPropagation()}>
         
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
+        <div className="rl-node-dialog-header" style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}}>
           <div>
-            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
-            <div style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
+            <div className="mono rl-node-dialog-kicker" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.3)',letterSpacing:'3px',marginBottom:'4px'}}>SEKTOR {sector} — NODE {n}/7</div>
+            <div id="rl-node-dialog-title" className="rl-node-dialog-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontSize:'1.7rem',fontWeight:900,letterSpacing:'4px',color:info.color,textShadow:`0 0 20px ${info.glow}`}}>
               {done ? '✓ CLEARED' : <>{info.icon} <GameTerm term={nodeTermId(nodeObj.type)}>{info.label}</GameTerm></>}
             </div>
-            <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
+            <div className="mono rl-node-dialog-target" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.4)',marginTop:'2px'}}>{nodeObj.target}</div>
           </div>
-          <button onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
+          <button className="rl-node-dialog-close" aria-label="Knotendetails schließen" onClick={onClose} style={{background:'transparent',border:'1px solid #333',color:'#555',padding:'6px 10px',cursor:'pointer',fontFamily:"'IBM Plex Mono',monospace",fontSize:'0.75rem',letterSpacing:'2px'}}>✕</button>
         </div>
 
-        {done ? (
+        {doneHeal ? (
+          <div role="status" style={{ padding: '20px', textAlign: 'center' }}>
+            Reparatur abgeschlossen. Deine Integrität wurde bis zum Maximum aufgefüllt.
+          </div>
+        ) : done ? (
           <div style={{padding:'20px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',textAlign:'center'}}>
             <div style={{fontSize:'2rem',marginBottom:'8px'}}>✓</div>
             <div className="mono" style={{color:'var(--win)',fontSize:'0.8rem',letterSpacing:'3px'}}>NODE BEREITS ABGESCHLOSSEN</div>
@@ -265,7 +259,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
           <>
             {isEvent ? (
                <div style={{display: 'flex', flexDirection: 'column', gap: '15px', marginBottom: '20px'}}>
-                 <div style={{padding:'15px',background:`${info.color}11`,border:`1px solid ${info.color}33`,borderLeft:`3px solid ${info.color}`}}>
+               <div className="rl-node-dialog-event" style={{padding:'15px',background:`${info.color}11`,border:`1px solid ${info.color}33`,borderLeft:`3px solid ${info.color}`}}>
                     <div className="mono" style={{fontSize:'0.8rem',color:info.color,fontWeight:700,letterSpacing:'2px',marginBottom:'8px'}}>{eventData.title}</div>
                     <div style={{fontSize:'0.9rem',color:'#ddd',lineHeight:'1.5',marginBottom:'15px'}}>{eventData.desc}</div>
                     <div className="mono" style={{padding:'8px',background:'rgba(0,0,0,0.5)',color:'#fff',fontSize:'0.75rem',borderLeft:`2px solid ${info.color}`}}>
@@ -274,7 +268,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                  </div>
 
                  {isPaidSafehouse && (
-                   <div style={{padding:'20px',background:'rgba(255,215,0,0.05)',border:'1px solid rgba(255,215,0,0.2)',borderRadius:'8px'}}>
+                   <div className="rl-node-dialog-payment" style={{padding:'20px',background:'rgba(255,215,0,0.05)',border:'1px solid rgba(255,215,0,0.2)',borderRadius:'8px'}}>
                      <div className="mono" style={{fontSize:'0.8rem',color:'#ffd700',letterSpacing:'2px',marginBottom:'15px',textAlign:'center'}}>
                        REPARATUR-KOSTEN: 100 CREDITS
                      </div>
@@ -318,30 +312,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                <>
                  <div style={{display:'flex',gap:'8px',marginBottom:'16px',flexWrap:'wrap'}}>
                   <div style={{padding:'6px 14px',background:`${diffColors[actualDiff]}15`,border:`1px solid ${diffColors[actualDiff]}44`,borderLeft:`3px solid ${diffColors[actualDiff]}`}}>
-                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.28)',letterSpacing:'2px'}}>THREAT LEVEL</div>
-                    <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem',letterSpacing:'3px'}}>{diffNames[actualDiff]}</div>
+                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.65)',letterSpacing:'2px'}}>GEGNER</div>
+                    <div className="mono" style={{color:diffColors[actualDiff],fontWeight:700,fontSize:'0.85rem'}}>{isEncrypted ? 'Falls Kampf · ' : ''}{diffNames[actualDiff]} · {displayHp} HP</div>
                   </div>
                  </div>
-                 
-                 <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill, minmax(220px, 1fr))',gap:'25px',overflowY:'auto',flex:1,margin:'10px 0 25px',paddingRight:'10px',alignContent:'start'}}>
-            {chars.map((c,i) => (
-              <div key={i} style={{ width: '220px', height: '308px', position: 'relative', margin:'0 auto' }}>
-                <div style={{ transform: 'scale(0.611)', transformOrigin: 'top left', width: '360px', height: '504px' }}>
-                  <Card card={c} context="inventory" />
-                </div>
-              </div>
-            ))}
-            {effs.map((c,i) => (
-              <div key={'e'+i} style={{ width: '220px', height: '308px', position: 'relative', margin:'0 auto' }}>
-                <div style={{ transform: 'scale(0.611)', transformOrigin: 'top left', width: '360px', height: '504px' }}>
-                  <Card card={c} context="inventory" />
-                </div>
-              </div>
-            ))}
-          </div>
+                 <details className="rl-node-dialog-team" style={{ margin: '0 0 16px', color: '#ccc' }}>
+                   <summary style={{ cursor: 'pointer' }}>Dein Team ansehen · {chars.length} Agenten, {effs.length} Taktiken</summary>
+                   <p>Agenten · {chars.map(card => card.name).join(' · ')}</p>
+                   <p>Taktiken · {effs.map(card => card.name).join(' · ')}</p>
+                 </details>
 
-                 <div style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
-                    <div className="mono" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.6)',letterSpacing:'2px',marginBottom:'8px'}}>▸ ERWARTETE BELOHNUNG BEI SIEG</div>
+                 <div className="rl-node-dialog-reward" style={{padding:'12px 14px',background:'rgba(0,229,255,0.04)',border:'1px solid rgba(0,229,255,0.1)',borderLeft:'3px solid var(--win)',marginBottom:'16px'}}>
+                    <div className="mono rl-node-dialog-reward-label" style={{fontSize:'0.75rem',color:'rgba(0,229,255,0.8)',letterSpacing:'2px',marginBottom:'8px'}}>BASISBELOHNUNG BEI SIEG</div>
                     <div style={{display:'flex', gap:'15px', flexWrap:'wrap', alignItems: 'center'}}>
                       <div style={{fontSize:'0.9rem', color:'#fff'}}><b>+{creditGain}</b> CR</div>
                       <div style={{fontSize:'0.9rem', color:'#bc13fe'}}><b>+{spGain}</b> SP ⏫</div>
@@ -355,11 +337,11 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
                </>
             )}
             
-            <div style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
+            <div className="rl-node-dialog-actions" style={{display:'flex', gap:'20px', marginTop:'auto', paddingTop:'30px'}}>
               <button 
                 onClick={onClose} 
                 disabled={myNodeReady || isProcessing} 
-                className="menu-btn"
+                className="menu-btn rl-node-dialog-button rl-node-dialog-cancel"
                 style={{
                   flex:1, padding:'20px', background:'rgba(255,255,255,0.03)', 
                   border:'1px solid #3a4a5a', color:'#889', 
@@ -370,10 +352,18 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
               >
                 ABBRECHEN
               </button>
+              {nodeObj.type === 'safehouse' && !isCoop && (
+                <button type="button" className="menu-btn rl-node-dialog-button rl-node-dialog-secondary" disabled={isProcessing} onClick={() => {
+                  if (actionLockedRef.current) return;
+                  actionLockedRef.current = true;
+                  onInstantHeal?.(0);
+                  onClose();
+                }}>Ohne Heilung weiter</button>
+              )}
               {isActive && (
                 <button 
                   onClick={(!myNodeReady && !isProcessing && !doneHeal && (!isPaidSafehouse || isFullyFunded || (!isCoop && credits >= 100))) ? handleAction : undefined} 
-                  className="menu-btn btn-primary"
+                  className="menu-btn btn-primary rl-node-dialog-button rl-node-dialog-primary"
                   style={{
                     flex:2, padding:'20px', 
                     background: myNodeReady ? 'transparent' : (doneHeal ? 'rgba(0,255,68,0.2)' : `${info.color}22`),
@@ -410,7 +400,7 @@ function NodeModal({ nodeObj, sector, currentNode, onClose, onStartBattle, onSta
 }
 
 // ── Big Map Node ──────────────────────────────────────────────────────────
-function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes, isCoop, pathHistory, reachableIds, isMobile, onShowBottomSheet }) {
+function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes, isCoop, pathHistory, reachableIds, isMobile, onShowBottomSheet, ascension = 0 }) {
   const [hovered, setHovered] = useState(false);
   const n       = nodeObj.step;
   const info    = NODE_TYPES[nodeObj.type];
@@ -418,11 +408,7 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
   const isBoss = nodeObj.type === 'boss';
   const isElite = nodeObj.type === 'elite';
    
-  let actualDiff = 1;
-  if (sector === 1)      actualDiff = isBoss ? 3 : (isElite ? 2 : 1);
-  else if (sector === 2) actualDiff = isBoss ? 3 : (isElite ? 3 : 2);
-  else if (sector === 3) actualDiff = isBoss ? 4 : (isElite ? 4 : 3);
-  else actualDiff = 4;
+  const actualDiff = getRogueEnemyProfile({ sector, nodeType: isBoss ? 'boss' : isElite ? 'elite' : 'standard', ascension }).difficulty;
 
   const threatName = ['','TRAINEE','OPERATIVE','STRATEGIST','ARCHITECT'][actualDiff];
   const done    = n < currentNode;
@@ -450,9 +436,19 @@ function MapNode({ nodeObj, currentNode, sector, onSelect, myVote, partnerVotes,
 
   return (
       <div
+        role="button"
+        tabIndex={active && !isBlocked ? 0 : -1}
+        aria-label={`Node ${n} · ${info.label} · ${nodeObj.target}`}
+        aria-disabled={!active || isBlocked}
         style={{ display:'flex', flexDirection:'column', alignItems:'center',
           cursor: (active && !isBlocked) ? 'pointer' : 'default', flexShrink:0, userSelect:'none',
           opacity: isLocked ? 0.3 : isBlocked ? 0.2 : 1, position:'relative' }}
+        onKeyDown={event => {
+          if (active && !isBlocked && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
         onClick={() => {
           if (!active || isBlocked) return;
           /* MOBILE OPTIMIZATION START */
@@ -647,14 +643,71 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const partnerFunding = Object.values(partnerFundingData).reduce((sum, val) => sum + val, 0);
   
   const [swapSource, setSwapSource] = useState(null); 
+  const [inspectDockCard, setInspectDockCard] = useState(null);
+  const [dragSource, setDragSource] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
+  const suppressDockClickRef = useRef(false);
+  const dragPointerRef = useRef(null);
+  const dragPreviewRef = useRef(null);
   const [hoveredChipCard, setHoveredChipCard] = useState(null);
   const [glitchingSlots, setGlitchingSlots] = useState(new Set());
+
+  useEffect(() => {
+    if (!inspectDockCard) return undefined;
+    const handleInspectKeyDown = event => {
+      if (event.key === 'Escape') setInspectDockCard(null);
+    };
+    window.addEventListener('keydown', handleInspectKeyDown);
+    return () => window.removeEventListener('keydown', handleInspectKeyDown);
+  }, [inspectDockCard]);
+
+  useEffect(() => () => {
+    const activeDrag = dragPointerRef.current;
+    activeDrag?.cleanup?.();
+    if (activeDrag?.frame) cancelAnimationFrame(activeDrag.frame);
+  }, []);
 
   const { currentHP, maxHP, sector, node, runDeck, bank = [] } = roguelikeRun;
   const hpPct   = Math.max(0, Math.min(100, (currentHP / maxHP) * 100));
   const hpColor = hpPct > 60 ? 'var(--win)' : hpPct > 25 ? 'var(--ep)' : 'var(--lose)';
   const chars   = runDeck.chars || [];
   const effs    = runDeck.effs || [];
+  const vaultSize = 2 + (roguelikeRun.augments || []).filter(a => a.type === 'vault_expander').length;
+  const factionProgress = React.useMemo(() => {
+    const counts = new Map();
+    chars.forEach(card => {
+      if (!card?.faction || card.type === 'effect') return;
+      const factions = Array.isArray(card.faction)
+        ? card.faction
+        : String(card.faction).split(',');
+      factions.forEach(faction => {
+        const id = String(faction).trim().toUpperCase();
+        if (id) counts.set(id, (counts.get(id) || 0) + 1);
+      });
+    });
+    const boosted = new Set();
+    (roguelikeRun.augments || []).forEach(augment => {
+      if (augment?.type === 'synergy' && augment.faction) boosted.add(String(augment.faction).trim().toUpperCase());
+    });
+    return [...new Set([...counts.keys(), ...boosted])]
+      .filter(Boolean)
+      .map(id => {
+        const count = counts.get(id) || 0;
+        const hasBoost = boosted.has(id);
+        return {
+          id,
+          name: id,
+          count,
+          threshold: hasBoost ? 2 : 3,
+          hasBoost,
+          active: count >= 3 || hasBoost,
+          icon: getFactionIcon(id),
+          color: getFactionColor(id),
+        };
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active) || b.count - a.count || a.name.localeCompare(b.name));
+  }, [chars, roguelikeRun.augments]);
+  const activeFactionCount = factionProgress.filter(faction => faction.active).length;
 
   const handleSwapClick = React.useCallback((loc, type, idx, cardObj) => {
       if (!swapSource) {
@@ -711,6 +764,148 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       setTimeout(() => setGlitchingSlots(new Set()), 600);
       if (onUpdateRun) onUpdateRun({ ...roguelikeRun, runDeck: newDeck, bank: cleanBank });
   }, [swapSource, chars, effs, bank, roguelikeRun, onUpdateRun]);
+
+  const handleDockDrop = React.useCallback((source, target) => {
+    setDragSource(null);
+    setDropTarget(null);
+    setSwapSource(null);
+
+    const result = moveRoguelikeCard({
+      runDeck,
+      bank,
+      source,
+      target,
+      vaultSize,
+    });
+    if (!result.ok) {
+      if (!['same-slot', 'empty-source', 'locked'].includes(result.reason)) playSound('crisis');
+      return;
+    }
+
+    playSound('click');
+    const glitchKeys = new Set([
+      `${source.loc}-${source.type}-${source.idx}`,
+      `${target.loc}-${target.type}-${target.idx}`,
+    ]);
+    setGlitchingSlots(glitchKeys);
+    setTimeout(() => setGlitchingSlots(new Set()), 600);
+    onUpdateRun?.({ ...roguelikeRun, runDeck: result.runDeck, bank: result.bank });
+  }, [runDeck, bank, vaultSize, roguelikeRun, onUpdateRun]);
+
+  const handleDockPointerStart = React.useCallback((event, card, loc, type, idx, locked) => {
+    if (event.button !== 0 || !card || locked) return;
+    const tile = event.currentTarget;
+    const rect = tile.getBoundingClientRect();
+    const gameUi = document.getElementById('game-ui');
+    const zoom = gameUi ? (parseFloat(getComputedStyle(gameUi).zoom) || 1) : 1;
+    const width = tile.offsetWidth * zoom;
+    const height = tile.offsetHeight * zoom;
+    if (!rect.width || !rect.height || !width || !height) return;
+
+    const drag = {
+      source: { loc, type, idx, card, locked },
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      anchorX: ((event.clientX - rect.left) / rect.width) * width,
+      anchorY: ((event.clientY - rect.top) / rect.height) * height,
+      width,
+      height,
+      scale: 1.18,
+      active: false,
+      targetKey: null,
+      frame: 0,
+      cleanup: null,
+    };
+    dragPointerRef.current = drag;
+
+    const resolveTarget = (clientX, clientY) => {
+      const targetTile = document.elementFromPoint(clientX, clientY)?.closest('[data-dock-loc]');
+      if (!targetTile) return null;
+      const targetLoc = targetTile.dataset.dockLoc;
+      const targetType = targetTile.dataset.dockType;
+      const targetIdx = Number(targetTile.dataset.dockIdx);
+      const targetLocked = targetTile.dataset.dockLocked === 'true';
+      if (!['deck', 'bank'].includes(targetLoc) || !Number.isInteger(targetIdx) || targetLocked) return null;
+
+      const targetCard = targetLoc === 'bank'
+        ? bank[targetIdx]
+        : runDeck?.[targetType]?.[targetIdx];
+      const target = { loc: targetLoc, type: targetType, idx: targetIdx, card: targetCard || null, locked: targetLocked };
+      const compatible = targetLoc === 'deck'
+        ? targetType === drag.source.type
+        : targetCard
+          ? getRoguelikeCardSlotType(targetCard) === drag.source.type
+          : targetIdx <= bank.filter(Boolean).length;
+      return compatible ? target : null;
+    };
+
+    const onPointerMove = moveEvent => {
+      if (dragPointerRef.current !== drag || moveEvent.pointerId !== drag.pointerId) return;
+      const distance = Math.hypot(moveEvent.clientX - drag.startX, moveEvent.clientY - drag.startY);
+      if (!drag.active && distance < 7) return;
+      if (!drag.active) {
+        drag.active = true;
+        suppressDockClickRef.current = true;
+        setSwapSource(null);
+        setInspectDockCard(null);
+        setDragSource({ ...drag.source, width: drag.width, height: drag.height });
+      }
+
+      moveEvent.preventDefault();
+      drag.lastX = moveEvent.clientX;
+      drag.lastY = moveEvent.clientY;
+      if (!drag.frame) {
+        drag.frame = requestAnimationFrame(() => {
+          drag.frame = 0;
+          const preview = dragPreviewRef.current;
+          if (!preview || !drag.active) return;
+          const left = drag.lastX - drag.anchorX * drag.scale;
+          const top = drag.lastY - drag.anchorY * drag.scale;
+          preview.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${drag.scale})`;
+        });
+      }
+
+      const target = resolveTarget(moveEvent.clientX, moveEvent.clientY);
+      const nextTargetKey = target ? `${target.loc}-${target.type}-${target.idx}` : null;
+      if (nextTargetKey !== drag.targetKey) {
+        drag.targetKey = nextTargetKey;
+        setDropTarget(nextTargetKey);
+      }
+    };
+
+    const finishDrag = (finishEvent, shouldDrop) => {
+      if (dragPointerRef.current !== drag || finishEvent.pointerId !== drag.pointerId) return;
+      drag.cleanup?.();
+      if (drag.frame) cancelAnimationFrame(drag.frame);
+      drag.frame = 0;
+      dragPointerRef.current = null;
+      if (!drag.active) return;
+
+      finishEvent.preventDefault();
+      setDragSource(null);
+      setDropTarget(null);
+      if (shouldDrop) {
+        const target = resolveTarget(finishEvent.clientX, finishEvent.clientY);
+        if (target) handleDockDrop(drag.source, target);
+      }
+      window.setTimeout(() => { suppressDockClickRef.current = false; }, 250);
+    };
+
+    const onPointerUp = upEvent => finishDrag(upEvent, true);
+    const onPointerCancel = cancelEvent => finishDrag(cancelEvent, false);
+    drag.cleanup = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+  }, [bank, runDeck, handleDockDrop]);
 
   const renderMiniChip = React.useCallback((card, loc, type, idx, locked = false) => {
       const slotType = type || (card?.type === 'effect' || card?.buff !== undefined ? 'effs' : 'chars');
@@ -797,6 +992,57 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       </div>
     );
   }, [swapSource, handleSwapClick, glitchingSlots]);
+
+  const renderDockCard = React.useCallback((card, loc, type, idx, locked = false) => {
+    const slotType = type || getRoguelikeCardSlotType(card);
+    const tileKey = `${loc}-${slotType}-${idx}`;
+    const isDragging = dragSource?.loc === loc && dragSource?.idx === idx && dragSource?.type === slotType;
+    const isDropTarget = dropTarget === tileKey;
+    const isGlitching = glitchingSlots.has(`${loc}-${slotType}-${idx}`);
+    const label = card?.name
+      ? `${card.name} · ${loc === 'bank' ? 'Vault-Karte' : slotType === 'effs' ? 'Taktik' : 'Run-Karte'}`
+      : `Leerer ${loc === 'bank' ? 'Vault-' : 'Run-'}Slot`;
+
+    const openCard = () => {
+      if (!card) return;
+      setSwapSource(null);
+      setInspectDockCard({ card, label, loc, type: slotType });
+      playSound('click');
+    };
+
+    return (
+      <div
+        key={`${loc}-${slotType}-${idx}`}
+        className={`rl-map-card-tile${locked ? ' is-locked' : ''}${isDragging ? ' is-dragging' : ''}${isDropTarget ? ' is-drop-target' : ''}${isGlitching ? ' is-glitching' : ''}${!card ? ' is-empty' : ''}`}
+        data-dock-loc={loc}
+        data-dock-type={slotType}
+        data-dock-idx={idx}
+        data-dock-locked={locked ? 'true' : 'false'}
+        role="button"
+        tabIndex={0}
+        aria-label={card ? `${label}, zum Anzeigen anklicken${locked ? ', geschützt' : ', zum Verschieben ziehen'}` : label}
+        aria-grabbed={isDragging || undefined}
+        title={card ? `${label} · anklicken für Vollansicht${locked ? ' · geschützt' : ' · ziehen zum Verschieben'}` : label}
+        draggable={false}
+        onPointerDown={(event) => handleDockPointerStart(event, card, loc, slotType, idx, locked)}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (suppressDockClickRef.current) return;
+          openCard();
+        }}
+        onKeyDown={(e) => {
+          if (card && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            openCard();
+          }
+        }}
+      >
+        {card ? <Card card={card} context="deck" disableLongPress /> : (
+          <div className="rl-map-empty-card" aria-hidden="true"><span>＋</span><small>{swapSource ? 'ABLEGEN' : 'LEER'}</small></div>
+        )}
+      </div>
+    );
+  }, [swapSource, dragSource, dropTarget, glitchingSlots, handleDockPointerStart]);
 
   const [pathHistory, setPathHistory] = useState(() => {
     if (!roguelikeRun) return [];
@@ -978,6 +1224,12 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const getReachableNodeIds = React.useCallback(() => {
     const currCol = layout[node - 1];
     if (!currCol) return new Set();
+    if (roguelikeRun.pendingEncounter) {
+      const resumeNodeId = findPendingEncounterNodeId(currCol, roguelikeRun.pendingEncounter);
+      // Older/interrupted saves can retain a node ID from a previous map layout.
+      // Keep that encounter locked when it matches, otherwise let the player choose an active node again.
+      return new Set(resumeNodeId ? [resumeNodeId] : currCol.filter(nodeObj => nodeObj.step === node).map(nodeObj => nodeObj.id));
+    }
     if (node === 1) return new Set(currCol.map(n => n.id));
     const prevCol = layout[node - 2];
     if (!prevCol) return new Set(currCol.map(n => n.id));
@@ -989,7 +1241,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
       if (isAdjacentConnection(iA, prevCol.length, iB, currCol.length)) reachable.add(n.id);
     });
     return reachable;
-  }, [layout, node, pathHistory]);
+  }, [layout, node, pathHistory, roguelikeRun.pendingEncounter]);
 
   const handleNodeSelect = (nodeObj) => {
     if (nodeObj.step !== node) return;
@@ -1027,7 +1279,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
     .map(([usr, nId]) => ({ username: usr, nodeId: nId }));
 
   return (
-    <div className="roguelike-map-screen" style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
+    <div className={`roguelike-map-screen roguelike-map-editorial${isMobile ? ' is-mobile' : ''}`} style={{position:'fixed',inset:0,overflow:'hidden',background:'#05020e',display:'flex',flexDirection:'column',fontFamily:"'IBM Plex Mono',monospace"}}>
       <div className="top-bar roguelike-map-header" style={{position:'relative',zIndex:2,padding:'15px 25px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${sectorFaction.color}44`,background:'rgba(5,0,12,0.8)',backdropFilter:'blur(10px)',flexShrink:0,marginBottom:0}}>
         <div>
           <div className="roguelike-map-title" style={{fontFamily:"'Barlow Condensed',sans-serif",fontWeight:900,fontSize:'1.4rem',letterSpacing:'4px',color:sectorFaction.color,textShadow:`0 0 12px ${sectorFaction.color}66`}}>{sectorFaction.name} · SEKTOR {sector}</div>
@@ -1056,17 +1308,50 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
               <span className="hud-value">LABOR</span>
             </div>
           )}
-          <div className="hud-status-module agent" onClick={onBack} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', paddingLeft: '15px', paddingRight: '25px', marginLeft: '-5px', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', cursor: 'pointer', borderRight: '2px solid var(--lose)' }}>
+          <button type="button" className="hud-status-module agent" onClick={onBack} style={{ borderColor: 'var(--lose)', color: 'var(--lose)', paddingLeft: '15px', paddingRight: '25px', marginLeft: '-5px', clipPath: 'polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%)', cursor: 'pointer', borderRight: '2px solid var(--lose)' }}>
             <span className="hud-label" style={{ color: 'var(--lose)' }}>STATUS</span>
-            <span className="hud-value">ZURÜCK</span>
-          </div>
+            <span className="hud-value">RUN PAUSIEREN</span>
+          </button>
         </div>
       </div>
 
-      <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,display:'flex',overflow:'hidden'}}>
+      {!isMobile && (
+        <div className="rl-map-runbar" aria-label="Aktueller Runstatus">
+          <div className="rl-map-runbar-agent">
+            <small>RUN AGENT</small>
+            <strong>{avatarCard?.name || username || 'GHOST AGENT'}</strong>
+            <span>GTI {avatarCard?.gti ?? '—'} <i>·</i> SP {avatarCard?.sp ?? 0}</span>
+          </div>
+          <div className="rl-map-runbar-hp">
+            <div><small>INTEGRITÄT</small><strong>{currentHP} <i>/ {maxHP}</i></strong></div>
+            <div className="rl-map-runbar-meter"><span style={{ width: `${hpPct}%`, background: hpColor }} /></div>
+          </div>
+          <div className="rl-map-runbar-boosts">
+            <small>BOOSTS &amp; UPLINKS</small>
+            <div>
+              {(roguelikeRun.augments || []).length > 0 ? roguelikeRun.augments.map((mod, index) => {
+                const isSyn = mod.type === 'synergy';
+                const color = isSyn ? 'var(--ui-accent)' : 'var(--semantic-tech)';
+                const icon = mod.icon || (isSyn ? (getFactionIcon(mod.faction) || '🔗') : '📦');
+                return <span key={mod.id || `${mod.name}-${index}`} title={`${mod.name}: ${mod.desc}`} style={{ '--boost-color': color }}>{icon}</span>;
+              }) : <em>KEINE AKTIV</em>}
+            </div>
+          </div>
+          <div className="rl-map-runbar-route">
+            <small>MISSION ROUTE</small>
+            <strong>{node}<i> / 7</i></strong>
+            <div className="rl-map-runbar-route-meta">
+              <span>SCORE <b>{roguelikeRun.stats?.score || 0}</b></span>
+              <span>FLAWLESS <b>×{roguelikeRun.stats?.flawlessStreak || 0}</b></span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="rl-map-layout" style={{position:'relative',zIndex:2,flex:1,minHeight:0,display:'flex',flexDirection:'column',overflow:'hidden'}}>
         <div style={{ position:'absolute', top:8, left:'50%', transform:'translateX(-50%)', zIndex:600, width:'min(520px,70vw)' }}>
           <FirstHint id="run-map" title="RUN-ZUSTAND BLEIBT BESTEHEN">
-            HP bleiben nach einem Node verloren. Prüfe Risiko und Belohnung per Klick auf den Node.
+            Wähle einen verfügbaren Knoten. Deine verbleibenden HP gelten für den ganzen Run.
           </FirstHint>
         </div>
         {/* MOBILE OPTIMIZATION START: Sidebar Toggle Button (nur auf Mobile) */}
@@ -1099,7 +1384,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
         <div className="rl-map-sidebar" style={{
           width:'260px',flexShrink:0,borderRight:'1px solid rgba(188,19,254,0.12)',
           background:'rgba(5,0,12,0.85)',backdropFilter:'blur(15px)',
-          display:'flex',flexDirection:'column',padding:'20px',overflow:'hidden',
+          display:isMobile ? 'flex' : 'none',flexDirection:'column',padding:'20px',overflow:'hidden',
           position: isMobile ? 'fixed' : 'relative',
           /* MOBILE OPTIMIZATION START */
           left: isMobile ? 0 : undefined,
@@ -1198,7 +1483,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                 })()}
              </div>
 
-             {hoveredChipCard && (
+              {isMobile && hoveredChipCard && (
                <div style={{
                  position: 'fixed', left: '270px', top: '50%', transform: 'translateY(-50%)',
                  zIndex: 5000, width: '300px', height: '420px',
@@ -1262,6 +1547,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                             reachableIds={getReachableNodeIds()}
                             isMobile={isMobile}
                             onShowBottomSheet={handleShowBottomSheet}
+                            ascension={roguelikeRun.ascension}
                           />
                         </div>
                       ))}
@@ -1344,6 +1630,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
                               reachableIds={getReachableNodeIds()}
                               isMobile={isMobile}
                               onShowBottomSheet={handleShowBottomSheet}
+                              ascension={roguelikeRun.ascension}
                             />
                           </div>
                         );
@@ -1361,7 +1648,7 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             background:'rgba(5,0,12,0.8)', backdropFilter:'blur(8px)',
             border:'1px solid rgba(255,255,255,0.05)',
             borderLeft:`4px solid ${isCoop ? 'var(--ep)' : 'var(--apex-pink)'}`,
-            display:'flex', alignItems:'center', justifyContent:'space-between', gap:'20px',
+            display:isMobile ? 'flex' : 'none', alignItems:'center', justifyContent:'space-between', gap:'20px',
           }}>
             <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.22)',letterSpacing:'2px',whiteSpace:'nowrap',flexShrink:0}}>
               ▸ {isCoop ? 'CO-OP ABSTIMMUNG' : 'PFAD WÄHLEN'}
@@ -1411,11 +1698,89 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
             ) : (
               <div className="mono" style={{fontSize:'0.75rem',color:'rgba(255,255,255,0.18)',letterSpacing:'1px'}}>
                 {/* MOBILE OPTIMIZATION START */}
-                {isMobile ? 'Tap auf aktiven Node für Details' : 'Hover für Details · Klick zum Eintreten'}
+                {roguelikeRun.pendingEncounter
+                  ? 'Kampf unterbrochen · Wähle den markierten Knoten zum Neustart.'
+                  : isMobile ? 'Tippe auf einen verfügbaren Knoten für Details.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}
                 {/* MOBILE OPTIMIZATION END */}
               </div>
             )}
           </div>
+
+          {!isMobile && (
+            <div className="rl-map-card-dock" aria-label="Run-Karten und Vault-Karten">
+              <section className="rl-map-card-group rl-map-run-cards">
+                <header>
+                  <span><b>RUN-KARTEN</b><small>{chars.filter(Boolean).length} AGENTEN · {effs.filter(Boolean).length} TAKTIKEN</small></span>
+                  <em>ZIEHEN · KLICK ANSEHEN</em>
+                </header>
+                <div className="rl-map-card-row">
+                  {renderDockCard(chars[0], 'deck', 'chars', 0, true)}
+                  {Array.from({ length: Math.max(5, chars.length - 1) }).map((_, i) => (
+                    renderDockCard(chars[i + 1], 'deck', 'chars', i + 1)
+                  ))}
+                  {Array.from({ length: Math.max(2, effs.length) }).map((_, i) => (
+                    renderDockCard(effs[i], 'deck', 'effs', i)
+                  ))}
+                </div>
+              </section>
+
+              <section className="rl-map-faction-rail" aria-label="Aktive Fraktionen" aria-live="polite">
+                <header>
+                  <b>AKTIVE FRAKTIONEN</b>
+                  <small>{activeFactionCount}</small>
+                </header>
+                <div className="rl-map-faction-list">
+                  {factionProgress.length ? factionProgress.map(faction => (
+                    <span
+                      key={faction.id}
+                      className={`rl-map-faction-chip${faction.active ? ' is-active' : ' is-inactive'}`}
+                      title={`${faction.name} · ${faction.count}/${faction.threshold}${faction.hasBoost ? ' · Fraktionsboost aktiv' : ''}`}
+                      aria-label={`${faction.name}, ${faction.count} von ${faction.threshold}${faction.active ? ', aktiv' : ', noch nicht aktiv'}${faction.hasBoost ? ' durch Fraktionsboost' : ''}`}
+                      style={{ '--faction-accent': faction.color }}
+                    >
+                      <i aria-hidden="true">{faction.icon}</i>
+                      <b>{faction.name}</b>
+                      <small>{faction.count}/{faction.threshold}</small>
+                    </span>
+                  )) : <span className="rl-map-faction-empty">KEINE AKTIV</span>}
+                </div>
+              </section>
+
+              <section className="rl-map-card-group rl-map-vault-cards">
+                <header>
+                  <span><b>VAULT</b><small>{bank.filter(Boolean).length} VON {vaultSize} GESICHERT</small></span>
+                  <em>ARCHIV</em>
+                </header>
+                <div className="rl-map-card-row">
+                  {Array.from({ length: vaultSize }).map((_, i) => {
+                    const bCard = bank[i];
+                    const bType = getRoguelikeCardSlotType(bCard);
+                    return renderDockCard(bCard, 'bank', bType, i);
+                  })}
+                </div>
+              </section>
+
+              <aside className="rl-map-route-card" aria-live={isCoop ? 'polite' : undefined}>
+                <small>{isCoop ? 'CO-OP ABSTIMMUNG' : 'NÄCHSTER KNOTEN'}</small>
+                <strong>{isCoop ? (myVote ? 'STIMME GESENDET' : 'PFAD WÄHLEN') : (roguelikeRun.pendingEncounter ? 'RUN FORTSETZEN' : `SEKTOR ${sector} · NODE ${node}/7`)}</strong>
+                {!isCoop ? (
+                  <span>{roguelikeRun.pendingEncounter ? 'Wähle den markierten Knoten zum Neustart.' : 'Knoten wählen, Details prüfen und Eintritt bestätigen.'}</span>
+                ) : (
+                  <div className="rl-map-vote-status">
+                    <span className={myVote ? 'is-ready' : ''}>{myVote ? 'DU · BEREIT' : 'DU · WARTEST'}</span>
+                    {Array.from({ length: Math.max(0, squadSize - 1) }).map((_, i) => {
+                      const pVote = derivedPartnerVotes[i];
+                      return <span key={`dock-vote-${i}`} className={pVote ? 'is-ready' : ''}>
+                        {pVote ? pVote.username.toUpperCase() : `P${i + 2} · WARTEST`}
+                      </span>;
+                    })}
+                    {myVote && derivedPartnerVotes.length === squadSize - 1 && <em>AUFLÖSUNG LÄUFT</em>}
+                  </div>
+                )}
+                {!isCoop && <div className="rl-map-route-progress"><i style={{ width: `${Math.min(100, (node / 7) * 100)}%` }} /></div>}
+              </aside>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1504,6 +1869,8 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           baseHp={baseHp}
           nodeObj={selectedNodeObj} 
           sector={sector} 
+          squadSize={squadSize}
+          ascension={roguelikeRun.ascension}
           currentNode={node} 
           onClose={()=>{
              setSelectedNodeObj(null);
@@ -1561,6 +1928,50 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
           onClose={closeTeamPlanner}
           onSaved={setTeamPlan}
         />
+      )}
+
+      {dragSource && createPortal(
+        <div
+          ref={dragPreviewRef}
+          className="rl-card-drag-preview"
+          aria-hidden="true"
+          style={{ width: `${dragSource.width}px`, height: `${dragSource.height}px` }}
+        >
+          <Card card={dragSource.card} context="deck" disableLongPress isInspecting />
+        </div>,
+        document.body
+      )}
+
+      {inspectDockCard && createPortal(
+        <div
+          className="rl-card-inspect-overlay"
+          role="presentation"
+          onClick={() => setInspectDockCard(null)}
+        >
+          <section
+            className="rl-card-inspect-shell"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${inspectDockCard.card.name} Kartenansicht`}
+            onClick={event => event.stopPropagation()}
+          >
+            <header className="rl-card-inspect-header">
+              <span>{inspectDockCard.label}</span>
+              <button
+                type="button"
+                aria-label="Kartenansicht schließen"
+                onClick={() => setInspectDockCard(null)}
+              >
+                SCHLIESSEN <kbd>ESC</kbd>
+              </button>
+            </header>
+            <div className="rl-card-inspect-art">
+              <Card card={inspectDockCard.card} context="lexicon" disableLongPress isInspecting />
+            </div>
+            <footer className="rl-card-inspect-footer">KLICK AUF DIE KARTE · FULL ART / KARTENSEITE</footer>
+          </section>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -26,7 +26,9 @@ export default function RunSetupFlow({
   mySquadReady = false,
 }) {
   const selectedAvatars = (avatars || []).filter(Boolean);
-  const loadoutReady = selection.chars.length === 5 && selection.effs.length === 2;
+  if (avatarCard && !selectedAvatars.some(agent => agent.name === avatarCard.name)) selectedAvatars.unshift(avatarCard);
+  const loadoutReady = selection.chars.length === 5 && selection.effs.length === 2
+    && selection.chars.reduce((sum, card) => sum + (card.gti || 0), 0) <= 450;
 
   const goBack = () => {
     if (step > 1) setStep(step - 1);
@@ -54,11 +56,13 @@ export default function RunSetupFlow({
             <span>01 // IDENTITÄT</span>
             <h1>AGENT WÄHLEN</h1>
           </header>
+          <p>Dein Agent ist in jedem Kampf dabei und zählt für Fraktionsboni. {avatarCard ? 'Ein Agent ist bereits ausgewählt.' : 'Wähle einen Agenten oder erstelle einen neuen.'}</p>
           <div className="agent-choice-list">
             {selectedAvatars.map(agent => (
               <button
                 key={agent.name}
                 className={avatarCard?.name === agent.name ? 'selected' : ''}
+                aria-pressed={avatarCard?.name === agent.name}
                 onClick={() => onSelectAvatar(agent)}
               >
                 <span className="agent-choice-mark">{avatarCard?.name === agent.name ? <Check size={16} /> : null}</span>
@@ -103,6 +107,7 @@ export default function RunSetupFlow({
             <span>03 // FREIGABE</span>
             <h1>RUN BEREIT</h1>
           </header>
+          <p>Prüfe dein Team vor dem Start. Auf der Karte wählst du anschließend deinen nächsten Knoten.</p>
           <div className="run-confirm-summary">
             <div><span>MODUS</span><strong>{modeLabel}</strong></div>
             <div><span>AGENT</span><strong>{avatarCard?.name}</strong></div>
@@ -127,6 +132,7 @@ export default function RunSetupFlow({
                   ? 'BEREIT MELDEN'
                   : 'RUN STARTEN'}
           </Button>
+          <Button variant="ghost" onClick={goBack}>Loadout bearbeiten</Button>
         </section>
       )}
     </div>

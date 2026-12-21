@@ -177,8 +177,13 @@ test('new guest reaches the first run through the three-clash prologue', async (
   await resolvePrologueClash(page);
 
   await page.getByLabel('Codename').fill('NOVA');
-  await page.getByRole('button', { name: /ersten run starten/i }).click();
-  await expect(page.getByText(/sektor 1.*run aktiv/i).first()).toBeVisible();
+  await page.getByRole('button', { name: /run vorbereiten/i }).click();
+  await expect(page.getByRole('heading', { name: 'AGENT WÄHLEN' })).toBeVisible();
+  await page.getByRole('button', { name: /Weiter zum Loadout/i }).click();
+  await expect(page.getByRole('heading', { name: 'Loadout', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Weiter$/i }).click();
+  await page.getByRole('button', { name: 'RUN STARTEN', exact: true }).click();
+  await expect(page.locator('.roguelike-map-screen')).toContainText('SEKTOR 1');
 });
 
 test('an established player is never forced into the prologue', async ({ page }) => {
@@ -209,7 +214,7 @@ test('an interrupted prologue resumes at the next completed clash', async ({ pag
   await page.getByRole('button', { name: /sofort spielen/i }).click();
   await waitForPrologueMatch(page);
   await expect(page.locator('.match-coach')).toContainText(/clash 2 von 3/i);
-  await page.getByRole('button', { name: 'VERLASSEN' }).click();
+  await page.getByRole('button', { name: 'PROLOG ÜBERSPRINGEN' }).click();
   await page.getByRole('button', { name: 'Bestätigen' }).click();
   await expect(page.getByRole('heading', { name: /wie nennen wir dich/i })).toBeVisible();
 });

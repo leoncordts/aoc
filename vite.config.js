@@ -4,6 +4,9 @@ import process from 'node:process'
 
 export default defineConfig({
   plugins: [react()],
+  server: {
+    hmr: process.env.AOC_UI_TEST === '1' ? false : undefined,
+  },
   // Relative assets work in GitHub Pages subdirectories, Electron file:// URLs,
   // and Capacitor without maintaining a different base path for each target.
   // Der Website-Workflow kann per VITE_BASE (z. B. '/aoc/') einen festen Pfad setzen.

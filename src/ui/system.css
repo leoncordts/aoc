@@ -16,21 +16,17 @@ body,
   box-sizing: border-box;
 }
 
-* {
-  cursor: auto !important;
-}
-
 button,
 [role='button'],
 a,
 select,
 label[for] {
-  cursor: pointer !important;
+  cursor: pointer;
 }
 
 button:disabled,
 [aria-disabled='true'] {
-  cursor: not-allowed !important;
+  cursor: not-allowed;
 }
 
 button,
@@ -346,8 +342,28 @@ button.loadout-slot.is-empty:focus-visible {
 
 .loadout-suggest.ui-button {
   width: 100%;
-  margin-top: var(--space-4);
+  margin: var(--space-4) 0 0;
   justify-content: center;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-color: var(--ui-line-strong);
+  background: var(--ui-control-surface);
+  color: var(--ui-paper);
+}
+
+.loadout-suggest.ui-button:hover {
+  border-color: var(--ui-paper-soft);
+  background: var(--ui-control-hover);
+}
+
+.loadout-roster {
+  display: flex;
+  flex-direction: column;
+}
+
+.loadout-roster > * {
+  flex-shrink: 0;
 }
 
 .loadout-browser {
@@ -762,7 +778,7 @@ html[data-ui-transition='context']::view-transition-new(root) {
 }
 
 .ui-screen__inner {
-  width: min(100%, 92rem);
+  width: min(100%, var(--ui-content-max));
   margin: 0 auto;
 }
 
@@ -837,28 +853,31 @@ html[data-ui-transition='context']::view-transition-new(root) {
 
 .ui-button {
   min-height: var(--control-sm);
-  padding: 0 1.125rem;
+  padding: 0 var(--space-4);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   border: 1px solid var(--ui-line-strong);
   border-radius: 0;
-  background: transparent;
-  color: var(--ui-paper-soft);
-  font: 600 var(--type-meta)/1 var(--font-ui);
-  letter-spacing: 0.08em;
+  background: var(--ui-control-surface);
+  color: var(--ui-paper);
+  font: 600 var(--type-action)/1.2 var(--font-ui);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  transition: color 160ms ease, background 160ms ease, border-color 160ms ease, transform 160ms ease;
+  transition: color var(--motion-fast) var(--ease-ui-standard),
+    background-color var(--motion-fast) var(--ease-ui-standard),
+    border-color var(--motion-fast) var(--ease-ui-standard);
 }
 
 .ui-button:hover:not(:disabled) {
   color: var(--ui-paper);
-  border-color: var(--ui-paper);
+  border-color: var(--ui-text-secondary);
+  background: var(--ui-control-hover);
 }
 
 .ui-button:active:not(:disabled) {
-  transform: translateY(1px);
+  background: var(--ui-selection);
 }
 
 .ui-button--primary {
@@ -869,14 +888,21 @@ html[data-ui-transition='context']::view-transition-new(root) {
 }
 
 .ui-button--primary:hover:not(:disabled) {
-  border-color: var(--ui-accent);
-  background: var(--ui-accent);
-  color: var(--ui-paper);
+  border-color: var(--ui-paper-bright);
+  background: var(--ui-paper-bright);
+  color: var(--ui-canvas);
+}
+
+.ui-button--primary:active:not(:disabled) {
+  border-color: var(--ui-paper-soft);
+  background: var(--ui-paper-soft);
+  color: var(--ui-canvas);
 }
 
 .ui-button--ghost {
   border-color: transparent;
-  color: var(--ui-muted);
+  background: transparent;
+  color: var(--ui-text-secondary);
 }
 
 .ui-button--danger {
@@ -884,8 +910,14 @@ html[data-ui-transition='context']::view-transition-new(root) {
   color: var(--ui-danger);
 }
 
+.ui-button--danger:hover:not(:disabled) {
+  border-color: var(--ui-danger);
+  background: var(--ui-danger);
+  color: var(--ui-canvas);
+}
+
 .ui-button:disabled {
-  opacity: 0.34;
+  opacity: 0.45;
 }
 
 .ui-icon-button {
@@ -910,8 +942,7 @@ html[data-ui-transition='context']::view-transition-new(root) {
   padding: 0 var(--space-4);
   border: 1px solid var(--ui-line-strong);
   border-radius: 0;
-  outline: 0;
-  background: var(--ui-canvas-raised);
+  background: var(--ui-control-surface);
   color: var(--ui-paper);
   font: 500 var(--type-body)/1 var(--font-ui);
 }
@@ -949,22 +980,26 @@ html[data-ui-transition='context']::view-transition-new(root) {
   overflow: hidden;
   border: 1px solid var(--ui-line);
   border-radius: 0;
-  background: transparent;
+  background: var(--ui-control-surface);
   color: var(--ui-paper-soft);
   text-align: left;
-  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-ui-standard),
+    border-color var(--motion-fast) var(--ease-ui-standard),
+    color var(--motion-fast) var(--ease-ui-standard);
 }
 
-.ui-choice:hover {
+.ui-choice:hover:not(:disabled) {
   border-color: var(--ui-line-strong);
-  background: rgba(233, 229, 217, 0.035);
+  background: var(--ui-control-hover);
 }
 
 .ui-choice[aria-pressed='true'],
-.ui-choice.is-selected {
-  border-color: var(--ui-paper);
-  background: var(--ui-paper);
-  color: var(--ui-canvas);
+.ui-choice.is-selected,
+.ui-choice[aria-pressed='true']:hover:not(:disabled),
+.ui-choice.is-selected:hover:not(:disabled) {
+  border-color: var(--ui-accent);
+  background: var(--ui-selection);
+  color: var(--ui-paper);
 }
 
 .ui-choice__label {
@@ -976,13 +1011,13 @@ html[data-ui-transition='context']::view-transition-new(root) {
 
 .ui-choice__meta {
   grid-area: meta;
-  color: var(--ui-muted);
+  color: var(--ui-text-muted);
   font: 400 var(--type-meta)/1.35 var(--font-ui);
 }
 
 .ui-choice[aria-pressed='true'] .ui-choice__meta,
 .ui-choice.is-selected .ui-choice__meta {
-  color: rgba(7, 7, 6, 0.62);
+  color: var(--ui-text-secondary);
 }
 
 .ui-choice__mark {
@@ -1072,18 +1107,28 @@ html[data-ui-transition='context']::view-transition-new(root) {
   padding: 0 var(--space-4);
   border: 0;
   border-left: 1px solid var(--ui-line);
+  border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--ui-muted);
+  color: var(--ui-text-secondary);
   font: 500 var(--type-meta)/1 var(--font-ui);
+  transition: background-color var(--motion-fast) var(--ease-ui-standard),
+    color var(--motion-fast) var(--ease-ui-standard);
 }
 
 .ui-segmented button:first-child {
   border-left: 0;
 }
 
-.ui-segmented button[aria-pressed='true'] {
-  background: var(--ui-paper);
-  color: var(--ui-canvas);
+.ui-segmented button:hover:not(:disabled) {
+  background: var(--ui-control-hover);
+  color: var(--ui-paper);
+}
+
+.ui-segmented button[aria-pressed='true'],
+.ui-segmented button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--ui-selection);
+  color: var(--ui-paper);
+  border-bottom-color: var(--ui-accent);
 }
 
 .ui-dialog-backdrop {
@@ -1098,13 +1143,13 @@ html[data-ui-transition='context']::view-transition-new(root) {
 
 .ui-dialog {
   position: relative;
-  width: min(32rem, 100%);
+  width: min(var(--ui-dialog-max), 100%);
   max-height: min(44rem, 90vh);
   overflow: auto;
   padding: var(--space-5);
   border: 1px solid var(--ui-line-strong);
   border-top: 2px solid var(--ui-accent);
-  background: var(--ui-canvas-raised);
+  background: var(--ui-charcoal);
 }
 
 .ui-dialog > .ui-icon-button:first-child {
@@ -1115,6 +1160,7 @@ html[data-ui-transition='context']::view-transition-new(root) {
 
 .ui-dialog h2 {
   margin: 0 0 var(--space-3);
+  padding-right: var(--space-7);
   font: 800 var(--type-section)/1 var(--font-display);
   text-transform: uppercase;
 }
@@ -1127,6 +1173,7 @@ html[data-ui-transition='context']::view-transition-new(root) {
 
 .ui-dialog__actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-5);
@@ -1148,7 +1195,7 @@ html[data-ui-transition='context']::view-transition-new(root) {
   width: min(20rem, calc(100vw - 2rem));
   padding: var(--space-3);
   border: 1px solid var(--ui-line-strong);
-  background: var(--ui-surface);
+  background: var(--ui-charcoal);
   color: var(--ui-paper-soft);
   font: 400 var(--type-meta)/1.5 var(--font-ui);
 }
@@ -1326,32 +1373,58 @@ html[data-ui-transition='context']::view-transition-new(root) {
   backdrop-filter: none !important;
 }
 
-.aoc-editorial :is(.menu-btn, .btn-back, .btn-info, .btn-act, .space-action-btn) {
+.aoc-editorial :is(.menu-btn, .btn-back, .btn-info, .btn-act, .space-action-btn, .gn-sub-btn, .gn-coop-mode-btn) {
   min-height: var(--control-sm) !important;
   border-radius: 0 !important;
   clip-path: none !important;
-  border-color: var(--ui-line-strong) !important;
-  background: transparent !important;
-  color: var(--ui-paper-soft) !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper) !important;
   box-shadow: none !important;
   text-shadow: none !important;
   font-family: var(--font-ui) !important;
-  font-size: var(--type-meta) !important;
-  letter-spacing: 0.08em !important;
+  font-size: var(--type-action) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  transition: background-color var(--motion-fast) var(--ease-ui-standard),
+    color var(--motion-fast) var(--ease-ui-standard),
+    border-color var(--motion-fast) var(--ease-ui-standard) !important;
 }
 
-.aoc-editorial :is(.menu-btn, .btn-back, .btn-info, .btn-act, .space-action-btn):hover:not(:disabled) {
-  border-color: var(--ui-paper) !important;
-  background: var(--ui-paper) !important;
-  color: var(--ui-canvas) !important;
+.aoc-editorial :is(.menu-btn, .btn-back, .btn-info, .btn-act, .space-action-btn, .gn-sub-btn, .gn-coop-mode-btn):hover:not(:disabled) {
+  border-color: var(--ui-text-secondary) !important;
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
   transform: none !important;
 }
 
-.aoc-editorial :is(input, textarea, select) {
+.aoc-editorial :is(.menu-btn, .btn-act, .space-action-btn).btn-primary,
+.aoc-editorial :is(.menu-btn, .btn-act, .space-action-btn).btn-primary:hover:not(:disabled) {
+  border-color: var(--ui-paper) !important;
+  background: var(--ui-paper) !important;
+  color: var(--ui-canvas) !important;
+}
+
+.aoc-editorial :is(.menu-btn, .btn-act, .space-action-btn).btn-primary:hover:not(:disabled) {
+  border-color: var(--ui-paper-bright) !important;
+  background: var(--ui-paper-bright) !important;
+}
+
+.aoc-editorial :is(.menu-btn, .btn-act, .btn-info).btn-danger {
+  border-color: var(--ui-danger) !important;
+  color: var(--ui-danger) !important;
+}
+
+.aoc-editorial :is(.menu-btn, .btn-act, .btn-info).btn-danger:hover:not(:disabled) {
+  background: var(--ui-danger) !important;
+  color: var(--ui-canvas) !important;
+}
+
+.aoc-editorial :is(input, textarea, select):not(.ui-field__control) {
   min-height: var(--control-sm);
   border-radius: 0 !important;
   border-color: var(--ui-line-strong) !important;
-  background: var(--ui-canvas-raised) !important;
+  background: var(--ui-control-surface) !important;
   color: var(--ui-paper) !important;
   box-shadow: none !important;
 }
@@ -1595,16 +1668,27 @@ html[data-ui-transition='context']::view-transition-new(root) {
 .aoc-editorial .nav-hub-row {
   min-height: 4.75rem;
   color: var(--ui-paper-soft);
+  transition: background-color var(--motion-fast) var(--ease-ui-standard),
+    color var(--motion-fast) var(--ease-ui-standard);
 }
 
 .aoc-editorial .nav-hub-row:hover,
 .aoc-editorial .nav-hub-row:focus-visible {
-  background: rgba(233, 229, 217, 0.035);
+  background-color: var(--ui-charcoal-hover);
 }
 
 .aoc-editorial .nav-hub-row.primary {
   border-left-color: var(--ui-accent);
-  background: linear-gradient(90deg, var(--ui-accent-soft), transparent 64%);
+  background: linear-gradient(90deg, var(--ui-accent-soft), var(--ui-charcoal) 75%);
+}
+
+.aoc-editorial .nav-hub-row.primary:hover {
+  background: var(--ui-charcoal-hover);
+}
+
+.aoc-editorial .nav-hub-row.disabled {
+  background: transparent;
+  opacity: 0.55;
 }
 
 .aoc-editorial .nav-hub-row-copy strong {
@@ -1620,6 +1704,18 @@ html[data-ui-transition='context']::view-transition-new(root) {
 .aoc-editorial .nav-hub-badge {
   border-color: var(--ui-line-strong);
   color: var(--ui-accent);
+}
+
+.aoc-editorial .nav-hub-aside {
+  align-self: start;
+  min-height: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-charcoal);
+}
+
+.aoc-editorial :is(.nav-hub-row-copy small, .nav-hub-index, .hub-signal small, .play-hub-aside small, .reconnect-list small) {
+  color: var(--ui-text-muted);
 }
 
 .aoc-editorial .run-setup-flow {
@@ -1684,21 +1780,13 @@ html[data-ui-transition='context']::view-transition-new(root) {
 }
 
 .aoc-editorial .run-setup-primary.ui-button:hover:not(:disabled) {
-  color: var(--ui-paper) !important;
-  background: var(--ui-accent) !important;
-  border-color: var(--ui-accent) !important;
+  color: var(--ui-canvas) !important;
+  background: var(--ui-paper-bright) !important;
+  border-color: var(--ui-paper-bright) !important;
 }
 
-/* Menus are static editorial surfaces: legacy decoration cannot leak into them. */
-.aoc-editorial:is(.shell-home, .shell-app) * {
-  text-shadow: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  clip-path: none !important;
-}
-
-.aoc-editorial.shell-app * {
+/* Preserve the static presentation of legacy screens and cards. */
+.aoc-editorial.shell-app :not(:where(.ui-motion-panel, .ui-dialog-backdrop, .ui-dialog, .nav-hub-backdrop img)) {
   animation: none !important;
 }
 
@@ -1971,5 +2059,442 @@ html[data-ui-transition='context']::view-transition-new(root) {
 .aoc-editorial .run-setup-flow.run-setup-step-2 .screen.active.loadout-screen {
   height: calc(100% - 2rem);
   padding: 0 !important;
+}
+
+/* Keyboard focus stays visible on both dark and light controls. */
+.aoc-editorial :is(.ui-button, .ui-choice, .ui-segmented button, .ui-field__control,
+  .nav-hub-row, .agent-choice-list button, .game-shell button, .spotlight-copy button,
+  .menu-btn, .btn-back, .btn-info, .btn-act, .space-action-btn, .gn-sub-btn,
+  .gn-coop-mode-btn, .loadout-tabs button, .loadout-sort, .loadout-slot):focus-visible,
+.help-center :is(button, input):focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: 3px;
+}
+
+.aoc-editorial .game-shell-tabs button {
+  font-size: var(--type-action);
+  letter-spacing: 0.06em;
+}
+
+.aoc-editorial .game-shell :is(.game-shell-tabs button, .game-shell-status button):hover {
+  background-color: var(--ui-charcoal);
+  color: var(--ui-paper);
+}
+
+.aoc-editorial .game-shell-tabs button.active::after {
+  background: var(--ui-accent);
+}
+
+.aoc-editorial.view-runsetup .game-shell-run {
+  display: none;
+}
+
+.aoc-editorial.view-runsetup .game-shell-status {
+  margin-left: auto;
+}
+
+.aoc-editorial .nav-hub-row,
+.aoc-editorial .nav-hub-row:hover,
+.aoc-editorial .nav-hub-row:focus-visible {
+  padding-inline: var(--space-4);
+  border-left: 2px solid transparent;
+}
+
+.aoc-editorial .nav-hub-row.primary {
+  border-left-color: var(--ui-accent);
+}
+
+.aoc-editorial .run-setup-progress > .ui-step-indicator {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0;
+  color: var(--ui-text-muted);
+}
+
+.aoc-editorial .run-setup-progress .ui-step-indicator > span {
+  width: auto;
+  height: auto;
+  display: flex;
+  border: 0;
+}
+
+.aoc-editorial .nav-hub-aside :is(.hub-signal, .play-hub-aside, .reconnect-list) {
+  padding: 0;
+  border: 0;
+  gap: var(--space-3);
+}
+
+.aoc-editorial .nav-hub-aside :is(.hub-signal, .play-hub-aside, .reconnect-list) > span {
+  color: var(--ui-text-muted);
+  line-height: 1.4;
+}
+
+.aoc-editorial :is(.play-hub-aside, .reconnect-list) button {
+  min-height: var(--control-sm);
+  color: var(--ui-paper-soft);
+  border-color: var(--ui-line);
+  transition: background-color var(--motion-fast) var(--ease-ui-standard);
+}
+
+.aoc-editorial :is(.play-hub-aside, .reconnect-list) button:hover:not(:disabled) {
+  background: var(--ui-charcoal-hover);
+  color: var(--ui-paper);
+}
+
+.aoc-editorial :is(.play-hub-aside, .reconnect-list) button:disabled {
+  opacity: 0.65;
+}
+
+/* The authentication screen is rendered outside the game shell. */
+.auth-screen .auth-screen__content h1 {
+  line-height: 0.82;
+  letter-spacing: -0.025em;
+}
+
+.auth-screen :is(button, input):focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+
+.aoc-editorial :is(.loadout-search, .loadout-filter):focus-within {
+  border-color: var(--ui-focus);
+}
+
+.aoc-editorial :is(.loadout-search input, .loadout-filter select, .loadout-preset-create input) {
+  border: 0 !important;
+  background: transparent !important;
+}
+
+.loadout-search input::placeholder,
+.loadout-preset-create input::placeholder {
+  color: var(--ui-text-muted);
+}
+
+.aoc-editorial .loadout-tabs button[aria-current='page'] {
+  color: var(--ui-paper);
+  background: var(--ui-charcoal);
+}
+
+/* Shared chrome for the collection, market, archive and career screens. */
+.aoc-editorial:is(.view-inventory, .view-market) {
+  min-height: 0;
+}
+
+.aoc-editorial.view-lexicon .lex-screen > .top-bar {
+  top: var(--shell-height);
+  background: var(--ui-canvas) !important;
+  border-bottom-color: var(--ui-line) !important;
+}
+
+.aoc-editorial:is(.view-inventory, .view-market, .view-avatarlab) .game-title-small,
+.aoc-editorial.view-market .ops-header {
+  color: var(--ui-paper) !important;
+  font: 800 var(--type-page)/1 var(--font-display) !important;
+  letter-spacing: -0.02em !important;
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-tabs {
+  gap: var(--space-2);
+  margin-bottom: var(--space-5);
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-tabs button {
+  min-height: var(--control-sm);
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-text-secondary) !important;
+  font: 600 var(--type-action)/1.2 var(--font-ui) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-tabs button:hover {
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-tabs button[style*='rgba(0, 229, 255'],
+.aoc-editorial.view-leaderboard .leaderboard-tabs button[aria-pressed='true'] {
+  border-color: var(--ui-accent) !important;
+  background: var(--ui-selection) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-table th {
+  border-bottom-color: var(--ui-line-strong);
+  color: var(--ui-text-secondary);
+}
+
+.aoc-editorial.view-leaderboard .leaderboard-table tr:hover td {
+  background: var(--ui-charcoal);
+}
+
+.aoc-editorial :is(.settings-box, .inspector-modal-box),
+.aoc-editorial .glass-overlay > .glass-panel {
+  max-width: min(var(--ui-dialog-max), calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  border: 1px solid var(--ui-line-strong) !important;
+  border-top: 2px solid var(--ui-accent) !important;
+  border-radius: 0 !important;
+  background: var(--ui-charcoal) !important;
+  box-shadow: none !important;
+}
+
+.aoc-editorial .settings-header {
+  border-bottom-color: var(--ui-line);
+}
+
+.aoc-editorial .settings-header span {
+  color: var(--ui-paper);
+}
+
+.aoc-editorial .settings-header button {
+  color: var(--ui-text-secondary);
+}
+
+.aoc-editorial .settings-header button:hover {
+  color: var(--ui-paper);
+}
+
+.help-center nav button {
+  min-height: var(--control-sm);
+  color: var(--ui-text-secondary) !important;
+}
+
+.help-center nav button:hover,
+.help-center nav button.active {
+  color: var(--ui-paper) !important;
+}
+
+.help-center nav button.active {
+  border-color: var(--ui-accent) !important;
+}
+
+.help-term-list p,
+.help-term-list span,
+.help-term-list small {
+  color: var(--ui-text-muted);
+}
+
+.aoc-editorial .reward-summary {
+  --rs-paper: var(--ui-paper);
+  --rs-muted: var(--ui-text-secondary);
+  --rs-line: var(--ui-line);
+  --rs-red: var(--ui-accent);
+  --rs-gold: var(--ui-warning);
+  gap: var(--space-5);
+}
+
+.aoc-editorial .reward-summary__next:hover {
+  background: var(--ui-paper-bright);
+}
+
+@media (min-width: 769px) {
+  .aoc-editorial.view-inventory .inv-screen,
+  .aoc-editorial.view-market > .command-center-layout {
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: var(--space-4);
+    padding: calc(var(--shell-height) + var(--space-4))
+      max(var(--page-gutter), calc((100vw - var(--ui-content-max)) / 2))
+      var(--space-4) !important;
+    background: transparent;
+  }
+
+  .aoc-editorial.view-market > .command-center-layout {
+    overflow-y: auto;
+  }
+
+  .aoc-editorial.view-lexicon .lex-screen {
+    padding-inline: var(--page-gutter) !important;
+  }
+}
+
+@media (min-width: 2100px) {
+  .aoc-editorial .nav-hub-layout {
+    width: min(100%, var(--ui-reading-max));
+  }
+}
+
+/* The map header also uses the legacy top-bar class. Keep its spacing local. */
+.aoc-editorial.view-roguelikemap .top-bar.roguelike-map-header {
+  min-height: var(--shell-height);
+  margin: 0 !important;
+  padding: var(--space-2) var(--page-gutter) !important;
+  background: var(--ui-canvas) !important;
+}
+
+.aoc-editorial .roguelike-map-header .hud-status-module {
+  min-height: var(--control-sm);
+  padding: var(--space-2) var(--space-4) !important;
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper) !important;
+  clip-path: none !important;
+}
+
+.aoc-editorial .roguelike-map-header .hud-status-module:hover {
+  background: var(--ui-control-hover) !important;
+  border-color: var(--ui-paper-soft) !important;
+}
+
+.aoc-editorial .roguelike-map-header .hud-label,
+.aoc-editorial .map-agent-summary > .mono,
+.aoc-editorial .map-health-summary .mono,
+.aoc-editorial .map-network > .mono {
+  color: var(--ui-text-secondary) !important;
+  letter-spacing: 0.08em !important;
+}
+
+.aoc-editorial .map-agent-summary > div:nth-child(2) {
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial .rl-map-sidebar {
+  overflow-y: auto !important;
+}
+
+.aoc-editorial .rl-map-content > div:last-child {
+  border-color: var(--ui-line) !important;
+  border-left: 2px solid var(--ui-accent) !important;
+  background: var(--ui-charcoal) !important;
+}
+
+.aoc-editorial .rl-map-content > div:last-child .mono {
+  color: var(--ui-text-secondary) !important;
+  letter-spacing: 0.06em !important;
+}
+
+.aoc-editorial .map-network [role='button'][aria-disabled='true'] {
+  opacity: 0.6 !important;
+}
+
+.aoc-editorial .map-network [role='button'][aria-disabled='false']:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
+}
+
+.aoc-editorial .first-hint {
+  border: 1px solid var(--ui-line-strong);
+  border-left: 2px solid var(--ui-accent);
+  background: var(--ui-charcoal);
+  color: var(--ui-text-secondary);
+}
+
+.aoc-editorial .first-hint strong,
+.aoc-editorial .first-hint button {
+  color: var(--ui-paper);
+}
+
+@media (min-width: 769px) {
+  .aoc-editorial .rl-map-layout > div:has(> .first-hint) {
+    top: var(--space-2) !important;
+    left: calc(15rem + var(--space-4)) !important;
+    width: min(34rem, calc(100% - 17rem)) !important;
+    transform: none !important;
+  }
+
+  .aoc-editorial .rl-map-layout:has(> div > .first-hint) .rl-map-content {
+    padding-top: 5rem !important;
+  }
+}
+
+/* Agent controls sit beside the card. The card and its contents stay untouched. */
+.aoc-editorial.view-avatarlab .avatar-route-layer .screen.active {
+  height: 100%;
+  padding: var(--space-4) var(--page-gutter) var(--space-5) !important;
+  overflow-y: auto;
+}
+
+.aoc-editorial.view-avatarlab:has(.lab-card-wrapper) .game-shell-run {
+  display: none;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) > .mono {
+  color: var(--ui-text-secondary) !important;
+  letter-spacing: 0.06em !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div {
+  width: 17rem !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div > div {
+  border: 1px solid var(--ui-line) !important;
+  border-left: 2px solid var(--ui-line-strong) !important;
+  background: var(--ui-charcoal) !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div > div > div > div > div {
+  color: var(--ui-text-secondary) !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div > div .mono {
+  color: var(--ui-text-secondary) !important;
+  letter-spacing: 0.06em !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div button {
+  min-height: var(--control-sm);
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-paper) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div > button:last-child {
+  border-color: var(--ui-paper) !important;
+  background: var(--ui-paper) !important;
+  color: var(--ui-canvas) !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div button:hover {
+  border-color: var(--ui-paper) !important;
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div textarea {
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-canvas) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-avatarlab div:has(> .lab-card-wrapper) + div textarea:focus-visible {
+  outline: 2px solid var(--ui-focus) !important;
+  outline-offset: 3px;
+}
+
+.aoc-editorial.view-leaderboard .glass-panel > div:first-child > button {
+  min-height: var(--control-sm);
+  border: 1px solid var(--ui-line-strong) !important;
+  background: var(--ui-control-surface) !important;
+  color: var(--ui-text-secondary) !important;
+  font: 600 var(--type-action)/1.2 var(--font-ui) !important;
+  letter-spacing: 0.04em !important;
+}
+
+.aoc-editorial.view-leaderboard .glass-panel > div:first-child > button:hover {
+  background: var(--ui-control-hover) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-leaderboard .glass-panel > div:first-child > button[style*='var(--ep)'],
+.aoc-editorial.view-leaderboard .glass-panel > div:first-child > button[aria-pressed='true'] {
+  border-color: var(--ui-accent) !important;
+  background: var(--ui-selection) !important;
+  color: var(--ui-paper) !important;
+}
+
+.aoc-editorial.view-leaderboard .game-title-small {
+  color: var(--ui-paper) !important;
+  font: 800 var(--type-page)/1 var(--font-display) !important;
+  letter-spacing: -0.02em !important;
+}
+
+.aoc-editorial.view-leaderboard :is(.top-bar, .glass-panel) > .mono,
+.aoc-editorial.view-leaderboard .top-bar > div > .mono {
+  color: var(--ui-text-secondary) !important;
+  letter-spacing: 0.06em !important;
 }
 

@@ -77,7 +77,7 @@
   color: #84939a;
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1px;
   cursor: pointer;
@@ -189,7 +189,7 @@
 
 .team-planner__shadow-copy .team-planner__section-kicker {
   color: rgba(216, 155, 255, 0.64);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .team-planner__shadow-copy strong {
@@ -201,14 +201,14 @@
 .team-planner__shadow-copy > span:not(.team-planner__section-kicker) {
   overflow: hidden;
   color: rgba(255, 255, 255, 0.78);
-  font-size: 11px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .team-planner__shadow-copy small {
   color: rgba(255, 255, 255, 0.45);
-  font-size: 9px;
+  font-size: 12px;
   letter-spacing: 1px;
 }
 
@@ -326,7 +326,7 @@
 
 .team-planner__gti small {
   color: rgba(255, 255, 255, 0.25);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .team-planner__agent-slots {
@@ -511,7 +511,7 @@
 
 .team-planner__stat b {
   color: #e5fcff;
-  font-size: 9px;
+  font-size: 12px;
   text-align: right;
 }
 
@@ -529,7 +529,7 @@
 
 .team-planner__faction b {
   color: #738089;
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .team-planner__faction.is-active {
@@ -622,7 +622,7 @@
   color: rgba(255, 255, 255, 0.4);
   background: transparent;
   border: 0;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: 1px;
   cursor: pointer;
@@ -631,7 +631,7 @@
 .team-planner__tabs button span {
   margin-left: 4px;
   color: rgba(255, 255, 255, 0.28);
-  font-size: 8px;
+  font-size: 12px;
 }
 
 .team-planner__tabs button.is-selected {
@@ -776,7 +776,7 @@
   padding: 5px 6px;
   color: #07151b;
   background: #63efff;
-  font-size: 8px;
+  font-size: 12px;
   letter-spacing: 0;
 }
 
@@ -852,7 +852,7 @@
   }
 
   .team-planner__eyebrow {
-    font-size: 8px;
+    font-size: 12px;
     letter-spacing: 1.2px;
   }
 
@@ -869,7 +869,7 @@
     min-height: 34px;
     gap: 6px;
     padding: 0 8px;
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .team-planner__close {
@@ -914,7 +914,7 @@
   }
 
   .team-planner__slot-name {
-    font-size: 8px;
+    font-size: 12px;
   }
 
   .team-planner__section-head--tactics {
@@ -933,7 +933,7 @@
   .team-planner__stat {
     grid-template-columns: 57px minmax(0, 1fr) 20px;
     gap: 5px;
-    font-size: 7px;
+    font-size: 12px;
   }
 
   .team-planner__factions {
@@ -961,7 +961,7 @@
     min-height: 39px;
     gap: 6px;
     padding: 0 8px;
-    font-size: 8px;
+    font-size: 12px;
     letter-spacing: 0.6px;
   }
 

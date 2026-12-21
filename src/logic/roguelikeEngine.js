@@ -1,6 +1,7 @@
 import { createRunSeed, createSeededRandom, normalizeSeed, seededPick, seededShuffle } from './random.js';
 import { SAVE_SCHEMA_VERSION, migrateRun } from './saveSchema.js';
-import { STAT_KEYS, calculateCombatValue } from './combatEngine.js';
+
+export { ROGUE_BUILD_AUGMENTS, ROGUE_BUILD_PATHS, ROGUE_BUILD_STAT_BONUS } from './rogueBuilds.js';
 
 export const NODES_PER_SECTOR = 7;
 export const FINAL_SECTOR = 5;
@@ -51,19 +52,13 @@ export function getRogueWinHeal({ currentHP, maxHP }) {
   return Math.max(0, Math.min(maxHP - currentHP, Math.floor(maxHP * ROGUE_WIN_HEAL)));
 }
 
-/** Elite-Bonus: Die stärkste Karte (ohne Avatar) steigt ein Level. Liefert ihren Index oder -1. */
-export function getEliteUpgradeIndex(chars = []) {
-  const strength = card => STAT_KEYS
-    .map(stat => calculateCombatValue({ card, category: stat }))
-    .sort((a, b) => b - a)
-    .slice(0, 3)
-    .reduce((sum, value) => sum + value, 0);
-  let best = -1;
-  chars.forEach((card, index) => {
-    if (!card || card.id === 'avatar' || card.sp !== undefined) return;
-    if (best < 0 || strength(card) > strength(chars[best])) best = index;
-  });
-  return best;
+/** Elite-Bonus: Eine zufällige Karte aus der Run-Hand (ohne Avatar) steigt ein Level. */
+export function getEliteUpgradeIndex(chars = [], random = Math.random) {
+  const eligible = chars
+    .map((card, index) => ({ card, index }))
+    .filter(({ card }) => card && card.id !== 'avatar' && card.sp === undefined);
+  if (!eligible.length) return -1;
+  return eligible[Math.floor(random() * eligible.length)].index;
 }
 
 export function getRunMaxHP({ players = 1, failsafeUnlocked = false } = {}) {
@@ -108,11 +103,19 @@ export function getDailyRunIdentity(date = new Date()) {
   return { day, seed: normalizeSeed(`architects-of-chaos-daily-${day}`) };
 }
 
-export function advanceRoguelikeRun(run, { sectorHealPercent = 0.2 } = {}) {
+export function advanceRoguelikeRun(run, { sectorHealPercent = 0.2, continueEndless = false } = {}) {
   const current = migrateRun(run);
   if (!current) return { run: null, sectorAdvanced: false, completed: false };
 
-  const completed = current.sector >= FINAL_SECTOR && current.node >= NODES_PER_SECTOR;
+  const completed = !current.endless && current.sector >= FINAL_SECTOR && current.node >= NODES_PER_SECTOR;
+  if (completed && continueEndless) {
+    return {
+      run: { ...current, endless: true, sector: current.sector + 1, node: 1,
+        currentHP: Math.min(current.maxHP, current.currentHP + Math.floor(current.maxHP * sectorHealPercent)) },
+      sectorAdvanced: true,
+      completed: false,
+    };
+  }
   if (completed) return { run: current, sectorAdvanced: false, completed: true };
 
   let node = current.node + 1;
