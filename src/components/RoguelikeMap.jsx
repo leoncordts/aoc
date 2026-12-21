@@ -4,6 +4,7 @@ import { playSound } from '../logic/audio';
 import { sendNetworkMessage, validateNetworkMessage } from '../logic/networkProtocol';
 import { FirstHint, GameTerm } from './HelpSystem';
 import { getRogueEnemyHP, getRogueEnemyProfile } from '../logic/roguelikeEngine';
+import { findPendingEncounterNodeId } from '../logic/roguelikeMapNavigation';
 import './RoguelikeMapEditorial.css';
 
 const nodeTermId = type => ({ standard: 'run.standard', elite: 'run.elite', boss: 'run.boss', encrypted: 'run.encrypted' }[type] || 'run.event');
@@ -999,7 +1000,12 @@ export default function RoguelikeMap({ roguelikeRun, onUpdateRun, onBack, onGoTo
   const getReachableNodeIds = React.useCallback(() => {
     const currCol = layout[node - 1];
     if (!currCol) return new Set();
-    if (roguelikeRun.pendingEncounter) return new Set([roguelikeRun.pendingEncounter.id]);
+    if (roguelikeRun.pendingEncounter) {
+      const resumeNodeId = findPendingEncounterNodeId(currCol, roguelikeRun.pendingEncounter);
+      // Older/interrupted saves can retain a node ID from a previous map layout.
+      // Keep that encounter locked when it matches, otherwise let the player choose an active node again.
+      return new Set(resumeNodeId ? [resumeNodeId] : currCol.filter(nodeObj => nodeObj.step === node).map(nodeObj => nodeObj.id));
+    }
     if (node === 1) return new Set(currCol.map(n => n.id));
     const prevCol = layout[node - 2];
     if (!prevCol) return new Set(currCol.map(n => n.id));

@@ -70,6 +70,21 @@ test('reloading during a fight returns to the saved node', async ({ page }) => {
   await enterFirstNode(page);
 });
 
+test('a stale interrupted-node ID still lets the player open its current map node', async ({ page }) => {
+  await seedRun(page, {
+    sector: 6,
+    node: 2,
+    pendingEncounter: { id: 'legacy-map-node', step: 2, type: 'safehouse', target: 'Old System Backup' },
+  });
+  await page.goto('/');
+  await quickStart(page);
+  await expect(page.locator('.roguelike-map-screen')).toBeVisible();
+  const safehouse = page.getByRole('button', { name: /Node 2 · SAFEHOUSE/ });
+  await expect(safehouse).toHaveAttribute('aria-disabled', 'false');
+  await safehouse.click();
+  await expect(page.locator('.rl-node-dialog-overlay')).toBeVisible();
+});
+
 test('ending a run explains the result and offers a new setup', async ({ page }) => {
   await startFreshRun(page);
   await enterFirstNode(page);
