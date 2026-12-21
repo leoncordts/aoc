@@ -14,4 +14,3 @@ export default function CardArt({ card, detail = false, size = 'play', customArt
   }, [large, base]);
   return base ? <img {...props} decoding="async" src={large && decoded === large ? large : base} /> : null;
 }
-

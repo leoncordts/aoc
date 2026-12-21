@@ -36,4 +36,3 @@ export function prepareArt(url) {
   if (decoded.size > 28) decoded.delete(decoded.keys().next().value);
   return entry.ready;
 }
-

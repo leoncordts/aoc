@@ -27,7 +27,7 @@ export function restoreInventory(saved, decks, restore) {
       }
       inventory.push(card);
     } else if ((card.level || 1) > (inventory[index].level || 1)) {
-      inventory[index] = card;
+      inventory[index] = { ...card, isNew: inventory[index].isNew };
     }
   }
   for (const card of saved) {
@@ -40,7 +40,7 @@ export function restoreInventory(saved, decks, restore) {
   }
   for (const card of retired) keep(card, false);
   for (const deck of decks) {
-    for (const item of [...(deck.chars || []), ...(deck.effs || [])]) {
+    for (const item of [...(deck?.chars || []), ...(deck?.effs || [])]) {
       const card = restore(item);
       if (card) keep({ ...card, isNew: false }, false);
     }

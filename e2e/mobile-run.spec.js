@@ -175,4 +175,3 @@ for (const [width, height] of sizes) {
     });
   });
 }
-

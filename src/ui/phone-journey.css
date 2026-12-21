@@ -45,8 +45,7 @@
   .reward-draft-screen .reward-draft-choices {
     width: 100%; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 8px !important;
   }
-  .reward-draft-choices .team-plan-offer { width: 100% !important; height: auto !important; aspect-ratio: 5/7; transform: none !important; }
-  .reward-draft-choices .team-plan-offer__frame > div { width: 100% !important; height: 100% !important; transform: none !important; }
+  .reward-draft-choices .team-plan-offer { width: 100% !important; transform: none !important; }
   .prologue--identity { overflow: auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .prologue--identity input { font-size: 16px; }
 }
@@ -56,4 +55,3 @@
 .phone-team-preview li { display: flex; align-items: center; gap: 10px; padding: 4px; background: #171715; }
 .phone-team-preview img { width: 42px; height: 48px; object-fit: cover; object-position: center 20%; }
 .phone-team-preview li span { margin-left: auto; padding: 4px; }
-

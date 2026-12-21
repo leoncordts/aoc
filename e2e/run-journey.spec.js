@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import { createRoguelikeRun } from '../src/logic/roguelikeEngine.js';
 
 const cards = JSON.parse(readFileSync(new URL('../src/data/cards.json', import.meta.url), 'utf8'));
@@ -292,7 +293,80 @@ test('an unclaimed reward survives reload and advances only once', async ({ page
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('aoc_all_runs')).solo.pendingReward)).toBeNull();
 });
 
-test('a chosen draft resumes at the remaining augmentation', async ({ page }) => {
+test('pack reveals count each pull in order and mark only the active team', async ({ page }, testInfo) => {
+  const planned = cards.characters.find(card => card.type === 'apex');
+  const owned = chars[0];
+  await seedRun(page);
+  await page.addInitScript(({ planned, owned }) => {
+    if (sessionStorage.getItem('packs-seeded')) return;
+    sessionStorage.setItem('packs-seeded', '1');
+    localStorage.setItem('aoc_inventory', JSON.stringify([owned]));
+    localStorage.setItem('aoc_team_library_v1', JSON.stringify({
+      teams: [{ id: 'my-team', name: 'Mein Team', characterKeys: ['id:' + planned.id], tacticKeys: [] }],
+      activeByRun: { 12345: 'my-team' },
+    }));
+    const pack = { id: 'first', name: 'Testcache', color: '#62efff',
+      cards: [{ ...planned, id: 'instance-1', isNew: false }, { ...planned, isNew: true }, { ...owned, isNew: true }] };
+    localStorage.setItem('aoc_reward_packs', JSON.stringify([pack, { ...pack, id: 'second', cards: [planned] }]));
+  }, { planned, owned });
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  async function openReward() {
+    await page.getByRole('button', { name: /ohne prolog ins menü/i }).click();
+    await page.getByRole('button', { name: /^ARSENAL/ }).click();
+    await page.getByRole('button', { name: /MARKT/ }).click();
+    await page.locator('.bm-stack').first().click();
+  }
+  await page.goto('/');
+  await openReward();
+  // The reveal saves higher rarities for last. The two Apex copies stay in draw order.
+  const pulls = page.locator('.bm-result');
+  await expect(pulls.locator('.bm-status')).toHaveText(['Duplikat', 'Neu', 'Duplikat']);
+  await expect(pulls.nth(2).locator('.bm-status')).toHaveAttribute('title', '2× in deiner Sammlung');
+  const freshArt = pulls.nth(1).locator('.bm-card');
+  const glowOpacity = () => freshArt.evaluate(art => getComputedStyle(art, '::after').opacity);
+  await expect.poll(glowOpacity).toBe('1');
+  await expect(pulls.locator('[data-new-glow]')).toHaveCount(1);
+  await expect(pulls.nth(2).locator('.team-plan-mark')).toBeVisible();
+  await expect(pulls.nth(1).locator('.team-plan-mark')).toBeVisible();
+  await expect(pulls.nth(0).locator('.team-plan-mark')).toHaveCount(0);
+  await expect(pulls.nth(1).locator('.bm-card')).toHaveCSS('opacity', '1');
+  await expect(pulls.locator('.new-tag')).toHaveCount(0);
+  if (process.env.UI_CAPTURE === '1') {
+    await expect.poll(() => pulls.locator('.card-photo-frame img').evaluateAll(images =>
+      images.length === 3 && images.every(image => image.complete && image.naturalWidth > 0))).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('pack-status.png') });
+  }
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mark = await pulls.nth(1).locator('.team-plan-mark').boundingBox();
+  const score = await pulls.nth(1).locator('.gti-core').boundingBox();
+  expect(mark.x + mark.width).toBeLessThanOrEqual(score.x + 1);
+  if (process.env.UI_CAPTURE === '1') await page.screenshot({ path: testInfo.outputPath('pack-status-mobile.png') });
+  await page.setViewportSize(desktop);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await freshArt.hover();
+  await expect.poll(glowOpacity).toBe('0');
+  await page.mouse.move(0, 0);
+  await expect.poll(glowOpacity).toBe('0');
+  await expect(pulls.nth(1).locator('.bm-status')).toHaveText('Neu');
+  await page.getByRole('button', { name: 'Fertig' }).click();
+  await page.evaluate(() => {
+    const library = JSON.parse(localStorage.getItem('aoc_team_library_v1'));
+    library.activeByRun[12345] = null;
+    localStorage.setItem('aoc_team_library_v1', JSON.stringify(library));
+  });
+  await page.reload();
+  await openReward();
+  const single = page.locator('.bm-stage');
+  await expect(single.locator('.bm-front .card-art-only')).toBeVisible();
+  await expect(single.locator('.bm-status')).toHaveText(['Duplikat']);
+  await expect(single.locator('.bm-status')).toHaveAttribute('title', '3× in deiner Sammlung');
+  await expect(single.locator('[data-new-glow]')).toHaveCount(0);
+  await expect(single.locator('.team-plan-mark')).toHaveCount(0);
+});
+
+test('a chosen draft resumes at the remaining augmentation', async ({ page }, testInfo) => {
   await seedRun(page, {
     pendingReward: {
       draft: [chars[0], ...cards.characters.slice(20, 22)].map(card => ({ ...card, level: 1 })),
@@ -304,13 +378,14 @@ test('a chosen draft resumes at the remaining augmentation', async ({ page }) =>
   await quickStart(page);
   await page.getByRole('button', { name: 'Weiter zur Kartenwahl' }).click();
   const duplicateCard = page.getByRole('button', { name: `${chars[0].name} verbessern` });
-  await expect(duplicateCard.locator('.draft-level-chip')).toContainText('LVL 1');
-  await expect(duplicateCard.locator('.draft-upgrade-hint')).toContainText('HOVER FÜR UPGRADE-VORSCHAU');
+  await expect(duplicateCard.locator('.draft-result')).toHaveText('Level 1 → 2');
+  await expect(duplicateCard.getByRole('img', { name: 'Im aktiven Teamplan' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /übernehmen$/ }).first().locator('.team-plan-mark')).toHaveCount(0);
   await expect(duplicateCard.locator('.level-badge')).toHaveText('LVL 1');
   await expect(duplicateCard.locator('.card-stat-upgrade-delta')).toHaveCount(0);
+  if (process.env.UI_CAPTURE === '1') await page.screenshot({ path: testInfo.outputPath('draft-status.png') });
   await duplicateCard.hover();
-  await expect(duplicateCard.locator('.draft-level-chip')).toContainText('LVL 2');
-  await expect(duplicateCard.locator('.draft-upgrade-hint')).toContainText('STATS AKTUALISIERT');
+  await expect(duplicateCard.locator('.draft-result')).toHaveText('Level 1 → 2');
   await expect(duplicateCard.locator('.level-badge')).toHaveText('LVL 2');
   await expect(duplicateCard.locator('.card-stat-upgrade-delta').first()).toHaveText('+2');
   await page.mouse.move(0, 0);

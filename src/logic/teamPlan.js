@@ -36,13 +36,14 @@ function storageKey(seed) {
 }
 
 const PRESETS_STORAGE_KEY = 'aoc_team_plan_presets_v1';
+export const TEAM_LIBRARY_KEY = 'aoc_team_library_v1';
 
 function sanitizeKeys(value, limit) {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.filter(key => typeof key === 'string' && key.trim()).map(key => key.trim()))].slice(0, limit);
 }
 
-export function loadTeamPlan(run, avatarCard = null) {
+function loadLegacyPlan(run, avatarCard) {
   const fallback = createDefaultTeamPlan(run, avatarCard);
   if (typeof window === 'undefined') return fallback;
 
@@ -61,21 +62,7 @@ export function loadTeamPlan(run, avatarCard = null) {
   }
 }
 
-export function saveTeamPlan(seed, plan) {
-  if (typeof window === 'undefined') return false;
-  try {
-    window.localStorage.setItem(storageKey(seed), JSON.stringify({
-      active: plan?.active !== false,
-      characterKeys: sanitizeKeys(plan?.characterKeys, TEAM_CHARACTER_SLOTS),
-      tacticKeys: sanitizeKeys(plan?.tacticKeys, TEAM_TACTIC_SLOTS),
-    }));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function loadTeamPlanPresets() {
+function loadLegacyPresets() {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage?.getItem(PRESETS_STORAGE_KEY);
@@ -97,19 +84,47 @@ export function loadTeamPlanPresets() {
   }
 }
 
-export function saveTeamPlanPresets(presets) {
-  if (typeof window === 'undefined') return false;
+function readLibrary() {
   try {
-    const storage = window.localStorage;
-    if (!storage) return false;
-    const normalized = (Array.isArray(presets) ? presets : []).map(preset => ({
-      id: String(preset?.id || ''),
-      name: String(preset?.name || '').trim().slice(0, 40),
-      characterKeys: sanitizeKeys(preset?.characterKeys, TEAM_CHARACTER_SLOTS),
-      tacticKeys: sanitizeKeys(preset?.tacticKeys, TEAM_TACTIC_SLOTS),
-      updatedAt: Number(preset?.updatedAt) || Date.now(),
-    })).filter(preset => preset.id && preset.name);
-    storage.setItem(PRESETS_STORAGE_KEY, JSON.stringify(normalized));
+    const data = JSON.parse(window.localStorage.getItem(TEAM_LIBRARY_KEY));
+    if (Array.isArray(data?.teams) && data.activeByRun && typeof data.activeByRun === 'object') return data;
+  } catch { /* Storage can be unavailable in private browsing. */ }
+  return null;
+}
+
+export function activeTeamPlan(library, seed) {
+  const team = library.teams.find(item => item.id === library.activeByRun[seed]);
+  return { active: Boolean(team), characterKeys: team?.characterKeys || [], tacticKeys: team?.tacticKeys || [] };
+}
+
+export function loadTeamPlan(run, avatarCard = null) {
+  const library = readLibrary();
+  return library && Object.hasOwn(library.activeByRun, run?.seed)
+    ? activeTeamPlan(library, run?.seed)
+    : loadLegacyPlan(run, avatarCard);
+}
+
+export function loadTeamLibrary(run, avatarCard) {
+  const library = readLibrary() || { teams: loadLegacyPresets(), activeByRun: {} };
+  const seed = run?.seed;
+  if (Object.hasOwn(library.activeByRun, seed)) return library;
+  const plan = loadLegacyPlan(run, avatarCard);
+  const sameRoster = library.teams.find(team =>
+    JSON.stringify(team.characterKeys) === JSON.stringify(plan.characterKeys) &&
+    JSON.stringify(team.tacticKeys) === JSON.stringify(plan.tacticKeys));
+  const team = sameRoster || {
+    id: 'run-' + seed, name: 'Run-Team', characterKeys: plan.characterKeys,
+    tacticKeys: plan.tacticKeys, updatedAt: 0,
+  };
+  return {
+    teams: sameRoster ? library.teams : [team, ...library.teams],
+    activeByRun: { ...library.activeByRun, [seed]: plan.active ? team.id : null },
+  };
+}
+
+export function saveTeamLibrary(library) {
+  try {
+    window.localStorage.setItem(TEAM_LIBRARY_KEY, JSON.stringify(library));
     return true;
   } catch {
     return false;

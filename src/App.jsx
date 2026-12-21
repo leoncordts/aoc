@@ -30,6 +30,8 @@ import { cardArtUrl } from './logic/cardArt';
 import { RETIRED_CARD_IDS, RETIRED_CARD_NAMES, restoreInventory, uniqueCards } from './logic/retiredCards';
 import { rollPackType, runPackRates } from './logic/packs';
 import { getTacticCost } from './logic/combatEngine';
+import { isCardInTeamPlan, loadTeamPlan } from './logic/teamPlan.js';
+import TeamPlanMark from './components/TeamPlanMark';
 import { upgradeExistingRunCard } from './logic/runCardRewards.js';
 import { isClientMessageAllowed, sendNetworkMessage, validateNetworkMessage } from './logic/networkProtocol';
 import { getShellMode, routeToLegacyView } from './logic/navigation';
@@ -160,6 +162,12 @@ const defaultStarterEffs = cardsData.effects ? [...cardsData.effects].slice(0, 3
 const canonicalCards = [...cardsData.characters, ...(cardsData.effects || [])];
 const canonicalById = new Map(canonicalCards.map(card => [String(card.id), card]));
 const canonicalByName = new Map(canonicalCards.map(card => [card.name, card]));
+function plannedCardNames(run) {
+  if (!run) return new Set();
+  const plan = loadTeamPlan(run);
+  const candidates = [...canonicalCards, ...(run.runDeck?.chars || []), ...(run.runDeck?.effs || [])];
+  return new Set(candidates.filter(card => isCardInTeamPlan(plan, card)).map(card => card.name));
+}
 const rehydrateCard = (savedCard, { forceLevelOne = false } = {}) => {
   if (!savedCard) return null;
   const replacementId = RETIRED_CARD_IDS.get(String(savedCard.id)) || RETIRED_CARD_NAMES.get(savedCard.name);
@@ -390,18 +398,16 @@ function RoguelikeEventScreen({ nodeObj, roguelikeRun, avatarCard, cardsData, on
              <div className="mono" style={{ fontSize: '1.2rem', color: color, marginBottom: '25px', letterSpacing: '4px', textShadow: `0 0 15px ${color}` }}>
                LEGACY ASSET ERHALTEN
              </div>
-             <div style={{ width: '342px', height: '478px', borderRadius: '12px', boxShadow: `0 0 50px ${color}88` }}>
+             <div style={{ position: 'relative', width: '342px', height: '478px', borderRadius: '12px', boxShadow: `0 0 50px ${color}88` }}>
                <div style={{ transform: 'scale(0.95)', transformOrigin: 'top left', width: '360px', height: '504px', pointerEvents: 'none' }}>
-                 <Card card={rewardCard} context="hand" />
+                 <Card card={rewardCard} context="draft" />
                </div>
+               {plannedCardNames(roguelikeRun).has(rewardCard.name) && <TeamPlanMark />}
              </div>
              {pendingUpdates.duplicateUpgrade ? (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px', marginTop: '28px', width: '100%', maxWidth: '560px', textAlign: 'center' }}>
                    <div className="mono" style={{ color: '#62efff', fontSize: '1rem', fontWeight: 900, letterSpacing: '2px', textShadow: '0 0 14px rgba(0,229,255,0.5)' }}>
-                     DUPLIKAT → UPGRADE AUF LEVEL {rewardCard.level || 2}
-                   </div>
-                   <div className="mono" style={{ color: 'rgba(255,255,255,0.52)', fontSize: '0.8rem', lineHeight: 1.6 }}>
-                     Diese Karte ist bereits {pendingUpdates.duplicateUpgrade === 'vault' ? 'im Vault' : 'im Squad'}. Sie wurde dort aufgewertet und wird nicht doppelt hinzugefügt.
+                     {pendingUpdates.duplicateUpgrade === 'vault' ? 'Vault' : 'Squad'} · Level {rewardCard.level || 2} erreicht
                    </div>
                    <button className="menu-btn" style={{ minWidth: '260px', borderColor: '#62efff', color: '#8bf6ff', padding: '15px 20px', fontWeight: 'bold' }} onClick={() => {
                       playSound('upgrade');
@@ -753,9 +759,8 @@ export default function App() {
     if (savedInv !== null) {
       const parsedInv = safeParseJSON(savedInv, []);
       if (!Array.isArray(parsedInv) || parsedInv.length === 0) return makeStarterInventory();
-      
       const savedDecks = safeParseJSON(localStorage.getItem('aoc_decks'), []);
-      return restoreInventory(parsedInv, savedDecks || [], rehydrateCard);
+      return restoreInventory(parsedInv, Array.isArray(savedDecks) ? savedDecks : [], rehydrateCard);
     }
     return [
       ...defaultStarterChars.map(c => ({ ...c, level: 1, isNew: false })),
@@ -1278,7 +1283,7 @@ export default function App() {
         }
 
         localStorage.setItem('aoc_credits', (p.credits || 500).toString());
-        localStorage.setItem('aoc_inventory', JSON.stringify(p.inventory || []));
+        if (!p.inventory?.length) localStorage.setItem('aoc_inventory', '[]');
         localStorage.setItem('aoc_decks', JSON.stringify(p.decks || []));
         localStorage.setItem('aoc_avatar', JSON.stringify(p.avatar_card || null));
         localStorage.setItem('aoc_all_runs', JSON.stringify(p.active_run ? (p.active_run.solo !== undefined ? p.active_run : { solo: p.active_run }) : { solo: null }));
@@ -2095,11 +2100,7 @@ export default function App() {
         if (pool.length === 0) pool = allPool.filter(c => c.type === 'std');
         const picked = pool[Math.floor(lootRandom() * pool.length)];
 
-        lootedCards.push({
-          ...picked, 
-          level: 1, 
-          isNew: !inventory.some(inv => inv.name === picked.name)
-        });
+        lootedCards.push({ ...picked, level: 1 });
       }
     }
 
@@ -3845,6 +3846,7 @@ export default function App() {
           setInventory={setInventory} 
           restoreCard={rehydrateCard}
           onPackBought={() => { handleMissionProgress('buy_pack', 1); handleStatUpdate('packsOpened', 1); }} 
+          plannedNames={plannedCardNames(roguelikeRun)}
           rewardPacks={rewardPacks}
           setRewardPacks={setRewardPacks}
         /> 

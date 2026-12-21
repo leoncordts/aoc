@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, SkipForward, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Layers2, SkipForward, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { formatApexYears } from '../logic/apexDisplay';
 import { PACK_TYPES } from '../logic/packs';
 import Card from './Card';
+import TeamPlanMark from './TeamPlanMark';
 import { isSpecial, playPackScene } from './packEffects';
 
 function Seal({ card }) {
@@ -28,8 +29,30 @@ function Seal({ card }) {
   );
 }
 
+function PulledCard({ entry }) {
+  const [seen, setSeen] = useState(false);
+  const dismiss = entry.card.isNew && !seen ? () => setSeen(true) : undefined;
+  return (
+    <div className="bm-card"
+      data-new-glow={entry.card.isNew ? !seen : undefined}
+      onPointerMove={dismiss && (event => { if (event.pointerType !== 'touch') dismiss(); })}
+      onClickCapture={dismiss}
+      onFocus={dismiss}>
+      <Card card={entry.card} context="reveal" disableLongPress />
+      {entry.planned && <TeamPlanMark />}
+    </div>
+  );
+}
+
 function Ownership({ entry }) {
-  return entry.card.isNew ? 'Neu' : entry.owned + '× im Besitz';
+  const fresh = entry.card.isNew;
+  const Icon = fresh ? Sparkles : Layers2;
+  return (
+    <span className={fresh ? 'bm-status is-new' : 'bm-status'}
+      title={fresh ? undefined : `${entry.owned}× in deiner Sammlung`}>
+      <Icon size={15} aria-hidden="true" />{fresh ? 'Neu' : 'Duplikat'}
+    </span>
+  );
 }
 
 function Reveal({ opening, index, ready }) {
@@ -59,7 +82,7 @@ function Reveal({ opening, index, ready }) {
           if (i !== index && !leaving) return null;
           return (
             <div key={i} className={leaving ? 'bm-leaving' : 'bm-front'} inert={leaving}>
-              <Card card={entry.card} context="reveal" disableLongPress />
+              <PulledCard entry={entry} />
               {!leaving && <div className="bm-polish" aria-hidden="true"><div className="bm-sheen" /></div>}
             </div>
           );
@@ -155,7 +178,7 @@ export default function PackOpening({ opening, muted, onMute, onClose }) {
             <div className="bm-summary" style={{ '--total': entries.length }}>
               {entries.map((entry, i) => (
                 <div className="bm-result" key={i}>
-                  <Card card={entry.card} context="reveal" disableLongPress />
+                  <PulledCard entry={entry} />
                   <div className="bm-owned"><Ownership entry={entry} /></div>
                 </div>
               ))}

@@ -81,7 +81,7 @@ function PackOdds({ dialog }) {
 }
 
 export default function Market({
-  credits, setCredits, inventory, setInventory, rewardPacks, setRewardPacks, onPackBought, restoreCard,
+  credits, setCredits, inventory, setInventory, rewardPacks, setRewardPacks, onPackBought, restoreCard, plannedNames,
 }) {
   const [opening, setOpening] = useState(null);
   const [muted, setMuted] = useState(false);
@@ -95,7 +95,9 @@ export default function Market({
     if (reward ? !rewardPacks.includes(reward) : credits < pack.cost) return;
     const cards = reward ? reward.cards.map(card => restoreCard(card)).filter(Boolean) : drawPack(pack, pool);
     if (!cards.length) return;
-    const entries = describePull(cards, inventory);
+    const entries = describePull(cards, inventory).map(entry => ({
+      ...entry, planned: plannedNames?.has(entry.card.name),
+    }));
     const from = element.getBoundingClientRect();
     locked.current = true;
 

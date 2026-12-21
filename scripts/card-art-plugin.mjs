@@ -44,4 +44,3 @@ export function cardArtPlugin() {
     load(id) { if (id === '\0' + moduleId) return 'export default ' + JSON.stringify(manifest); },
   };
 }
-

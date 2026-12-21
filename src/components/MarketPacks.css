@@ -583,6 +583,33 @@
   flex-shrink: 0;
 }
 .bm-result:only-child { width: var(--cardWidth); }
+@media (max-width: 700px) {
+  .bm-summary { align-content: safe center; gap: 52px 10px; }
+  .bm-summary .bm-result { width: min(41vw, 36dvh); }
+}
+
+.bm-card { position: absolute; inset: 0; }
+.bm-card .team-plan-mark { pointer-events: none; }
+.bm-index { display: flex; align-items: center; gap: .6em; }
+.bm-card[data-new-glow]::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border: 1px solid rgb(255 222 155 / 70%);
+  box-shadow: 0 0 8px 1px rgb(255 199 96 / 32%), 0 0 20px 2px rgb(255 199 96 / 12%);
+  opacity: 1;
+  transition: opacity 280ms ease-out;
+}
+.bm-card[data-new-glow='false']::after { opacity: 0; }
+.bm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #b7c0c6;
+  font: 600 13px/1.3 'IBM Plex Mono', monospace;
+}
+.bm-status.is-new { color: #ffe099; }
 
 .bm-owned {
   position: absolute;

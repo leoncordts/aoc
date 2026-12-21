@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import process from 'node:process'
+import { plannerPortraits } from './scripts/planner-portraits.mjs'
 import { cardArtPlugin } from './scripts/card-art-plugin.mjs'
 
 export default defineConfig({
-  plugins: [cardArtPlugin(), react()],
+  plugins: [cardArtPlugin(), plannerPortraits(), react()],
   server: {
     hmr: process.env.AOC_UI_TEST === '1' ? false : undefined,
   },
